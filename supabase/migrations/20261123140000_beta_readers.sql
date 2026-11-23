@@ -44,7 +44,7 @@ language sql stable security definer set search_path = '' as $$
     select 1 from public.beta_shares b join public.works w on w.id = b.work_id
     where b.id = can_view_beta_share.share_id and (w.owner_id = auth.uid() or (
       b.activated_at is not null and not public.is_blocked(auth.uid(), w.owner_id) and exists (
-        select 1 from public.beta_share_readers r where r.share_id = b.id and r.reader_id = auth.uid())))));
+        select 1 from public.beta_share_readers r where r.share_id = b.id and r.reader_id = auth.uid()))));
 $$;
 create policy beta_shares_select on public.beta_shares for select to authenticated using (public.can_view_beta_share(id));
 create policy beta_share_readers_select on public.beta_share_readers for select to authenticated using (

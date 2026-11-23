@@ -43,8 +43,8 @@ select is((select count(*)::text from public.contents),current_setting('test.con
 select throws_ok($$select derived_path from public.beta_shares$$,'42501',null,'the derived file path is not readable by clients');
 reset role;
 select public.attach_beta_pages(current_setting('test.share')::uuid,'b1000000-0000-0000-0000-000000000001/beta/test.pdf');
-set local role authenticated;
 select is((select count(*) from public.domain_events where kind='beta_shared' and subject_id=current_setting('test.share')::uuid),0::bigint,'no invitation is sent while an approval is pending');
+set local role authenticated;
 set local request.jwt.claims to '{"sub":"b1000000-0000-0000-0000-000000000004","role":"authenticated"}';
 select ok(not public.can_read_beta_share(current_setting('test.share')::uuid),'a pending approval blocks the reader');
 select is((select count(*) from public.beta_shares where id=current_setting('test.share')::uuid),0::bigint,'the reader does not see a pending share');
