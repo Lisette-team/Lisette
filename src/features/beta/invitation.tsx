@@ -59,11 +59,11 @@ export function BetaInvitation({ shareId }: { shareId: string }) {
   }, [load]);
 
   return (
-    <Screen title={t("beta.title")} backLabel={t("common.back")}>
+    <Screen section={t("sections.library")} title={t("beta.invitationsTitle")} backLabel={t("beta.backToInvitations")}>
       {error ? <ErrorText>{error}</ErrorText> : null}
       {missing ? <Text style={styles.body}>{t("manuscripts.notAvailable")}</Text> : null}
       {!invitation ? (
-        error || missing ? null : <ActivityIndicator accessibilityLabel={t("common.loading")} color={colors.burgundy} />
+        error ? <Button label={t("common.retry")} variant="secondary" onPress={() => void load()} /> : missing ? null : <ActivityIndicator accessibilityLabel={t("common.loading")} color={colors.burgundy} />
       ) : (
         <>
           <View style={styles.head}>
@@ -77,13 +77,14 @@ export function BetaInvitation({ shareId }: { shareId: string }) {
           <Banner text={t("beta.readOnly")} />
           {invitation.status === "invited" ? (
             <>
+              <Text style={styles.body}>{t("beta.acceptNote")}</Text>
               <Button label={t("beta.accept")} onPress={() => void respond(true)} />
               <Button label={t("beta.decline")} variant="secondary" onPress={() => void respond(false)} />
             </>
           ) : invitation.status === "accepted" ? (
             <Button label={t("beta.read")} onPress={() => setReading(true)} />
           ) : (
-            <Text style={styles.body}>{t(invitation.status === "declined" ? "beta.declinedNote" : "beta.revokedNote")}</Text>
+            <Text accessibilityRole="alert" style={styles.body}>{t(invitation.status === "declined" ? "beta.declinedNote" : "beta.revokedNote")}</Text>
           )}
           <Modal visible={reading} statusBarTranslucent onRequestClose={() => setReading(false)}>
             <View style={[styles.reader, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>

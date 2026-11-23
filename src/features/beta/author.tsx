@@ -22,7 +22,7 @@ const CREATE_ERRORS: Record<CreateError, string> = {
 };
 
 // S-58: per work, choose a version and its pages, invite readers, follow each invite and revoke access.
-export function BetaReaders({ workId }: { workId: string }) {
+export function BetaReaders({ workId, title: workTitle }: { workId: string; title?: string }) {
   const { t } = useTranslation();
   const [workspace, setWorkspace] = useState<BetaWorkspace | null>(null);
   const [versionId, setVersionId] = useState<string | null>(null);
@@ -86,17 +86,35 @@ export function BetaReaders({ workId }: { workId: string }) {
   }
 
   const statusLabel = (status: string) => t(`beta.${status}`);
+  const revokingName = revoking?.readerId ? workspace?.shares.find((s) => s.id === revoking.shareId)?.readers.find((r) => r.id === revoking.readerId)?.name ?? "" : "";
+  const canShare = !!ranges && readers.length > 0 && !busy;
 
   return (
-    <Screen title={t("beta.title")} backLabel={t("common.back")}>
+    <Screen
+      section={t("sections.manuscripts")}
+      title={t("beta.title")}
+      backLabel={t("beta.backToManuscript")}
+      pinFooter={!!workspace?.versions.length}
+      footer={
+        workspace?.versions.length ? (
+          <>
+            {!canShare && !busy ? <Text style={styles.meta}>{t("beta.shareBlocked")}</Text> : null}
+            <Button label={t("beta.share")} busy={busy} disabled={!canShare} onPress={() => void share()} />
+          </>
+        ) : null
+      }
+    >
+      {workTitle ? <Text style={styles.work}>{t("beta.forWork", { title: workTitle })}</Text> : null}
       <Text style={styles.intro}>{t("beta.intro")}</Text>
       {error ? <ErrorText>{error}</ErrorText> : null}
       {!workspace ? (
-        error ? null : <ActivityIndicator accessibilityLabel={t("common.loading")} color={colors.burgundy} />
+        error ? <Button label={t("common.retry")} variant="secondary" onPress={() => void load()} /> : <ActivityIndicator accessibilityLabel={t("common.loading")} color={colors.burgundy} />
+      ) : !workspace.versions.length ? (
+        <Text style={styles.meta}>{t("beta.noVersions")}</Text>
       ) : (
         <>
           <View style={styles.section}>
-            <Text style={styles.label}>{t("beta.chooseVersion")}</Text>
+            <StepHeading number={1} label={t("beta.chooseVersion")} />
             {workspace.versions.map((v) => {
               const selected = v.id === versionId;
               const name = [versionName(v.id), v.label].filter(Boolean).join(" · ");
@@ -117,12 +135,13 @@ export function BetaReaders({ workId }: { workId: string }) {
           </View>
 
           <View style={styles.section}>
+            <StepHeading number={2} label={t("beta.choosePages")} />
             <TextField label={t("beta.pagesLabel")} hint={t("beta.pagesHint")} value={pagesText} onChangeText={setPagesText} keyboardType="numbers-and-punctuation" />
             {pagesText.trim() && version && !ranges ? <ErrorText>{t("beta.pagesError", { pages: version.pages })}</ErrorText> : null}
           </View>
 
           <View style={styles.section}>
-            <Text style={styles.label}>{t("beta.readersLabel")}</Text>
+            <StepHeading number={3} label={t("beta.chooseReaders")} />
             {workspace.candidates.length ? (
               workspace.candidates.map((c) => (
                 <Checkbox
@@ -137,19 +156,21 @@ export function BetaReaders({ workId }: { workId: string }) {
             )}
           </View>
 
-          <View style={styles.notice}>
-            {workspace.restrictions.length ? (
-              <>
-                <Text style={styles.noticeText}>{t("beta.approvalsNeeded")}</Text>
-                {workspace.restrictions.map((r, i) => (
-                  <Text key={`${r.publisher}-${i}`} style={styles.noticeName}>{r.publisher}</Text>
-                ))}
-              </>
-            ) : (
-              <Text style={styles.noticeText}>{t("beta.approvalsNone")}</Text>
-            )}
+          <View style={styles.section}>
+            <StepHeading number={4} label={t("beta.stepApprovals")} />
+            <View style={styles.notice}>
+              {workspace.restrictions.length ? (
+                <>
+                  <Text style={styles.noticeText}>{t("beta.approvalsNeeded")}</Text>
+                  {workspace.restrictions.map((r, i) => (
+                    <Text key={`${r.publisher}-${i}`} style={styles.noticeName}>{r.publisher}</Text>
+                  ))}
+                </>
+              ) : (
+                <Text style={styles.noticeText}>{t("beta.approvalsNone")}</Text>
+              )}
+            </View>
           </View>
-          <Button label={t("beta.share")} busy={busy} disabled={!ranges || !readers.length || busy} onPress={() => void share()} />
 
           {workspace.shares.length ? (
             <View style={styles.section}>
@@ -161,6 +182,7 @@ export function BetaReaders({ workId }: { workId: string }) {
                     <Text style={styles.pages}>{t("beta.pageList", { pages: formatPageRanges(s.pageRanges) })}</Text>
                     <Text style={styles.meta}>{[versionName(s.versionId), s.versionLabel].filter(Boolean).join(" · ")}</Text>
                     <Text style={styles.state}>{s.active ? t("beta.active") : t("beta.waiting")}</Text>
+                    {!s.active ? <Text style={styles.meta}>{t("beta.waitingNote")}</Text> : null}
                     {s.approvals.map((a, i) => (
                       <Text key={`${a.publisher}-${i}`} style={styles.meta}>
                         {a.decision === "approved" ? "✓ " : ""}{a.publisher} · {t(`sharing.${a.decision}`)}
@@ -168,9 +190,9 @@ export function BetaReaders({ workId }: { workId: string }) {
                     ))}
                     {s.readers.map((r) => (
                       <View key={r.id} style={styles.readerRow}>
-                        <Text style={styles.readerText}>{r.name} · {statusLabel(r.status)}</Text>
+                        <Text style={[styles.readerText, r.status === "revoked" && styles.readerGone]}>{r.name} · {statusLabel(r.status)}</Text>
                         {r.status !== "revoked" ? (
-                          <Pressable accessibilityRole="button" accessibilityLabel={`${t("beta.revoke")}: ${r.name}`} hitSlop={8} onPress={() => setRevoking({ shareId: s.id, readerId: r.id })}>
+                          <Pressable accessibilityRole="button" accessibilityLabel={`${t("beta.revoke")}: ${r.name}`} hitSlop={8} onPress={() => setRevoking({ shareId: s.id, readerId: r.id })} style={styles.linkTarget}>
                             <Text style={styles.link}>{t("beta.revoke")}</Text>
                           </Pressable>
                         ) : null}
@@ -186,8 +208,8 @@ export function BetaReaders({ workId }: { workId: string }) {
       )}
       <Dialog
         visible={!!revoking}
-        title={t("beta.revokeTitle")}
-        message={t("beta.revokeBody")}
+        title={revoking?.readerId ? t("beta.revokeOneTitle", { name: revokingName }) : t("beta.revokeAllTitle")}
+        message={revoking?.readerId ? t("beta.revokeOneBody", { name: revokingName }) : t("beta.revokeAllBody")}
         confirmLabel={t("beta.revoke")}
         cancelLabel={t("common.cancel")}
         onCancel={() => setRevoking(null)}
@@ -197,10 +219,24 @@ export function BetaReaders({ workId }: { workId: string }) {
   );
 }
 
+// A numbered heading, so the flow reads as steps: version, pages, readers, approvals, then share.
+function StepHeading({ number, label }: { number: number; label: string }) {
+  return (
+    <View style={styles.step} accessible accessibilityRole="header" accessibilityLabel={`${number}. ${label}`}>
+      <View style={styles.stepBadge}><Text style={styles.stepNumber}>{number}</Text></View>
+      <Text style={styles.label}>{label}</Text>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   intro: { fontFamily: fonts.ui, fontSize: 15, lineHeight: 22, color: colors.inkMuted },
-  section: { gap: space.sm },
-  label: { fontFamily: fonts.uiSemiBold, fontSize: 14, color: colors.ink },
+  section: { gap: space.sm, marginTop: space.sm },
+  work: { fontFamily: fonts.uiSemiBold, fontSize: 17, color: colors.ink },
+  step: { flexDirection: "row", alignItems: "center", gap: space.sm, minHeight: 32 },
+  stepBadge: { width: 28, height: 28, borderRadius: 14, alignItems: "center", justifyContent: "center", backgroundColor: colors.burgundy },
+  stepNumber: { fontFamily: fonts.uiSemiBold, fontSize: 14, color: colors.onBurgundy },
+  label: { fontFamily: fonts.uiSemiBold, fontSize: 17, color: colors.ink },
   heading: { fontFamily: fonts.heading, fontSize: 20, color: colors.ink },
   option: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", minHeight: 48, paddingHorizontal: space.md, borderWidth: 1, borderColor: colors.lineSoft, borderRadius: radius.field, backgroundColor: colors.surface },
   optionSelected: { borderColor: colors.burgundy, backgroundColor: colors.primarySoft },
@@ -213,7 +249,9 @@ const styles = StyleSheet.create({
   card: { gap: space.xs, paddingVertical: space.md, borderBottomWidth: 1, borderColor: colors.lineSoft },
   pages: { fontFamily: fonts.heading, fontSize: 18, color: colors.ink },
   state: { fontFamily: fonts.uiSemiBold, fontSize: 14, color: colors.burgundy },
-  readerRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: space.md, minHeight: 40 },
+  readerRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: space.md, minHeight: 48 },
   readerText: { flex: 1, fontFamily: fonts.ui, fontSize: 15, color: colors.ink },
+  readerGone: { color: colors.inkMuted },
+  linkTarget: { minHeight: 44, minWidth: 44, justifyContent: "center", alignItems: "flex-end" },
   link: { fontFamily: fonts.uiSemiBold, fontSize: 14, color: colors.burgundy },
 });

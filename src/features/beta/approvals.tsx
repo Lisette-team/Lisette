@@ -53,7 +53,7 @@ export function BetaApprovals({ submissionId }: { submissionId: string }) {
           {r.ready ? <Button label={t("beta.read")} variant="secondary" onPress={() => setReading(r)} /> : <Text style={styles.meta}>{t("beta.preparing")}</Text>}
           {r.decision === "pending" && ACTIVE.includes(r.status) ? (
             <>
-              <Button label={t("sharing.approve")} onPress={() => void decide(r, true)} />
+              <Button label={t("sharing.approve")} disabled={!r.ready} onPress={() => void decide(r, true)} />
               <Button label={t("sharing.refuse")} variant="secondary" onPress={() => void decide(r, false)} />
             </>
           ) : (

@@ -42,6 +42,31 @@ describe("S-58 beta-readers (author)", () => {
     expect(screen.getByText(/Mihai · Reading/)).toBeOnTheScreen();
   });
 
+  test("says which section it is in, which manuscript, and numbers the steps", async () => {
+    await render(<BetaReaders workId="w" title="The Quiet House" />, { wrapper: SafeArea });
+    expect(await screen.findByText("Manuscripts")).toBeOnTheScreen();
+    expect(screen.getByText("Beta-readers")).toBeOnTheScreen();
+    expect(screen.getByText("For “The Quiet House”")).toBeOnTheScreen();
+    for (const [n, label] of [[1, "Choose the version"], [2, "Choose the pages"], [3, "Choose the readers"], [4, "Check the approvals"]]) {
+      expect(screen.getByRole("header", { name: `${n}. ${label}` })).toBeOnTheScreen();
+    }
+    expect(screen.getByText("Choose the pages and at least one reader to share.")).toBeOnTheScreen();
+  });
+
+  test("removing access for everyone explains the consequence", async () => {
+    await render(<BetaReaders workId="w" />, { wrapper: SafeArea });
+    await fireEvent.press(await screen.findByRole("button", { name: "Remove access for everyone" }));
+    expect(screen.getByText("Remove everyone's access?")).toBeOnTheScreen();
+    expect(screen.getByText(/No reader will be able to open these pages/)).toBeOnTheScreen();
+  });
+
+  test("a failed load can be retried", async () => {
+    mockRpc.mockRejectedValueOnce(new Error("offline"));
+    await render(<BetaReaders workId="w" />, { wrapper: SafeArea });
+    await fireEvent.press(await screen.findByRole("button", { name: "Try again" }));
+    expect(await screen.findByText("Hearth Press")).toBeOnTheScreen();
+  });
+
   test("shares chosen pages of the chosen version with the chosen readers", async () => {
     await render(<BetaReaders workId="w" />, { wrapper: SafeArea });
     await fireEvent.press(await screen.findByRole("radio", { name: /Version 1/ }));
@@ -62,8 +87,8 @@ describe("S-58 beta-readers (author)", () => {
   test("revoking one reader asks first, then removes access", async () => {
     await render(<BetaReaders workId="w" />, { wrapper: SafeArea });
     await fireEvent.press(await screen.findByRole("button", { name: "Remove access: Mihai" }));
-    expect(screen.getByText("Remove access?")).toBeOnTheScreen();
-    expect(screen.getByText(/They won't be able to open these pages/)).toBeOnTheScreen();
+    expect(screen.getByText("Remove Mihai's access?")).toBeOnTheScreen();
+    expect(screen.getByText(/Mihai won't be able to open these pages.*can't be recalled/)).toBeOnTheScreen();
     await fireEvent.press(screen.getByRole("button", { name: "Remove access" }));
     expect(mockRpc).toHaveBeenCalledWith("revoke_beta_share", { share_id: "s1", reader_id: "r2" });
   });
@@ -80,6 +105,7 @@ describe("S-59 beta-read (reader)", () => {
     });
     await render(<BetaInvitation shareId="s1" />, { wrapper: SafeArea });
     expect(await screen.findByText("Shared with you by Ana")).toBeOnTheScreen();
+    expect(screen.getByText("Library")).toBeOnTheScreen();
     expect(screen.getByText("Pages 1–20")).toBeOnTheScreen();
     expect(screen.getByText(/Downloading isn't available/)).toBeOnTheScreen();
     expect(mockReader).not.toHaveBeenCalled();
