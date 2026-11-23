@@ -26,11 +26,11 @@ import {
 import {
   ActionBar,
   AuthorRow,
-  PostContent,
   PostMenu,
   ReshareBox,
 } from "@/features/community/post-card";
 import { relativeTime } from "@/features/community/time";
+import { ExcerptReader } from "@/features/patterns/excerpt-reader";
 import { Avatar } from "@/ui/avatar";
 import { Button } from "@/ui/button";
 import { Dialog } from "@/ui/dialog";
@@ -41,7 +41,7 @@ import { colors, fonts, radius, space } from "@/ui/theme";
 
 type Mode = "view" | "edit" | "reshare";
 
-// S-52 (and S-55 for a reshare): the post, one reaction per person, reshare, report, follow,
+// S-52 (S-53 for an excerpt, S-55 for a reshare): the post, one reaction per person, reshare, report, follow,
 // owner edit/delete, comments and replies.
 export default function PostPage() {
   const { t, i18n } = useTranslation();
@@ -172,7 +172,7 @@ export default function PostPage() {
           </View>
         </>
       ) : (
-        <PostContent post={post} />
+        <ExcerptReader post={post} />
       )}
       <ReshareBox post={post} />
 

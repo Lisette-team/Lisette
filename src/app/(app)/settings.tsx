@@ -1,9 +1,11 @@
+import { router } from "expo-router";
 import { useTranslation } from "react-i18next";
 import { StyleSheet, Text, View } from "react-native";
 
 import { useSessionContext } from "@/features/account/session";
 import { LOCALES } from "@/i18n";
 import { Button } from "@/ui/button";
+import { ListRow } from "@/ui/list-row";
 import { Screen } from "@/ui/screen";
 import { colors, fonts, space } from "@/ui/theme";
 
@@ -31,6 +33,10 @@ export default function Settings() {
           />
         ))}
       </View>
+      {/* 03.5: reading-pattern consent, on its own screen. Publications have no reading patterns. */}
+      {state.status === "signedIn" && state.session.kind === "person" ? (
+        <ListRow title={t("settings.readingPatterns")} onPress={() => router.push("/reading-patterns")} />
+      ) : null}
     </Screen>
   );
 }
