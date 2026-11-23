@@ -224,6 +224,7 @@ body.panel-open main { padding-bottom: 46vh; }
       <div class="log-box">
         <h3>Ce s-a schimbat</h3>
         <ol>
+          <li><span class="date">Task 03.5</span><br>Heatmap de citire: tabelele <code>reading_consents</code>, <code>reading_sessions</code> și <code>pattern_shares</code> și listele <code>consent_level</code>, <code>motion_context</code>, <code>noise_level</code> sunt create acum, fără coloane noi. Un paragraf e un bloc &lt;p&gt; sau &lt;h3&gt; al versiunii publicate. Se înregistrează doar fragmentele publice ale autorului (nu sinopsisuri, pagini distribuite, citate ale publicațiilor, fragmente pentru urmăritori, beta sau manuscrise), nu și lectura autorului. <code>noise_allowed</code> e mereu fals când acordul e oprit. Agregatul (<code>get_excerpt_patterns</code>) folosește doar versiunea publicată curentă și nu întoarce niciodată ID-uri de cititori; tiparele se pot arăta doar publicațiilor aprobate. Fără perioadă de păstrare (nedecis).</li>
           <li><span class="date">Versiunea 18</span><br>Textul este HTML, cu limite pe textul vizibil; <code>text_versions.image_path</code> păstrează imaginea versiunii exacte în bucketul privat <code>excerpt-images</code>. Accesul folosește un URL semnat valabil 300 de secunde. Paginile distribuite pot include o imagine opțională.</li>
           <li><span class="date">Versiunea 17</span><br>Versiunile de text păstrează versiunea manuscrisului, paginile și scorul comparației; textul extras și calea PDF-ului cu paginile alese stau separat, în <code>share_private</code>, fără acces direct din aplicație. <code>beta_pages</code> folosește aceleași versiuni și aprobări pentru paginile distribuite tuturor sau urmăritorilor; intervalul nu poate acoperi întregul manuscris, iar gateway-ul verifică publicul sau trimiterea activă a publicației.</li>
           <li><span class="date">Versiunea 16</span><br>Task 03.1: fiecare versiune de text are cel mult o cerere; <code>sharing_requests.created_at</code> înregistrează crearea. <code>beta_share_id</code> rămâne fără cheie externă până la implementarea paginilor beta. Deciziile sunt definitive, repetarea identică nu produce alt eveniment, iar publicarea verifică și trimiterile active apărute între timp. <code>sharing_workspace()</code> întoarce doar sursele și cererile accesibile contului.</li>
@@ -500,11 +501,11 @@ const TABLES = [
     "responded_at?|timestamptz|", "revoked_at?|timestamptz|"]),
 
   T("heatmap", "reading_consents", "privat", "Acordul cititorului pentru heatmap. Lipsa rândului înseamnă „oprit”.", [
-    "user_id*=profiles|uuid|", "level|consent_level|implicit off", "noise_allowed|boolean|implicit false; folosirea microfonului pentru nivelul de zgomot", "updated_at|timestamptz|"]),
+    "user_id*=profiles|uuid|", "level|consent_level|implicit off", "noise_allowed|boolean|implicit false; folosirea microfonului pentru nivelul de zgomot; mereu false când level = off", "updated_at|timestamptz|"]),
   T("heatmap", "reading_sessions", "server", "O sesiune de citire a unui fragment public. Nimeni nu o citește direct; se calculează doar agregatul.", [
-    "id*|uuid|", "reader_id>profiles|uuid|folosit doar la numărarea cititorilor; nu iese niciodată din server", "excerpt_id>excerpts|uuid|doar fragmente public",
+    "id*|uuid|", "reader_id>profiles|uuid|folosit doar la numărarea cititorilor; nu iese niciodată din server", "excerpt_id>excerpts|uuid|doar fragmentul public al autorului (share_kind excerpt, source own_work), versiunea publicată",
     "text_version_id>text_versions|uuid|", "consent_level|consent_level|standard sau no_threshold, la momentul citirii",
-    "segments|jsonb|[{segment: nr. paragraf, ms: timp, revisits: reveniri}]", "stop_segment?|integer|paragraful unde s-a oprit",
+    "segments|jsonb|[{segment: nr. paragraf, ms: timp, revisits: reveniri}]; paragraf = bloc &lt;p&gt; sau &lt;h3&gt; al versiunii exacte, numărat de la 0", "stop_segment?|integer|paragraful unde s-a oprit",
     "motion?|motion_context|", "noise?|noise_level|gol dacă microfonul e refuzat", ...TS]),
   T("heatmap", "pattern_shares", "privat", "Fragmentele al căror heatmap autorul l-a arătat unei publicații.", [
     "excerpt_id*>excerpts|uuid|", "publisher_id*>publishers|uuid|", ...TS]),

@@ -184,9 +184,9 @@ erDiagram
 | `comments` | `id`, `content_id`, `parent_id` null, `account_id`, `body`, `created_at`, `updated_at`, `deleted_at`, `hidden_at` | Replies via `parent_id`. |
 | `beta_shares` | `id`, `work_id`, `version_id`, `page_ranges int4multirange`, `derived_path` | Derived PDF with only the granted pages; read in-app only. Active once its sharing request (if any) is approved. |
 | `beta_share_readers` | `share_id`, `reader_id` (PK both), `status` (`invited`/`accepted`/`declined`/`revoked`), `responded_at`, `revoked_at` | Access needs `accepted`. |
-| `reading_consents` | `user_id` PK, `level` (`consent_level`), `noise_allowed`, `updated_at` | Default `off` (row absent = off). |
-| `reading_sessions` | `id`, `reader_id`, `excerpt_id`, `text_version_id`, `consent_level` (snapshot), `segments jsonb` (`[{segment, ms, revisits}]`), `stop_segment`, `motion` null, `noise` null, `created_at` | No client select policy at all. `record_reading_session` accepts only public excerpts and readers with consent; only aggregate functions read it, applying the 10-reader threshold. No audio is ever stored. |
-| `pattern_shares` | `excerpt_id`, `publisher_id` (PK both), `created_at` | Lets that publisher call the same aggregate function. |
+| `reading_consents` | `user_id` PK, `level` (`consent_level`), `noise_allowed`, `updated_at` | Default `off` (row absent = off, never asked; a row with `off` = asked and declined). `noise_allowed` is always false when `level = off`. Written only by `set_reading_pattern_consent`; the reader reads their own row. |
+| `reading_sessions` | `id`, `reader_id`, `excerpt_id`, `text_version_id`, `consent_level` (snapshot), `segments jsonb` (`[{segment, ms, revisits}]`), `stop_segment`, `motion` null, `noise` null, `created_at` | No client select policy at all. `record_reading_session` accepts only the author's own public excerpt (`share_kind = excerpt`, `source = own_work`, `audience = public`) at its published version, and readers with consent; the author's own reading is not stored; `noise` is kept only when `noise_allowed`. A segment is a `<p>` or `<h3>` block of the exact text version, counted from 0 (`text_segment_count`). Only `get_excerpt_patterns` reads it, for the current published version, applying the 10-reader threshold. No audio is ever stored. |
+| `pattern_shares` | `excerpt_id`, `publisher_id` (PK both), `created_at` | Lets that approved publisher call the same aggregate function. The author and that publisher can read the row. |
 
 ## 8. Library, reviews, events, discoveries and operations
 
