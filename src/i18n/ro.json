@@ -85,6 +85,7 @@
     "title": "Rolul tău"
   },
   "profile": {
+    "aboutYou": "Despre tine",
     "workInProgress": "În lucru",
     "recentlyPublished": "Publicat recent",
     "inspirations": "Inspirații",
@@ -162,10 +163,6 @@
     "noProjects": "Nu ai încă proiecte nepublicate.",
     "showProject": "Arată {{title}} pe profil",
     "saved": "Profil salvat."
-  },
-  "sections": {
-    "profile": "Profil",
-    "portfolio": "Portofoliu"
   },
   "status": {
     "submitted": "Trimis",

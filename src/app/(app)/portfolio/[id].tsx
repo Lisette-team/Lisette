@@ -90,7 +90,6 @@ export default function PortfolioEditor() {
   return (
     <Screen
       title={isNew ? t("profile.newEntry") : t("profile.editEntry")}
-      section={t("sections.portfolio")}
       backLabel={t("profile.backToProfile")}
       footer={<Button label={t("common.save")} busy={busy} disabled={!loaded} onPress={save} />}
     >

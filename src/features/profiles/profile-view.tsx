@@ -20,8 +20,8 @@ import { Button } from "@/ui/button";
 import { Dialog } from "@/ui/dialog";
 import { Icon } from "@/ui/icon";
 import { ListRow } from "@/ui/list-row";
+import { PageSection } from "@/ui/page-section";
 import { ErrorText, Screen } from "@/ui/screen";
-import { sectionHeading } from "@/ui/section-heading";
 import { colors, fonts, space } from "@/ui/theme";
 
 import {
@@ -47,7 +47,7 @@ const RECENT = 3;
 
 // S-10, S-11 and S-13: one screen for readers, authors and publications, for one's own profile too.
 // `extra` sits under the header on one's own profile (the writer role card, Settings).
-// `own` marks the Profile tab: the screen is titled "Your profile" and needs no section label.
+// `own` marks the Profile tab: the screen is titled "Your profile".
 export function ProfileView({
   accountId,
   backLabel,
@@ -142,13 +142,12 @@ export function ProfileView({
     ));
   }
 
-  // Someone else's profile says "Profile" above the name; one's own is titled as yours.
+  // One's own profile is titled as yours; someone else's carries their name.
   const title = own ? t("profile.yourProfile") : profile?.name || t("nav.profile");
-  const section = own ? undefined : t("sections.profile");
 
   if (profile === undefined || profile === null) {
     return (
-      <Screen title={title} section={section} backLabel={backLabel}>
+      <Screen title={title} backLabel={backLabel}>
         {error ? (
           <>
             <ErrorText>{error}</ErrorText>
@@ -181,7 +180,7 @@ export function ProfileView({
 
   if (profile.unavailable) {
     return (
-      <Screen title={title} section={section} backLabel={backLabel}>
+      <Screen title={title} backLabel={backLabel}>
         {header}
         <View style={styles.notice}>
           <Icon name="lock" color={colors.inkMuted} size={20} />
@@ -198,7 +197,7 @@ export function ProfileView({
   const bio = profile.kind === "publisher" ? profile.publisher?.intro : profile.bio;
 
   return (
-    <Screen title={title} section={section} backLabel={backLabel}>
+    <Screen title={title} backLabel={backLabel}>
       {header}
       {bio ? <Text style={styles.bio}>{bio}</Text> : null}
       {profile.kind === "person" && profile.links?.length ? (
@@ -237,7 +236,7 @@ export function ProfileView({
       )}
 
       {requests.length ? (
-        <Section title={t("profile.requestsTitle")}>
+        <PageSection title={t("profile.requestsTitle")}>
           {requests.map((request) => (
             <View key={request.id} style={styles.request}>
               <Text style={styles.body}>{t("profile.requestBody", { name: request.publisherName })}</Text>
@@ -247,7 +246,7 @@ export function ProfileView({
               </View>
             </View>
           ))}
-        </Section>
+        </PageSection>
       ) : null}
 
       {extra}
@@ -271,10 +270,10 @@ export function ProfileView({
         <PersonSections profile={profile} cards={cards} />
       )}
 
-      <Section title={t("profile.posts")}>
-        {posts.length ? cards(posts) : <Text style={styles.muted}>{t("profile.noPosts")}</Text>}
+      <PageSection title={t("profile.posts")} hint={posts.length ? undefined : t("profile.noPosts")}>
+        {posts.length ? cards(posts) : null}
         {hasMore ? <Button label={t("community.loadMore")} variant="link" onPress={loadMore} /> : null}
-      </Section>
+      </PageSection>
 
       {error ? <ErrorText>{error}</ErrorText> : null}
       <Dialog
@@ -300,44 +299,48 @@ function PersonSections({ profile, cards }: { profile: PersonProfile; cards: (li
   return (
     <>
       {profile.workInProgress?.length ? (
-        <Section title={t("profile.workInProgress")}>
+        <PageSection title={t("profile.workInProgress")}>
           {profile.workInProgress.map((group) => <Group key={group.workId} group={group} cards={cards} />)}
-        </Section>
+        </PageSection>
       ) : null}
       {showPortfolio ? (
-        <Section title={t("profile.recentlyPublished")}>
+        <PageSection
+          title={t("profile.recentlyPublished")}
+          action={
+            profile.isMe ? (
+              <Button label={t("profile.addEntry")} variant="link" size="compact" onPress={() => router.push("/portfolio/new")} />
+            ) : undefined
+          }
+        >
           {portfolio.slice(0, RECENT).map((entry) => <EntryRow key={entry.id} entry={entry} own={profile.isMe} />)}
-          {profile.isMe ? (
-            <Button label={t("profile.addEntry")} variant="link" onPress={() => router.push("/portfolio/new")} />
-          ) : null}
-        </Section>
+        </PageSection>
       ) : null}
       {profile.inspirations?.length ? (
-        <Section title={t("profile.inspirations")}>
+        <PageSection title={t("profile.inspirations")}>
           {profile.inspirations.map((book) => <BookRow key={book.id} book={book} />)}
-        </Section>
+        </PageSection>
       ) : null}
       {profile.excerptGroups?.length ? (
-        <Section title={t("profile.excerpts")}>
+        <PageSection title={t("profile.excerpts")}>
           {profile.excerptGroups.map((group) => <Group key={group.workId} group={group} cards={cards} />)}
-        </Section>
+        </PageSection>
       ) : null}
       {portfolio.length > RECENT ? (
-        <Section title={t("profile.portfolio")}>
+        <PageSection title={t("profile.portfolio")}>
           {portfolio.slice(RECENT).map((entry) => <EntryRow key={entry.id} entry={entry} own={profile.isMe} />)}
-        </Section>
+        </PageSection>
       ) : null}
       {profile.library?.length ? (
-        <Section title={t("profile.fromLibrary")}>
+        <PageSection title={t("profile.fromLibrary")}>
           {profile.library.map((book) => <BookRow key={book.id} book={book} />)}
-        </Section>
+        </PageSection>
       ) : null}
       {profile.publications?.length ? (
-        <Section title={t("profile.publications")}>
+        <PageSection title={t("profile.publications")}>
           {profile.publications.map((p) => (
             <ListRow key={p.id} title={p.name} onPress={() => router.push(`/account/${p.id}`)} />
           ))}
-        </Section>
+        </PageSection>
       ) : null}
     </>
   );
@@ -360,7 +363,7 @@ function PublisherSections({ profile, canSend }: { profile: PublisherProfile; ca
         </View>
       )}
       {calls.length ? (
-        <Section title={t("profile.openCalls")}>
+        <PageSection title={t("profile.openCalls")}>
           {calls.map((call) => (
             <ListRow
               key={call.id}
@@ -369,30 +372,21 @@ function PublisherSections({ profile, canSend }: { profile: PublisherProfile; ca
               onPress={() => router.push(`/open-call/${call.id}`)}
             />
           ))}
-        </Section>
+        </PageSection>
       ) : null}
       {profile.authors?.length ? (
-        <Section title={t("profile.authors")}>
+        <PageSection title={t("profile.authors")}>
           {profile.authors.map((a) => (
             <ListRow key={a.id} title={a.name} onPress={() => router.push(`/account/${a.id}`)} />
           ))}
-        </Section>
+        </PageSection>
       ) : null}
       {profile.books?.length ? (
-        <Section title={t("profile.books")}>
+        <PageSection title={t("profile.books")}>
           {profile.books.map((book) => <BookRow key={book.id} book={book} />)}
-        </Section>
+        </PageSection>
       ) : null}
     </>
-  );
-}
-
-function Section({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <View style={styles.section}>
-      <Text accessibilityRole="header" style={sectionHeading}>{title}</Text>
-      {children}
-    </View>
   );
 }
 
@@ -442,7 +436,6 @@ const styles = StyleSheet.create({
   actions: { gap: space.sm },
   notice: { flexDirection: "row", alignItems: "flex-start", gap: space.sm },
   noticeText: { flex: 1, fontFamily: fonts.ui, fontSize: 14, lineHeight: 20, color: colors.inkMuted },
-  section: { gap: space.sm, marginTop: space.md, paddingTop: space.lg, borderTopWidth: 1, borderTopColor: colors.lineSoft },
   group: { gap: space.sm },
   workTitle: { fontFamily: fonts.headingItalic, fontSize: 18, color: colors.ink },
   request: { gap: space.sm, paddingVertical: space.sm },

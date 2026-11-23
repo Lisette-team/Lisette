@@ -84,6 +84,7 @@
     "title": "Your role"
   },
   "profile": {
+    "aboutYou": "About you",
     "workInProgress": "Work in progress",
     "recentlyPublished": "Recently published",
     "inspirations": "Inspirations",
@@ -161,10 +162,6 @@
     "noProjects": "You have no unpublished projects yet.",
     "showProject": "Show {{title}} on my profile",
     "saved": "Profile saved."
-  },
-  "sections": {
-    "profile": "Profile",
-    "portfolio": "Portfolio"
   },
   "status": {
     "submitted": "Submitted",

@@ -20,8 +20,8 @@ import {
 } from "@/features/profiles/api";
 import { Avatar } from "@/ui/avatar";
 import { Button } from "@/ui/button";
+import { PageSection } from "@/ui/page-section";
 import { ErrorText, Screen } from "@/ui/screen";
-import { sectionHeading } from "@/ui/section-heading";
 import { TextField } from "@/ui/text-field";
 import { colors, fonts, space } from "@/ui/theme";
 import { Toggle } from "@/ui/toggle";
@@ -107,41 +107,40 @@ export default function ProfileEdit() {
   return (
     <Screen
       title={t("profile.editTitle")}
-      section={t("sections.profile")}
       backLabel={t("profile.backToProfile")}
       footer={<Button label={t("common.save")} busy={busy} disabled={!loaded} onPress={save} />}
     >
-      <View style={styles.photo}>
-        <Avatar id={userId} uri={avatarPath ? imageUrl(avatarPath) : null} size={80} />
-        <View style={styles.photoActions}>
-          <Text style={styles.label}>{t("profile.photo")}</Text>
-          <Button label={t("profile.choosePhoto")} variant="secondary" size="compact" onPress={pickPhoto} />
-          {avatarPath ? <Button label={t("profile.removePhoto")} variant="link" size="compact" onPress={() => setAvatarPath(null)} /> : null}
+      <PageSection title={t("profile.aboutYou")}>
+        <View style={styles.photo}>
+          <Avatar id={userId} uri={avatarPath ? imageUrl(avatarPath) : null} size={80} />
+          <View style={styles.photoActions}>
+            <Text style={styles.label}>{t("profile.photo")}</Text>
+            <Button label={t("profile.choosePhoto")} variant="secondary" size="compact" onPress={pickPhoto} />
+            {avatarPath ? <Button label={t("profile.removePhoto")} variant="link" size="compact" onPress={() => setAvatarPath(null)} /> : null}
+          </View>
         </View>
-      </View>
-      <View style={styles.group}>
-        <TextField label={t("profile.displayName")} value={displayName} onChangeText={setDisplayName} maxLength={MAX_NAME} />
-        <TextField label={t("profile.penName")} hint={t("profile.penNameHint")} value={penName} onChangeText={setPenName} maxLength={MAX_NAME} />
-        <TextField label={t("profile.bio")} hint={t("profile.bioHint")} value={bio} onChangeText={setBio} maxLength={MAX_BIO} multiline />
-      </View>
-      <View style={styles.group}>
-        <Text accessibilityRole="header" style={sectionHeading}>{t("profile.links")}</Text>
-        {LINK_KINDS.map((kind) => (
-          <TextField
-            key={kind}
-            label={t(`profile.link_${kind}`)}
-            value={links[kind]}
-            onChangeText={(url) => setLinks((current) => ({ ...current, [kind]: url }))}
-            autoCapitalize="none"
-            keyboardType="url"
-          />
-        ))}
-      </View>
+        <View style={styles.group}>
+          <TextField label={t("profile.displayName")} value={displayName} onChangeText={setDisplayName} maxLength={MAX_NAME} />
+          <TextField label={t("profile.penName")} hint={t("profile.penNameHint")} value={penName} onChangeText={setPenName} maxLength={MAX_NAME} />
+          <TextField label={t("profile.bio")} hint={t("profile.bioHint")} value={bio} onChangeText={setBio} maxLength={MAX_BIO} multiline />
+        </View>
+      </PageSection>
+      <PageSection title={t("profile.links")}>
+        <View style={styles.group}>
+          {LINK_KINDS.map((kind) => (
+            <TextField
+              key={kind}
+              label={t(`profile.link_${kind}`)}
+              value={links[kind]}
+              onChangeText={(url) => setLinks((current) => ({ ...current, [kind]: url }))}
+              autoCapitalize="none"
+              keyboardType="url"
+            />
+          ))}
+        </View>
+      </PageSection>
       {session?.authorEnabled ? (
-        <View style={styles.projects}>
-          <Text accessibilityRole="header" style={sectionHeading}>{t("profile.projects")}</Text>
-          <Text style={styles.muted}>{t("profile.projectsHint")}</Text>
-          {projects.length === 0 ? <Text style={styles.muted}>{t("profile.noProjects")}</Text> : null}
+        <PageSection title={t("profile.projects")} hint={projects.length === 0 ? t("profile.noProjects") : t("profile.projectsHint")}>
           {projects.map((project) => (
             <View key={project.id} style={styles.project}>
               <Text style={styles.projectTitle}>{project.title}</Text>
@@ -152,7 +151,7 @@ export default function ProfileEdit() {
               />
             </View>
           ))}
-        </View>
+        </PageSection>
       ) : null}
       {error ? <ErrorText>{error}</ErrorText> : null}
     </Screen>
@@ -164,8 +163,6 @@ const styles = StyleSheet.create({
   photo: { flexDirection: "row", alignItems: "center", gap: space.md },
   photoActions: { flex: 1, alignItems: "flex-start", gap: space.xs },
   label: { fontFamily: fonts.uiMedium, fontSize: 15, color: colors.ink },
-  muted: { fontFamily: fonts.ui, fontSize: 14, lineHeight: 20, color: colors.inkMuted },
-  projects: { gap: space.sm },
   project: { minHeight: 56, flexDirection: "row", alignItems: "center", gap: space.md, borderBottomWidth: 1, borderBottomColor: colors.hairline },
   projectTitle: { flex: 1, fontFamily: fonts.headingItalic, fontSize: 17, color: colors.ink },
 });

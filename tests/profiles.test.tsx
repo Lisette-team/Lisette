@@ -271,12 +271,6 @@ test("draft checks and link clean-up", () => {
   expect(api.normaliseUrl("http://ana.example")).toBe("https://ana.example");
 });
 
-test("a profile opened from elsewhere says which section it belongs to", async () => {
-  await render(<AccountProfile />);
-  await screen.findByText("Scriu proză scurtă.");
-  expect(screen.getByText("Profile")).toBeOnTheScreen();
-});
-
 test("one's own profile is titled as yours", async () => {
   mockSession = { userId: "ana", kind: "person", authorEnabled: true };
   mockApi.getProfile.mockResolvedValue({ ...ana, isMe: true });
@@ -305,13 +299,12 @@ test("on a publication's profile, submitting is the one primary action", async (
   );
 });
 
-test("the portfolio editor names its section and cannot save an entry before it has loaded", async () => {
+test("the portfolio editor cannot save an entry before it has loaded", async () => {
   mockSession = { userId: "ana", kind: "person", authorEnabled: true };
   mockParams = { id: "p1" };
   let release: (value: PersonProfile) => void = () => undefined;
   mockApi.getProfile.mockReturnValue(new Promise((resolve) => (release = resolve as typeof release)));
   await render(<PortfolioEditor />);
-  expect(screen.getByText("Portfolio")).toBeOnTheScreen();
   expect(screen.getByRole("header", { name: "Edit entry" })).toBeOnTheScreen();
   expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
   release({ ...ana, isMe: true });
