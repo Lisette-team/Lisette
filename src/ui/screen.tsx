@@ -18,6 +18,9 @@ import { colors, contentMaxWidth, fonts, gutter, space } from "./theme";
 
 type Props = {
   title?: string;
+  // The section this screen belongs to, shown small above the title on screens opened from another
+  // place (a profile, a portfolio entry, a shared page), so the reader knows where they are.
+  section?: string;
   backLabel?: string;
   // Shown at the right of the title, such as the Profile button.
   action?: ReactNode;
@@ -33,7 +36,7 @@ type Props = {
 // Set around the tab navigator: its tab bar already pads the bottom inset, so tab screens skip it.
 export const InTabsContext = createContext(false);
 
-export function Screen({ title, backLabel, action, children, footer, scrollRef, pinFooter = false }: Props) {
+export function Screen({ title, section, backLabel, action, children, footer, scrollRef, pinFooter = false }: Props) {
   const inTabs = useContext(InTabsContext);
   return (
     <SafeAreaView style={styles.safeArea} edges={inTabs ? ["top", "left", "right"] : undefined}>
@@ -51,7 +54,14 @@ export function Screen({ title, backLabel, action, children, footer, scrollRef, 
                 <Icon name="arrowLeft" color={colors.ink} size={28} />
               </Pressable>
             ) : null}
-            <Text accessibilityRole="header" style={titleStyle}>{title}</Text>
+            {section ? (
+              <View style={styles.titleBlock}>
+                <Text style={styles.section}>{section}</Text>
+                <Text accessibilityRole="header" style={titleStyle} numberOfLines={2}>{title}</Text>
+              </View>
+            ) : (
+              <Text accessibilityRole="header" style={titleStyle}>{title}</Text>
+            )}
             {action}
           </TopBar>
         ) : null}
@@ -103,6 +113,8 @@ const styles = StyleSheet.create({
   },
   topBar: { alignItems: "center", backgroundColor: colors.paper, borderBottomWidth: 1, borderBottomColor: colors.lineSoft },
   topBarColumn: { width: "100%", maxWidth: contentMaxWidth, minHeight: 56, paddingHorizontal: gutter, flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: space.md },
+  titleBlock: { flex: 1, paddingVertical: space.xs },
+  section: { fontFamily: fonts.uiMedium, fontSize: 13, letterSpacing: 0.8, textTransform: "uppercase", color: colors.inkMuted },
   body: { flex: 1, gap: space.md },
   footer: { gap: space.sm, paddingTop: space.xl },
   pinned: {
