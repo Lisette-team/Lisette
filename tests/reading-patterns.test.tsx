@@ -50,17 +50,23 @@ jest.mock("@/features/patterns/noise-source", () => ({
   microphoneGranted: jest.fn(),
   startNoiseBuffers: jest.fn(),
 }));
-// Every paragraph sits at the top of the window, so the first one is at the reading line.
-jest.mock("@/features/patterns/measure", () => ({
-  measureInWindow: (_view: unknown, callback: (y: number, height: number) => void) => callback(0, 400),
+// The platform decides whether reading is recorded: the Android app only.
+let mockAndroid = true;
+jest.mock("@/features/patterns/platform", () => ({
+  recordsReading: () => mockAndroid,
 }));
+// The motion source (expo-sensors on the phone) is replaced here.
+jest.mock("@/features/patterns/motion-source", () => ({ startMotionSamples: jest.fn() }));
 
 const community = jest.requireMock("@/features/community/api") as Record<string, jest.Mock>;
 const patterns = jest.requireMock("@/features/patterns/api") as Record<string, jest.Mock>;
 const mic = jest.requireMock("@/features/patterns/noise-source") as Record<string, jest.Mock>;
+const motionSource = jest.requireMock("@/features/patterns/motion-source") as Record<string, jest.Mock>;
 const catalogue = jest.requireMock("@/features/submissions/catalogue-api") as Record<string, jest.Mock>;
 
 const BODY = "<p>My note</p><blockquote><p>First paragraph</p><p>Second paragraph</p></blockquote>";
+// Twelve long paragraphs: more than one page on any phone.
+const LONG = `<blockquote>${Array.from({ length: 12 }, (_, i) => `<p>Paragraph ${i} ${"word ".repeat(70)}</p>`).join("")}</blockquote>`;
 
 function excerpt(overrides: Partial<PostCard> = {}): PostCard {
   return {
@@ -103,11 +109,13 @@ function aggregate(overrides: Partial<ExcerptPatterns> = {}): ExcerptPatterns {
     belowThreshold: false,
     readers: 34,
     segments: [
-      { segment: 0, shade: 1, reread: 0, stopped: 0 },
-      { segment: 1, shade: 3, reread: 0.4, stopped: 0 },
-      { segment: 2, shade: 2, reread: 0, stopped: 0.3 },
+      { segment: 0, linger: 0, reread: 0, stop: 0, uncertain: false },
+      { segment: 1, linger: 4, reread: 3, stop: 0, uncertain: false },
+      { segment: 2, linger: 2, reread: 0, stop: 4, uncertain: true },
     ],
     context: { motion: { still: 0.72, moving: 0.28 }, noise: null },
+    filter: "all",
+    filters: ["all", "quiet", "still"],
     shares: [{ publisherId: "pub1", name: "Editura Malul de Argint", sharedAt: "2026-11-12T10:00:00Z" }],
     ...overrides,
   };
@@ -132,6 +140,8 @@ beforeEach(() => {
   mic.requestMicrophone.mockResolvedValue(true);
   mic.microphoneGranted.mockResolvedValue(true);
   mic.startNoiseBuffers.mockReturnValue(null);
+  mockAndroid = true;
+  motionSource.startMotionSamples.mockReturnValue(null);
 });
 
 function signedIn(initialUrl: string) {
@@ -183,32 +193,127 @@ describe("S-53 excerpt reader", () => {
     await waitFor(() => expect(patterns.setConsent).toHaveBeenCalledWith("off", false));
   });
 
-  test("an opted-in reader sends one session of paragraph times when leaving, with no noise", async () => {
+  test("an opted-in reader on Android sends one paged session with hashes when leaving, with no noise", async () => {
     jest.useFakeTimers();
     try {
       const app = await signedIn("/post/ex1");
-      expect(await screen.findByText("First paragraph")).toBeOnTheScreen();
+      expect(await screen.findByText(/First paragraph/)).toBeOnTheScreen();
       await act(async () => {
-        jest.advanceTimersByTime(3000);
+        jest.advanceTimersByTime(6000);
       });
       await act(async () => {
         app.unmount();
       });
 
       await waitFor(() => expect(patterns.recordSession).toHaveBeenCalledTimes(1));
-      const [excerptId, versionId, payload, ctx] = patterns.recordSession.mock.calls[0];
+      const [excerptId, versionId, payload] = patterns.recordSession.mock.calls[0];
       expect([excerptId, versionId]).toEqual(["ex1", "tv1"]);
-      expect(payload.segments[0]).toEqual(expect.objectContaining({ segment: 0, revisits: 0 }));
-      expect(payload.segments[0].ms).toBeGreaterThanOrEqual(3000);
-      expect(payload.stopSegment).toBe(0);
-      expect(ctx).toEqual({ motion: null, noise: null });
+      expect(payload.pages[0].page).toBe(0);
+      expect(payload.pages[0].noise).toBeNull();
+      expect(payload.pages[0].segments[0]).toEqual(expect.objectContaining({ segment: 0, revisits: 0, hash: expect.stringMatching(/^[0-9a-f]{64}$/) }));
+      const credited = payload.pages.flatMap((page: any) => page.segments).reduce((sum: number, part: any) => sum + part.ms, 0);
+      expect(credited).toBeGreaterThanOrEqual(5000);
+      expect(payload.stopSegment).toBeNull();
       expect(mic.startNoiseBuffers).not.toHaveBeenCalled();
     } finally {
       jest.useRealTimers();
     }
   });
 
-  test("with the noise level allowed, the session carries the reduced level and the microphone is released", async () => {
+  test("on the web the same reader shows, with no question and no recording", async () => {
+    mockAndroid = false;
+    patterns.getReadingContext.mockResolvedValue(context({ consent: null }));
+    jest.useFakeTimers();
+    try {
+      const app = await signedIn("/post/ex1");
+      expect(await screen.findByText(/First paragraph/)).toBeOnTheScreen();
+      expect(screen.getByRole("button", { name: "Next page" })).toBeOnTheScreen();
+      await act(async () => {
+        jest.advanceTimersByTime(8000);
+      });
+      expect(screen.queryByText("Share your reading patterns with authors?")).toBeNull();
+      await act(async () => {
+        app.unmount();
+      });
+      expect(patterns.recordSession).not.toHaveBeenCalled();
+      expect(patterns.setConsent).not.toHaveBeenCalled();
+      expect(mic.startNoiseBuffers).not.toHaveBeenCalled();
+      expect(motionSource.startMotionSamples).not.toHaveBeenCalled();
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  test("pages turn by the buttons and the last page has no next", async () => {
+    patterns.getReadingContext.mockResolvedValue(context({ recordable: false, body: LONG }));
+    await signedIn("/post/ex1");
+    expect(await screen.findByText(/Paragraph 0 /)).toBeOnTheScreen();
+    expect(screen.queryByText(/Paragraph 11 /)).toBeNull();
+    expect(screen.getByRole("button", { name: "Previous page" })).toBeDisabled();
+    expect(screen.getByText(/^Page 1 of \d+$/)).toBeOnTheScreen();
+
+    for (let i = 0; i < 20; i += 1) {
+      const next = screen.getByRole("button", { name: "Next page" });
+      if (next.props.accessibilityState?.disabled) break;
+      await fireEvent.press(next);
+    }
+    expect(screen.getByRole("button", { name: "Next page" })).toBeDisabled();
+    expect(screen.getByText(/Paragraph 11 /)).toBeOnTheScreen();
+    expect(screen.getByRole("button", { name: "Previous page" })).toBeEnabled();
+  });
+
+  test("going back to a page is a reread in the session", async () => {
+    patterns.getReadingContext.mockResolvedValue(context({ body: LONG }));
+    jest.useFakeTimers();
+    try {
+      const app = await signedIn("/post/ex1");
+      expect(await screen.findByText(/Paragraph 0 /)).toBeOnTheScreen();
+      await act(async () => {
+        jest.advanceTimersByTime(4000);
+      });
+      await fireEvent.press(screen.getByRole("button", { name: "Next page" }));
+      await act(async () => {
+        jest.advanceTimersByTime(4000);
+      });
+      await fireEvent.press(screen.getByRole("button", { name: "Previous page" }));
+      await act(async () => {
+        jest.advanceTimersByTime(3000);
+      });
+      await act(async () => {
+        app.unmount();
+      });
+      await waitFor(() => expect(patterns.recordSession).toHaveBeenCalledTimes(1));
+      const payload = patterns.recordSession.mock.calls[0][2];
+      expect(payload.pages.length).toBeGreaterThanOrEqual(2);
+      expect(payload.pages[0].segments.some((part: any) => part.revisits === 1)).toBe(true);
+      expect(payload.stopSegment).not.toBeNull();
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  test("a phone lying face down pauses the time: nothing is sent", async () => {
+    motionSource.startMotionSamples.mockImplementation((onSample: (s: { x: number; y: number; z: number }) => void) => {
+      for (let i = 0; i < 10; i += 1) onSample({ x: 0, y: 0, z: -1 });
+      return jest.fn();
+    });
+    jest.useFakeTimers();
+    try {
+      const app = await signedIn("/post/ex1");
+      expect(await screen.findByText(/First paragraph/)).toBeOnTheScreen();
+      await act(async () => {
+        jest.advanceTimersByTime(10000);
+      });
+      await act(async () => {
+        app.unmount();
+      });
+      expect(patterns.recordSession).not.toHaveBeenCalled();
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  test("with the noise level allowed, each page carries the reduced level and the microphone is released", async () => {
     patterns.getReadingContext.mockResolvedValue(context({ noiseAllowed: true }));
     const stop = jest.fn();
     mic.startNoiseBuffers.mockImplementation((onBuffer: (buffer: Float32Array, rate: number) => void) => {
@@ -220,16 +325,16 @@ describe("S-53 excerpt reader", () => {
     jest.useFakeTimers();
     try {
       const app = await signedIn("/post/ex1");
-      expect(await screen.findByText("First paragraph")).toBeOnTheScreen();
+      expect(await screen.findByText(/First paragraph/)).toBeOnTheScreen();
       await act(async () => {
-        jest.advanceTimersByTime(2000);
+        jest.advanceTimersByTime(6000);
       });
       await act(async () => {
         app.unmount();
       });
 
       await waitFor(() => expect(patterns.recordSession).toHaveBeenCalledTimes(1));
-      expect(patterns.recordSession.mock.calls[0][3]).toEqual({ motion: null, noise: "loud" });
+      expect(patterns.recordSession.mock.calls[0][2].pages[0].noise).toBe("loud");
       expect(stop).toHaveBeenCalledTimes(1);
     } finally {
       jest.useRealTimers();
@@ -242,16 +347,16 @@ describe("S-53 excerpt reader", () => {
     jest.useFakeTimers();
     try {
       const app = await signedIn("/post/ex1");
-      expect(await screen.findByText("First paragraph")).toBeOnTheScreen();
+      expect(await screen.findByText(/First paragraph/)).toBeOnTheScreen();
       await act(async () => {
-        jest.advanceTimersByTime(2000);
+        jest.advanceTimersByTime(6000);
       });
       await act(async () => {
         app.unmount();
       });
 
       await waitFor(() => expect(patterns.recordSession).toHaveBeenCalledTimes(1));
-      expect(patterns.recordSession.mock.calls[0][3]).toEqual({ motion: null, noise: null });
+      expect(patterns.recordSession.mock.calls[0][2].pages[0].noise).toBeNull();
       expect(mic.startNoiseBuffers).not.toHaveBeenCalled();
     } finally {
       jest.useRealTimers();
@@ -260,23 +365,39 @@ describe("S-53 excerpt reader", () => {
 
   test("a reader who said no is never recorded", async () => {
     patterns.getReadingContext.mockResolvedValue(context({ consent: "off" }));
-    const app = await signedIn("/post/ex1");
-    expect(await screen.findByText("First paragraph")).toBeOnTheScreen();
-    await act(async () => {
-      app.unmount();
-    });
-    expect(patterns.recordSession).not.toHaveBeenCalled();
+    jest.useFakeTimers();
+    try {
+      const app = await signedIn("/post/ex1");
+      expect(await screen.findByText(/First paragraph/)).toBeOnTheScreen();
+      await act(async () => {
+        jest.advanceTimersByTime(8000);
+      });
+      await act(async () => {
+        app.unmount();
+      });
+      expect(patterns.recordSession).not.toHaveBeenCalled();
+    } finally {
+      jest.useRealTimers();
+    }
   });
 
   test("an excerpt that is not recordable shows no question and records nothing", async () => {
     patterns.getReadingContext.mockResolvedValue(context({ recordable: false, consent: null }));
-    const app = await signedIn("/post/ex1");
-    expect(await screen.findByText("First paragraph")).toBeOnTheScreen();
-    expect(screen.queryByText("Share your reading patterns with authors?")).toBeNull();
-    await act(async () => {
-      app.unmount();
-    });
-    expect(patterns.recordSession).not.toHaveBeenCalled();
+    jest.useFakeTimers();
+    try {
+      const app = await signedIn("/post/ex1");
+      expect(await screen.findByText(/First paragraph/)).toBeOnTheScreen();
+      expect(screen.queryByText("Share your reading patterns with authors?")).toBeNull();
+      await act(async () => {
+        jest.advanceTimersByTime(8000);
+      });
+      await act(async () => {
+        app.unmount();
+      });
+      expect(patterns.recordSession).not.toHaveBeenCalled();
+    } finally {
+      jest.useRealTimers();
+    }
   });
 
   test("the author opens the patterns from the excerpt", async () => {
@@ -288,25 +409,49 @@ describe("S-53 excerpt reader", () => {
 });
 
 describe("S-57 reading patterns", () => {
-  test("shows the text with labels, the reader count and coarse context, never readers", async () => {
+  test("shows the layers with a label per step, the reader count and coarse context, never readers", async () => {
     await signedIn("/patterns/ex1");
 
     expect(await screen.findByText("Based on 34 readers who chose to share reading patterns")).toBeOnTheScreen();
-    expect(screen.getByText("Readers lingered")).toBeOnTheScreen();
-    expect(screen.getByText("Read again")).toBeOnTheScreen();
-    expect(screen.getByText("Stopped here")).toBeOnTheScreen();
+    expect(screen.getByRole("tab", { name: "Lingering" })).toBeSelected();
+    // Once beside the paragraph, once in the legend.
+    expect(screen.getAllByText("Most time")).toHaveLength(2);
+    expect(screen.getAllByText("Least time")).toHaveLength(2);
+    expect(screen.getByText(/The usual time · few readers/)).toBeOnTheScreen();
     expect(screen.getByText("Phone still 72% · On the move 28%")).toBeOnTheScreen();
     expect(screen.getByText("Patterns, not a measure of quality.")).toBeOnTheScreen();
-    expect(screen.getByText("less time")).toBeOnTheScreen();
+  });
+
+  test("the layer switch changes the labels", async () => {
+    await signedIn("/patterns/ex1");
+    await fireEvent.press(await screen.findByRole("tab", { name: "Rereading" }));
+    expect(screen.getAllByText("Read again by many")).toHaveLength(2);
+    expect(screen.queryAllByText("Most time")).toHaveLength(0);
+    await fireEvent.press(screen.getByRole("tab", { name: "Stopping" }));
+    expect(screen.getAllByText(/Most stopped here/)).toHaveLength(2);
+  });
+
+  test("the context filter offers only what the server allows and asks for the filtered aggregate", async () => {
+    await signedIn("/patterns/ex1");
+    expect(await screen.findByRole("tab", { name: "Quiet" })).toBeOnTheScreen();
+    expect(screen.queryByRole("tab", { name: "Loud" })).toBeNull();
+    await fireEvent.press(screen.getByRole("tab", { name: "Phone still" }));
+    await waitFor(() => expect(patterns.getPatterns).toHaveBeenLastCalledWith("ex1", "still"));
+  });
+
+  test("with no filter on offer the filter is hidden", async () => {
+    patterns.getPatterns.mockResolvedValue(aggregate({ filters: ["all"] }));
+    await signedIn("/patterns/ex1");
+    expect(await screen.findByRole("tab", { name: "Lingering" })).toBeOnTheScreen();
+    expect(screen.queryByRole("tab", { name: "Quiet" })).toBeNull();
   });
 
   test("below the threshold there is no shading, only a plain note", async () => {
-    patterns.getPatterns.mockResolvedValue(aggregate({ belowThreshold: true, readers: 0, segments: [], context: { motion: null, noise: null } }));
+    patterns.getPatterns.mockResolvedValue(aggregate({ belowThreshold: true, readers: 0, segments: [], filters: ["all"], context: { motion: null, noise: null } }));
     await signedIn("/patterns/ex1");
 
     expect(await screen.findByText("Patterns appear once enough readers have chosen to share them.")).toBeOnTheScreen();
-    expect(screen.queryByText("Readers lingered")).toBeNull();
-    expect(screen.queryByText("less time")).toBeNull();
+    expect(screen.queryByText("Most time")).toBeNull();
   });
 
   test("the author stops and starts sharing with a publication", async () => {
@@ -339,6 +484,14 @@ describe("settings", () => {
     expect(await screen.findByRole("radio", { name: "Only together with at least 10 readers" })).toBeChecked();
     await fireEvent.press(screen.getByRole("radio", { name: "Don't share" }));
     await waitFor(() => expect(patterns.setConsent).toHaveBeenCalledWith("off", false));
+  });
+
+  test("after turning it off the reader may also delete what they read before", async () => {
+    patterns.getConsent.mockResolvedValue({ level: "off", noiseAllowed: false });
+    await signedIn("/reading-patterns");
+    await fireEvent.press(await screen.findByRole("button", { name: "Also delete what I read before" }));
+    await waitFor(() => expect(patterns.setConsent).toHaveBeenCalledWith("off", false, true));
+    expect(await screen.findByText("What you read before has been deleted.")).toBeOnTheScreen();
   });
 
   test("a reader turns the noise level on; Android is asked for the microphone", async () => {

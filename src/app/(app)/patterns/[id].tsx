@@ -4,17 +4,17 @@ import { useTranslation } from "react-i18next";
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 
 import { getPost } from "@/features/community/api";
-import { getPatterns, sharePatterns, type ExcerptPatterns, type Proportions } from "@/features/patterns/api";
-import { segmentLabels, shadeColor, type PatternLabel } from "@/features/patterns/heatmap";
+import { getPatterns, sharePatterns, type ContextFilter, type ExcerptPatterns, type Proportions } from "@/features/patterns/api";
+import { LAYERS, shadeColor, stepLabelKey, type Layer } from "@/features/patterns/heatmap";
 import { textSegments } from "@/features/patterns/segments";
 import { RichHtml } from "@/features/sharing/rich-text";
 import { listPublications, NO_FILTERS, type CataloguePublisher } from "@/features/submissions/catalogue-api";
 import { Banner } from "@/ui/banner";
 import { Button } from "@/ui/button";
 import { framed } from "@/ui/frame-ornaments";
-import { Icon } from "@/ui/icon";
 import { ListRow } from "@/ui/list-row";
 import { ErrorText, Screen } from "@/ui/screen";
+import { Segmented } from "@/ui/segmented";
 import { colors, contentMaxWidth, fonts, radius, space } from "@/ui/theme";
 
 const percent = (value: number) => `${Math.round(value * 100)}%`;
@@ -28,11 +28,13 @@ export default function ReadingPatterns() {
   const [patterns, setPatterns] = useState<ExcerptPatterns | null | undefined>(undefined);
   const [workTitle, setWorkTitle] = useState<string | null>(null);
   const [picking, setPicking] = useState(false);
+  const [layer, setLayer] = useState<Layer>("linger");
+  const [filter, setFilter] = useState<ContextFilter>("all");
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
-    Promise.all([getPatterns(id), getPost(id).catch(() => null)])
+    Promise.all([getPatterns(id, filter), getPost(id).catch(() => null)])
       .then(([loaded, post]) => {
         if (!active) return;
         setPatterns(loaded);
@@ -47,13 +49,13 @@ export default function ReadingPatterns() {
     return () => {
       active = false;
     };
-  }, [id, t]);
+  }, [id, filter, t]);
 
   async function share(publisherId: string, shared: boolean) {
     setError(null);
     try {
       await sharePatterns(id, publisherId, shared);
-      setPatterns(await getPatterns(id));
+      setPatterns(await getPatterns(id, filter));
     } catch {
       setError(t("errors.generic"));
     }
@@ -70,6 +72,7 @@ export default function ReadingPatterns() {
 
   const bySegment = new Map(patterns.segments.map((segment) => [segment.segment, segment]));
   const shown = patterns.readers > 0;
+  const filters = patterns.filters ?? ["all"];
   return (
     <Screen title={t("patterns.title")} backLabel={t("common.back")}>
       {workTitle ? <Text style={styles.title}>{workTitle}</Text> : null}
@@ -78,29 +81,51 @@ export default function ReadingPatterns() {
       </Text>
       {shown && patterns.belowThreshold ? <Text style={styles.muted}>{t("patterns.onlyNoThreshold")}</Text> : null}
 
+      <Segmented<Layer>
+        options={LAYERS.map((value) => ({ value, label: t(`patterns.layer.${value}`) }))}
+        value={layer}
+        onChange={setLayer}
+      />
+      {filters.length > 1 || filter !== "all" ? (
+        <View accessibilityLabel={t("patterns.filterLabel")}>
+          <Text style={styles.muted}>{t("patterns.filterLabel")}</Text>
+          <Segmented<ContextFilter>
+            size="compact"
+            options={filters.map((value) => ({ value, label: t(`patterns.filter.${value}`) }))}
+            value={filter}
+            onChange={setFilter}
+          />
+        </View>
+      ) : null}
+
       <View style={styles.card}>
         {textSegments(patterns.body).map((segment) => {
           const pattern = shown ? bySegment.get(segment.index) : undefined;
-          const labels = pattern ? segmentLabels(pattern) : [];
+          const step = pattern ? pattern[layer] : null;
           return (
             <View key={segment.index} style={styles.segment}>
-              <View style={[styles.bar, { backgroundColor: shadeColor(pattern?.shade ?? 0) }]} />
-              <View style={[styles.segmentText, { backgroundColor: shadeColor(pattern?.shade ?? 0) }]}>
+              <View style={[styles.bar, { backgroundColor: shadeColor(step) }]} />
+              <View style={[styles.segmentText, { backgroundColor: shadeColor(step) }]}>
                 <RichHtml value={segment.html} reading />
               </View>
-              {labels.map((label) => (
-                <Label key={label} label={label} />
-              ))}
+              {step !== null ? (
+                <Text style={styles.labelText}>
+                  {t(stepLabelKey(layer, step))}
+                  {pattern?.uncertain ? ` · ${t("patterns.uncertain")}` : ""}
+                </Text>
+              ) : null}
             </View>
           );
         })}
         {shown ? (
           <View style={styles.legend} accessibilityLabel={t("patterns.legend")}>
-            <Text style={styles.legendText}>{t("patterns.legendLess")}</Text>
-            {[1, 2, 3].map((shade) => (
-              <View key={shade} style={[styles.swatch, { backgroundColor: shadeColor(shade) }]} />
+            {[0, 1, 2, 3, 4].map((step) => (
+              <View key={step} style={styles.legendItem}>
+                <View style={[styles.swatch, { backgroundColor: step === 0 ? colors.paper : shadeColor(step) }]} />
+                <Text style={styles.legendText}>{t(stepLabelKey(layer, step))}</Text>
+              </View>
             ))}
-            <Text style={styles.legendText}>{t("patterns.legendMore")}</Text>
+            <Text style={styles.legendText}>{t("patterns.uncertainNote")}</Text>
           </View>
         ) : null}
       </View>
@@ -154,16 +179,6 @@ export default function ReadingPatterns() {
         </>
       ) : null}
     </Screen>
-  );
-}
-
-function Label({ label }: { label: PatternLabel }) {
-  const { t } = useTranslation();
-  return (
-    <View style={styles.label}>
-      {label === "stopped" ? <View style={styles.stopRule} /> : <Icon name="arrowLeft" color={colors.inkMuted} size={14} />}
-      <Text style={[styles.labelText, label === "stopped" && styles.stopText]}>{t(`patterns.${label}`)}</Text>
-    </View>
   );
 }
 
@@ -246,11 +261,9 @@ const styles = StyleSheet.create({
   segment: { gap: 2, paddingLeft: space.md },
   bar: { position: "absolute", left: 0, top: 0, bottom: 0, width: 4, borderRadius: 2 },
   segmentText: { borderRadius: radius.field / 2, paddingHorizontal: space.xs },
-  label: { flexDirection: "row", alignItems: "center", gap: space.xs, paddingLeft: space.xs },
-  labelText: { fontFamily: fonts.headingItalic, fontSize: 15, color: colors.inkMuted },
-  stopRule: { width: 24, height: 2, backgroundColor: colors.burgundy },
-  stopText: { fontFamily: fonts.ui, color: colors.burgundy },
-  legend: { flexDirection: "row", alignItems: "center", gap: space.sm, paddingTop: space.sm },
+  labelText: { fontFamily: fonts.headingItalic, fontSize: 15, color: colors.inkMuted, paddingLeft: space.xs },
+  legend: { gap: space.xs, paddingTop: space.sm },
+  legendItem: { flexDirection: "row", alignItems: "center", gap: space.sm },
   legendText: { fontFamily: fonts.ui, fontSize: 13, color: colors.inkMuted },
   swatch: { width: 24, height: 14, borderRadius: 4 },
   context: { gap: space.xs },

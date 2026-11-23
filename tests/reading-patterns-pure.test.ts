@@ -1,10 +1,22 @@
-// Pure parts of the reading patterns (03.5): paragraphs of the exact text, the reading tracker, the
-// motion reducer and the heatmap labels. The database rules are in patterns_are_opt_in_and_aggregate.test.sql.
-import { createMotionReducer, MOTION_WINDOW } from "@/features/patterns/motion";
-import { segmentLabels, shadeColor } from "@/features/patterns/heatmap";
+// Pure parts of the reading patterns (03.5): paragraphs of the exact text, the pager, the paged
+// attribution tracker, the motion and noise meters and the heatmap steps. The database rules are in
+// patterns_are_opt_in_and_aggregate.test.sql.
+import { shadeColor, stepLabelKey } from "@/features/patterns/heatmap";
+import { createMotionMeter, MOTION_WINDOW, orientationOf } from "@/features/patterns/motion";
 import { createNoiseReducer, dbfs, levelFor, NOISE_BANDS_DBFS } from "@/features/patterns/noise";
-import { textSegments } from "@/features/patterns/segments";
-import { addTime, focusSegment, segmentAtLine, sessionPayload, startTracker } from "@/features/patterns/tracker";
+import { normaliseParagraph, paragraphHash, sha256Hex } from "@/features/patterns/hash";
+import { estimateLines, linesFromLayout, paginate } from "@/features/patterns/pager";
+import { countWords, textParagraphs, textSegments } from "@/features/patterns/segments";
+import {
+  FALLBACK_WPM,
+  finishSession,
+  openPage,
+  startTracker,
+  tick,
+  touch,
+  type Signals,
+  type TrackerPage,
+} from "@/features/patterns/tracker";
 import { colors } from "@/ui/theme";
 
 describe("textSegments", () => {
@@ -37,85 +49,279 @@ describe("textSegments", () => {
   });
 });
 
-describe("reading tracker", () => {
-  test("time goes to the paragraph at the reading line", () => {
-    let t = startTracker();
-    t = addTime(t, 500); // nothing focused yet: dropped
-    t = focusSegment(t, 0);
-    t = addTime(t, 1000);
-    t = focusSegment(t, 1);
-    t = addTime(t, 2000);
-    expect(sessionPayload(t, 3)).toEqual({
-      segments: [
-        { segment: 0, ms: 1000, revisits: 0 },
-        { segment: 1, ms: 2000, revisits: 0 },
-      ],
-      stopSegment: 1,
-    });
+describe("textParagraphs", () => {
+  test("plain text with styled runs, words, headings and list numbers", () => {
+    const [note, heading, item] = textParagraphs(
+      "<p>Alpha <strong>beta</strong>&nbsp;<em>gamma</em><br>delta</p><h3>Title</h3><ol><li><p>One &amp; two</p></li></ol>",
+    );
+    expect(note.text).toBe("Alpha beta gamma\ndelta");
+    expect(note.runs).toEqual([
+      { text: "Alpha " },
+      { text: "beta", bold: true },
+      { text: " " },
+      { text: "gamma", italic: true },
+      { text: "\ndelta" },
+    ]);
+    expect(note.words).toBe(4);
+    expect(heading).toEqual(expect.objectContaining({ heading: true, text: "Title" }));
+    expect(item).toEqual(expect.objectContaining({ text: "One & two", list: "ol", number: 1, words: 3 }));
   });
 
-  test("going back to an earlier paragraph counts as a reread", () => {
-    let t = startTracker();
-    for (const segment of [0, 1, 2, 1, 1, 2, 0]) t = addTime(focusSegment(t, segment), 1000);
-    const payload = sessionPayload(t, 3);
-    expect(payload?.segments).toEqual([
-      { segment: 0, ms: 2000, revisits: 1 },
-      { segment: 1, ms: 3000, revisits: 1 },
-      { segment: 2, ms: 2000, revisits: 0 },
+  test("counts words like the server", () => {
+    expect(countWords("  Gamma  delta\nepsilon ")).toBe(3);
+    expect(countWords("")).toBe(0);
+  });
+});
+
+describe("pager", () => {
+  const paragraphs = textParagraphs("<p>one two three four five six</p><p>seven eight</p><p>nine</p>");
+
+  test("estimated lines wrap at word boundaries and cover the whole text", () => {
+    const lines = estimateLines("one two three four five six", 10, 20);
+    expect(lines.map((l) => [l.start, l.end])).toEqual([
+      [0, 8],
+      [8, 19],
+      [19, 27],
+    ]);
+    expect(lines.every((l) => l.height === 20)).toBe(true);
+  });
+
+  test("lines measured by the phone become character ranges", () => {
+    expect(linesFromLayout([{ text: "one two ", height: 27 }, { text: "three", height: 27 }])).toEqual([
+      { start: 0, end: 8, height: 27 },
+      { start: 8, end: 13, height: 27 },
     ]);
   });
 
-  test("reaching the last paragraph is not a stop", () => {
-    let t = startTracker();
-    t = addTime(focusSegment(t, 0), 1000);
-    t = addTime(focusSegment(t, 2), 1000);
-    expect(sessionPayload(t, 3)?.stopSegment).toBeNull();
+  test("pages fill to the height; a paragraph may split, keeping its index", () => {
+    const pages = paginate(
+      paragraphs.map((p) => ({ paragraph: p, lines: estimateLines(p.text, 10, 20) })),
+      50,
+      10,
+    );
+    expect(pages.map((page) => page.parts.map((part) => [part.segment, part.start, part.end]))).toEqual([
+      [[0, 0, 19]],
+      [
+        [0, 19, 27],
+        [1, 0, 6],
+      ],
+      [
+        [1, 6, 11],
+        [2, 0, 4],
+      ],
+    ]);
+    // The words of a split paragraph add up to its words.
+    const words = pages.flatMap((page) => page.parts).filter((part) => part.segment === 0).reduce((sum, part) => sum + part.words, 0);
+    expect(words).toBe(6);
   });
 
-  test("the paragraph under the reading line, or the nearest one, is being read", () => {
-    const measured = [
-      { index: 0, y: -300, height: 200 },
-      { index: 1, y: -100, height: 400 },
-      { index: 2, y: 300, height: 200 },
-    ];
-    expect(segmentAtLine(measured, 800)).toBe(1); // the line is at 280
-    expect(segmentAtLine([{ index: 2, y: 500, height: 100 }, { index: 3, y: 900, height: 100 }], 800)).toBe(2);
-    expect(segmentAtLine([{ index: 0, y: 0, height: 0 }], 800)).toBeNull();
-  });
-
-  test("a session without reading time sends nothing", () => {
-    expect(sessionPayload(focusSegment(startTracker(), 0), 3)).toBeNull();
+  test("a line taller than the page still gets a page of its own", () => {
+    const pages = paginate([{ paragraph: paragraphs[2], lines: [{ start: 0, end: 4, height: 500 }] }], 60, 10);
+    expect(pages).toHaveLength(1);
   });
 });
 
-describe("motion reducer", () => {
-  const still = Array.from({ length: MOTION_WINDOW }, () => ({ x: 0, y: 0, z: 1 }));
+describe("paragraph hash", () => {
+  test("SHA-256 of the normalised text, as the server computes it", () => {
+    expect(sha256Hex("")).toBe("e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855");
+    expect(sha256Hex("abc")).toBe("ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
+    // The server test (patterns_are_opt_in_and_aggregate) checks the last two values from SQL.
+    expect(paragraphHash("  Ana  are\nmere. ")).toBe("481656b0fa73b82651a113ec41089519b832cbdd73e1af591178610f2df58e2f");
+    expect(paragraphHash("Zăbovim în pădure")).toBe("05ab04b419a094e0008d7ffcbcdf829e366c2ab1972430d19a3d4b620195823b");
+  });
+
+  test("whitespace is normalised, other characters are not", () => {
+    expect(normaliseParagraph("  Ana \n are\t mere. ")).toBe("Ana are mere.");
+    expect(paragraphHash("Ana  are\nmere.")).toBe(paragraphHash("Ana are mere."));
+    expect(paragraphHash("Ana are mere.")).not.toBe(paragraphHash("Ana are mere"));
+  });
+
+  test("a paragraph's hash comes from its text, not its styling", () => {
+    const [plain, styled] = textParagraphs("<p>Alpha beta</p><p>Alpha <strong>be</strong>ta</p>");
+    expect(paragraphHash(plain.text)).toBe(paragraphHash(styled.text));
+  });
+});
+
+describe("paged attribution tracker", () => {
+  const reading: Signals = { foreground: true, orientation: "other", noise: null, motion: null };
+  const part = (segment: number, words: number, weight?: number) => ({ segment, words, hash: `h${segment}`, weight });
+  const page0: TrackerPage = { index: 0, parts: [part(0, 30), part(1, 10)] };
+  const page1: TrackerPage = { index: 1, parts: [part(1, 20), part(2, 40)] };
+  const pageMs = (payload: ReturnType<typeof finishSession>) => payload?.pages.flatMap((p) => p.segments).reduce((sum, s) => sum + s.ms, 0);
+
+  // Reads for the given seconds, one tick a second.
+  function read(t: ReturnType<typeof startTracker>, from: number, seconds: number, signals: Signals = reading) {
+    for (let s = 1; s <= seconds; s += 1) t = tick(t, from + s * 1000, signals);
+    return t;
+  }
+
+  test("a page's active time is split between its paragraph parts by words", () => {
+    let t = openPage(startTracker(0), page0, 0);
+    t = read(t, 0, 8);
+    t = openPage(t, page1, 8000);
+    t = read(t, 8000, 6);
+    const payload = finishSession(t, 14000, 2);
+    expect(payload?.pages).toEqual([
+      {
+        page: 0,
+        noise: null,
+        motion: null,
+        segments: [
+          { segment: 0, ms: 6000, words: 30, revisits: 0, hash: "h0" },
+          { segment: 1, ms: 2000, words: 10, revisits: 0, hash: "h1" },
+        ],
+      },
+      {
+        page: 1,
+        noise: null,
+        motion: null,
+        segments: [
+          { segment: 1, ms: 2000, words: 20, revisits: 0, hash: "h1" },
+          { segment: 2, ms: 4000, words: 40, revisits: 0, hash: "h2" },
+        ],
+      },
+    ]);
+    expect(payload?.stopSegment).toBeNull();
+  });
+
+  test("an optional weight per paragraph replaces words (for a later gaze estimate)", () => {
+    let t = openPage(startTracker(0), { index: 0, parts: [part(0, 30, 1), part(1, 10, 3)] }, 0);
+    t = read(t, 0, 8);
+    expect(finishSession(t, 8000, 1)?.pages[0].segments.map((s) => s.ms)).toEqual([2000, 6000]);
+  });
+
+  test("background, screen off or unfocused, and a phone face down pause the time", () => {
+    let t = openPage(startTracker(0), page0, 0);
+    t = read(t, 0, 4);
+    t = read(t, 4000, 10, { ...reading, foreground: false });
+    t = read(t, 14000, 10, { ...reading, orientation: "faceDown" });
+    t = read(t, 24000, 4);
+    expect(pageMs(finishSession(t, 28000, 2))).toBe(8000);
+  });
+
+  test("flat face up with no touch pauses after the page's expected time, 230 words a minute at first", () => {
+    const expectedMs = (40 / FALLBACK_WPM) * 60_000; // about 10.4 s for 40 words
+    let t = openPage(startTracker(0), page0, 0);
+    t = read(t, 0, 30, { ...reading, orientation: "flatUp" });
+    const counted = pageMs(finishSession(t, 30000, 2)) ?? 0;
+    expect(counted).toBeGreaterThanOrEqual(10000);
+    expect(counted).toBeLessThanOrEqual(Math.ceil(expectedMs / 1000) * 1000);
+
+    // A touch starts the clock again.
+    t = touch(t, 30000);
+    t = read(t, 30000, 5, { ...reading, orientation: "flatUp" });
+    expect(pageMs(finishSession(t, 35000, 2))).toBe(counted + 5000);
+  });
+
+  test("the flat-phone allowance follows the reader's own median pace", () => {
+    // A slow reader: 40 words in 20 s on page 0, then a page of 40 words lying flat.
+    let t = openPage(startTracker(0), { index: 0, parts: [part(0, 40)] }, 0);
+    t = read(t, 0, 20);
+    t = openPage(t, { index: 1, parts: [part(1, 40)] }, 20000);
+    t = read(t, 20000, 30, { ...reading, orientation: "flatUp" });
+    const second = finishSession(t, 50000, 3)?.pages[1].segments[0].ms ?? 0;
+    expect(second).toBeGreaterThanOrEqual(20000);
+    expect(second).toBeLessThanOrEqual(21000);
+  });
+
+  test("going back to a page counts a reread for each paragraph shown at least a second", () => {
+    let t = openPage(startTracker(0), page0, 0);
+    t = read(t, 0, 6);
+    t = openPage(t, page1, 6000);
+    t = read(t, 6000, 6);
+    t = openPage(t, page0, 12000);
+    t = read(t, 12000, 2);
+    t = openPage(t, page1, 14000);
+    t = tick(t, 14500, reading); // under a second: not a reread
+    const payload = finishSession(t, 14500, 3);
+    expect(payload?.pages.map((p) => p.segments.map((s) => [s.segment, s.revisits]))).toEqual([
+      [
+        [0, 1],
+        [1, 1],
+      ],
+      [
+        [1, 0],
+        [2, 0],
+      ],
+    ]);
+  });
+
+  test("a page seen for under a second on return adds no revisit", () => {
+    let t = openPage(startTracker(0), page0, 0);
+    t = read(t, 0, 6);
+    t = openPage(t, page1, 6000);
+    t = read(t, 6000, 2);
+    t = openPage(t, page0, 8000);
+    t = tick(t, 8900, reading);
+    expect(finishSession(t, 8900, 3)?.pages[0].segments.map((s) => s.revisits)).toEqual([0, 0]);
+  });
+
+  test("the stop is the last paragraph reached when the last page was not reached", () => {
+    let t = openPage(startTracker(0), page0, 0);
+    t = read(t, 0, 6);
+    expect(finishSession(t, 6000, 3)?.stopSegment).toBe(1);
+  });
+
+  test("sessions under five seconds of reading are ignored", () => {
+    let t = openPage(startTracker(0), page0, 0);
+    t = read(t, 0, 4);
+    expect(finishSession(t, 4000, 2)).toBeNull();
+    t = read(t, 4000, 1);
+    expect(finishSession(t, 5000, 2)).not.toBeNull();
+  });
+
+  test("each page keeps its dominant noise and motion from the seconds read", () => {
+    let t = openPage(startTracker(0), page0, 0);
+    t = read(t, 0, 3, { ...reading, noise: "loud", motion: "moving" });
+    t = read(t, 3000, 4, { ...reading, noise: "quiet", motion: "still" });
+    t = read(t, 7000, 3, { ...reading, foreground: false, noise: "loud", motion: "moving" });
+    t = openPage(t, page1, 10000);
+    t = read(t, 10000, 6, { ...reading, noise: "moderate", motion: "moving" });
+    const pages = finishSession(t, 16000, 3)?.pages;
+    expect(pages?.map((p) => [p.page, p.noise, p.motion])).toEqual([
+      [0, "quiet", "still"],
+      [1, "moderate", "moving"],
+    ]);
+  });
+
+  test("context is null when no sensor is available", () => {
+    let t = openPage(startTracker(0), page0, 0);
+    t = read(t, 0, 6);
+    expect(finishSession(t, 6000, 1)?.pages[0]).toEqual(expect.objectContaining({ noise: null, motion: null }));
+  });
+});
+
+describe("motion meter", () => {
+  const still = Array.from({ length: MOTION_WINDOW }, () => ({ x: 0, y: 0.1, z: 0.99 }));
   const moving = Array.from({ length: MOTION_WINDOW }, (_, i) => ({ x: 0.6, y: 0.2, z: i % 2 ? 1.5 : 0.5 }));
 
-  test("a phone lying still is still", () => {
-    const reducer = createMotionReducer();
-    still.forEach(reducer.add);
-    expect(reducer.result()).toBe("still");
+  test("a phone lying still is still and flat face up", () => {
+    const meter = createMotionMeter();
+    still.forEach(meter.add);
+    expect(meter.latest()).toEqual({ motion: "still", orientation: "flatUp" });
   });
 
   test("a phone carried while walking is moving", () => {
-    const reducer = createMotionReducer();
-    [...moving, ...moving, ...still].forEach(reducer.add);
-    expect(reducer.result()).toBe("moving");
+    const meter = createMotionMeter();
+    moving.forEach(meter.add);
+    expect(meter.latest().motion).toBe("moving");
   });
 
-  test("no samples gives no context", () => {
-    expect(createMotionReducer().result()).toBeNull();
+  test("gravity along -z is face down; held in the hand is neither", () => {
+    expect(orientationOf(-0.95)).toBe("faceDown");
+    expect(orientationOf(0.95)).toBe("flatUp");
+    expect(orientationOf(0.5)).toBe("other");
   });
 
-  test("only the coarse result is kept, never the raw values", () => {
-    const reducer = createMotionReducer();
-    moving.forEach(reducer.add);
-    expect(JSON.stringify(reducer)).not.toContain("0.6");
+  test("no samples gives no context, and raw values are not kept", () => {
+    const meter = createMotionMeter();
+    expect(meter.latest()).toEqual({ motion: null, orientation: null });
+    moving.forEach(meter.add);
+    expect(JSON.stringify(meter)).not.toContain("0.6");
   });
 });
 
-describe("noise reducer", () => {
+describe("noise meter", () => {
   const RATE = 1000;
   const tone = (amplitude: number, length = RATE) => Float32Array.from({ length }, (_, i) => (i % 2 ? amplitude : -amplitude));
 
@@ -131,22 +337,18 @@ describe("noise reducer", () => {
   test("Int16 buffers are scaled to full scale", () => {
     const reducer = createNoiseReducer(RATE);
     reducer.add(Int16Array.from({ length: RATE }, (_, i) => (i % 2 ? 16384 : -16384)));
-    expect(reducer.result()).toBe("loud");
+    expect(reducer.latest()).toBe("loud");
   });
 
-  test("buffers are pooled into one-second windows; the most frequent level wins", () => {
+  test("buffers are pooled into one-second windows; latest is the last whole second", () => {
     const reducer = createNoiseReducer(RATE);
-    // Two quiet seconds in small buffers, one loud second.
-    for (let i = 0; i < 8; i += 1) reducer.add(tone(0.001, RATE / 4));
-    reducer.add(tone(0.5));
-    expect(reducer.result()).toBe("quiet");
-  });
-
-  test("a partial window or nothing gives no level", () => {
-    const reducer = createNoiseReducer(RATE);
-    expect(reducer.result()).toBeNull();
+    expect(reducer.latest()).toBeNull();
+    for (let i = 0; i < 4; i += 1) reducer.add(tone(0.001, RATE / 4));
+    expect(reducer.latest()).toBe("quiet");
     reducer.add(tone(0.5, RATE / 2));
-    expect(reducer.result()).toBeNull();
+    expect(reducer.latest()).toBe("quiet");
+    reducer.add(tone(0.5, RATE / 2));
+    expect(reducer.latest()).toBe("loud");
   });
 
   test("no samples are kept", () => {
@@ -157,13 +359,26 @@ describe("noise reducer", () => {
 });
 
 describe("heatmap", () => {
-  test("a single hue from Paper to Burgundy", () => {
+  test("five steps of a single hue from Paper to Burgundy", () => {
     expect(shadeColor(0)).toBe("transparent");
-    expect([1, 2, 3].map(shadeColor).every((c) => c.startsWith(colors.burgundy))).toBe(true);
+    expect(shadeColor(null)).toBe("transparent");
+    const shades = [1, 2, 3, 4].map(shadeColor);
+    expect(shades.every((c) => c.startsWith(colors.burgundy))).toBe(true);
+    expect(new Set(shades).size).toBe(4);
   });
 
-  test("labels name what readers did, never a score", () => {
-    expect(segmentLabels({ segment: 0, shade: 3, reread: 0.4, stopped: 0.3 })).toEqual(["lingered", "reread", "stopped"]);
-    expect(segmentLabels({ segment: 0, shade: 2, reread: 0.1, stopped: 0 })).toEqual([]);
+  test("every step of every layer has its own text label", () => {
+    expect(stepLabelKey("linger", 0)).toBe("patterns.lingerStep0");
+    expect(stepLabelKey("reread", 4)).toBe("patterns.rereadStep4");
+    expect(stepLabelKey("stop", 2)).toBe("patterns.stopStep2");
+    const en = require("../src/i18n/en.json").patterns;
+    const ro = require("../src/i18n/ro.json").patterns;
+    for (const layer of ["linger", "reread", "stop"] as const) {
+      for (let step = 0; step < 5; step += 1) {
+        const key = stepLabelKey(layer, step).replace("patterns.", "");
+        expect(typeof en[key]).toBe("string");
+        expect(typeof ro[key]).toBe("string");
+      }
+    }
   });
 });

@@ -1,6 +1,6 @@
 // Noise context, reduced on the phone: each microphone buffer (PCM in memory) is turned into its energy
 // and dropped at once; energies are pooled into ~1 s windows, each window becomes a level from its RMS in
-// dBFS, and the session sends the most frequent level (or null). No samples are kept or sent.
+// dBFS and a level; each page keeps its most frequent level (or null). No samples are kept or sent.
 export type NoiseLevel = "quiet" | "moderate" | "loud";
 export type PcmBuffer = Float32Array | Int16Array;
 
@@ -31,31 +31,25 @@ export function levelFor(dbfsValue: number): NoiseLevel {
   return "quiet";
 }
 
-const ORDER: NoiseLevel[] = ["quiet", "moderate", "loud"];
-
-// sampleRate decides the window length: one window = about one second of samples.
+// sampleRate decides the window length: one window = about one second of samples. The reader samples
+// latest() once a second, so each page keeps its dominant level (see tracker.ts).
 export function createNoiseReducer(sampleRate: number) {
   let sum = 0;
   let samples = 0;
-  const counts: Record<NoiseLevel, number> = { quiet: 0, moderate: 0, loud: 0 };
-  const closeWindow = () => {
-    if (samples === 0) return;
-    counts[levelFor(dbfs(Math.sqrt(sum / samples)))] += 1;
-    sum = 0;
-    samples = 0;
-  };
+  let latest: NoiseLevel | null = null;
   return {
     // The buffer is read once here and not kept.
     add(buffer: PcmBuffer) {
       sum += energy(buffer);
       samples += buffer.length;
-      if (samples >= sampleRate) closeWindow();
+      if (samples < sampleRate) return;
+      latest = levelFor(dbfs(Math.sqrt(sum / samples)));
+      sum = 0;
+      samples = 0;
     },
-    // The most frequent level over whole windows; a tie goes to the quieter level. null without a window.
-    result(): NoiseLevel | null {
-      let best: NoiseLevel | null = null;
-      for (const level of ORDER) if (counts[level] > 0 && (best === null || counts[level] > counts[best])) best = level;
-      return best;
+    // The level of the last whole second, or null before the first one.
+    latest(): NoiseLevel | null {
+      return latest;
     },
   };
 }

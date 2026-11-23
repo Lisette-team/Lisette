@@ -19,17 +19,22 @@ export type ReadingContext = {
   body: string | null;
 };
 
-export type SegmentPattern = { segment: number; shade: number; reread: number; stopped: number };
+// Steps 0–4 per layer, relative to the same excerpt; null where nobody has read the paragraph yet.
+export type SegmentPattern = { segment: number; linger: number | null; reread: number | null; stop: number | null; uncertain: boolean };
 export type Proportions<K extends string> = Partial<Record<K, number>> | null;
+export type ContextFilter = "all" | NoiseLevel | MotionContext;
 
-// The aggregate from get_excerpt_patterns(): never reader IDs or per-reader rows.
+// The aggregate from get_excerpt_patterns(): never reader IDs, per-reader rows or raw numbers.
 export type ExcerptPatterns = {
   textVersionId: string;
   body: string;
+  filter: ContextFilter;
   belowThreshold: boolean;
   readers: number;
   segments: SegmentPattern[];
   context: { motion: Proportions<MotionContext>; noise: Proportions<NoiseLevel> };
+  // Filters with at least 10 readers; "all" always.
+  filters: ContextFilter[];
   // Only for the author.
   shares: { publisherId: string; name: string; sharedAt: string }[] | null;
 };
@@ -46,31 +51,26 @@ export async function getConsent(): Promise<{ level: ConsentLevel; noiseAllowed:
   return data ? { level: data.level as ConsentLevel, noiseAllowed: Boolean(data.noise_allowed) } : null;
 }
 
-export async function setConsent(level: ConsentLevel, noise = false): Promise<void> {
-  const { error } = await supabase.rpc("set_reading_pattern_consent", { level, noise });
+// deleteHistory also deletes the reader's earlier sessions (offered when turning consent off).
+export async function setConsent(level: ConsentLevel, noise = false, deleteHistory = false): Promise<void> {
+  const { error } = await supabase.rpc("set_reading_pattern_consent", { level, noise, delete_history: deleteHistory });
   if (error) throw error;
 }
 
 // True when the server stored the session; false when it kept nothing (no consent, or the author).
-export async function recordSession(
-  excerptId: string,
-  textVersionId: string,
-  payload: SessionPayload,
-  context: { motion: MotionContext | null; noise: NoiseLevel | null },
-): Promise<boolean> {
+export async function recordSession(excerptId: string, textVersionId: string, payload: SessionPayload): Promise<boolean> {
   const { data, error } = await supabase.rpc("record_reading_session", {
     excerpt_id: excerptId,
     text_version_id: textVersionId,
-    segments: payload.segments,
+    pages: payload.pages,
     stop_segment: payload.stopSegment,
-    context,
   });
   if (error) throw error;
   return Boolean(data);
 }
 
-export async function getPatterns(excerptId: string): Promise<ExcerptPatterns> {
-  const { data, error } = await supabase.rpc("get_excerpt_patterns", { excerpt_id: excerptId });
+export async function getPatterns(excerptId: string, filter: ContextFilter = "all"): Promise<ExcerptPatterns> {
+  const { data, error } = await supabase.rpc("get_excerpt_patterns", { excerpt_id: excerptId, context_filter: filter });
   if (error) throw error;
   return data as ExcerptPatterns;
 }

@@ -5,12 +5,13 @@ import { StyleSheet, Text, View } from "react-native";
 import { getConsent, setConsent, type ConsentLevel } from "@/features/patterns/api";
 import { ConsentOptions } from "@/features/patterns/consent-options";
 import { noiseSupported, requestMicrophone } from "@/features/patterns/noise-source";
+import { Button } from "@/ui/button";
 import { ErrorText, Screen } from "@/ui/screen";
 import { colors, fonts, space } from "@/ui/theme";
 import { Toggle } from "@/ui/toggle";
 
 // Settings: the reader's reading-pattern consent (off, standard, no threshold). Off by default; turning
-// it off stops future collection. What was already shared stays (retention is not decided yet).
+// it off stops future collection at once; the reader may also delete what they read before. Sessions are kept 12 months.
 // The noise level has its own switch; Android asks for the microphone separately, and a refusal keeps
 // sharing the reading position without noise (docs/technical/reading-context.md).
 export default function ReadingPatternsSettings() {
@@ -18,6 +19,8 @@ export default function ReadingPatternsSettings() {
   const [level, setLevel] = useState<ConsentLevel | null>(null);
   const [noise, setNoise] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [deleted, setDeleted] = useState(false);
+  const [busy, setBusy] = useState(false);
 
   useEffect(() => {
     getConsent()
@@ -31,6 +34,7 @@ export default function ReadingPatternsSettings() {
   async function save(nextLevel: ConsentLevel, nextNoise: boolean) {
     const previous = { level, noise };
     const allowed = nextLevel !== "off" && nextNoise;
+    setDeleted(false);
     setLevel(nextLevel);
     setNoise(allowed);
     setError(null);
@@ -40,6 +44,20 @@ export default function ReadingPatternsSettings() {
       setLevel(previous.level);
       setNoise(previous.noise);
       setError(t("errors.generic"));
+    }
+  }
+
+  // Opting out already stopped collection; this also deletes the sessions kept so far.
+  async function deleteHistory() {
+    setBusy(true);
+    setError(null);
+    try {
+      await setConsent("off", false, true);
+      setDeleted(true);
+    } catch {
+      setError(t("errors.generic"));
+    } finally {
+      setBusy(false);
     }
   }
 
@@ -61,6 +79,14 @@ export default function ReadingPatternsSettings() {
             <Text style={styles.hint}>{t("patterns.noiseBody")}</Text>
           </View>
           <Toggle accessibilityLabel={t("patterns.noiseSwitch")} value={noise} onValueChange={(on) => void toggleNoise(on)} />
+        </View>
+      ) : null}
+      {level === "off" ? (
+        <View style={styles.noise}>
+          <View style={styles.noiseText}>
+            <Text style={styles.hint}>{deleted ? t("patterns.historyDeleted") : t("patterns.deleteHistoryHint")}</Text>
+          </View>
+          {deleted ? null : <Button label={t("patterns.deleteHistory")} variant="secondary" busy={busy} onPress={() => void deleteHistory()} />}
         </View>
       ) : null}
       {error ? <ErrorText>{error}</ErrorText> : null}
