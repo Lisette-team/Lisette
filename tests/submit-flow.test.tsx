@@ -5,6 +5,7 @@ import { createFakeSupabase, type FakeSupabase } from "./helpers/fake-supabase";
 const mockDeviceStorage = new Map<string, string>();
 let mockSupabase: FakeSupabase;
 
+jest.mock("@/features/manuscripts/pdf-reader", () => ({ PdfReader: () => null }));
 jest.mock("@/lib/storage", () => ({
   getItem: async (key: string) => mockDeviceStorage.get(key) ?? null,
   setItem: async (key: string, value: string) => void mockDeviceStorage.set(key, value),
@@ -293,11 +294,11 @@ describe("submission version choice", () => {
   test("workId limits choices without changing the main version", async () => {
     manuscripts.listWorks.mockResolvedValueOnce([
       { id: "work-1", title: "Malul", main_version_id: "version-2", versions: [{ id: "version-3", label: "final", page_count: 218, uploaded_at: "2026-10-14T10:00:00Z" }, { id: "version-2", label: "earlier", page_count: 200, uploaded_at: "2026-09-14T10:00:00Z" }] },
-      { id: "work-2", title: "Altă carte", versions: [{ id: "version-4", label: null, page_count: 10, uploaded_at: "2026-10-15T10:00:00Z" }] },
+      { id: "work-2", title: "AltÄƒ carte", versions: [{ id: "version-4", label: null, page_count: 10, uploaded_at: "2026-10-15T10:00:00Z" }] },
     ]);
     await renderRouter("./src/app", { initialUrl: "/submit/choose?workId=work-1" });
     await screen.findByText("Malul");
-    expect(screen.queryByText("Altă carte")).toBeNull();
+    expect(screen.queryByText("AltÄƒ carte")).toBeNull();
     expect(screen.getByRole("radio", { name: /Version 1/ })).toBeChecked();
     await fireEvent.press(screen.getByRole("radio", { name: /Version 2/ }));
     expect(screen.getByText("What version are you sending?")).toBeOnTheScreen();

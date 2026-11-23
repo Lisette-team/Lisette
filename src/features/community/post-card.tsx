@@ -38,10 +38,18 @@ export function AuthorRow({
   ].filter(Boolean);
   return (
     <View style={styles.authorRow}>
-      <Avatar id={post.accountId} size={size} />
+      {/* The photo and the name open the author's profile (03.2). */}
+      <Pressable
+        accessibilityRole="link"
+        accessibilityLabel={post.authorName}
+        hitSlop={4}
+        onPress={() => router.push(`/account/${post.accountId}`)}
+      >
+        <Avatar id={post.accountId} size={size} />
+      </Pressable>
       <View style={styles.authorText}>
         <Text style={styles.name} numberOfLines={post.shareKind ? 3 : 1}>
-          {post.authorName}
+          <Text onPress={() => router.push(`/account/${post.accountId}`)}>{post.authorName}</Text>
           {post.shareKind && post.workTitle ? (
             <Text style={styles.action}>
               {" "}{t(`sharing.shared_${post.shareKind}`)} <Text style={styles.workTitle}>{post.workTitle}</Text>
