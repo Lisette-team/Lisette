@@ -15,12 +15,10 @@ import { measureInWindow, type Measurable } from "./measure";
 import { createMotionReducer } from "./motion";
 import { startMotionSamples } from "./motion-source";
 import { textSegments, type Segment } from "./segments";
-import { addTime, focusSegment, sessionPayload, startTracker } from "./tracker";
+import { addTime, focusSegment, segmentAtLine, sessionPayload, startTracker, type MeasuredSegment } from "./tracker";
 
 // How often the paragraph at the reading line is checked while the excerpt is open.
 export const READING_TICK_MS = 1000;
-// The reading line, as a share of the window height from the top.
-const READING_LINE = 0.35;
 
 // S-53 inside the post page: an excerpt read paragraph by paragraph. While it is open in the foreground
 // and the reader has opted in, the time on each paragraph, rereads, the stopping point and the motion
@@ -119,19 +117,19 @@ function SegmentedExcerpt({
         const now = Date.now();
         tracker = addTime(tracker, now - last);
         last = now;
-        const line = Dimensions.get("window").height * READING_LINE;
-        let best: { index: number; distance: number } | null = null;
+        const measured: MeasuredSegment[] = [];
         let pending = views.current.length;
+        const settle = () => {
+          pending -= 1;
+          if (pending > 0) return;
+          const segment = segmentAtLine(measured, Dimensions.get("window").height);
+          if (segment !== null) tracker = focusSegment(tracker, segment);
+        };
         views.current.forEach((view, index) => {
-          if (!view) {
-            pending -= 1;
-            return;
-          }
-          measureInWindow(view, (y, h) => {
-            const distance = line < y ? y - line : line > y + h ? line - (y + h) : 0;
-            if (h > 0 && (best === null || distance < best.distance)) best = { index, distance };
-            pending -= 1;
-            if (pending === 0 && best) tracker = focusSegment(tracker, best.index);
+          if (!view) return settle();
+          measureInWindow(view, (y, height) => {
+            measured.push({ index, y, height });
+            settle();
           });
         });
       };

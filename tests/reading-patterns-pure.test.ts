@@ -3,7 +3,7 @@
 import { createMotionReducer, MOTION_WINDOW } from "@/features/patterns/motion";
 import { segmentLabels, shadeColor } from "@/features/patterns/heatmap";
 import { textSegments } from "@/features/patterns/segments";
-import { addTime, focusSegment, sessionPayload, startTracker } from "@/features/patterns/tracker";
+import { addTime, focusSegment, segmentAtLine, sessionPayload, startTracker } from "@/features/patterns/tracker";
 import { colors } from "@/ui/theme";
 
 describe("textSegments", () => {
@@ -69,6 +69,17 @@ describe("reading tracker", () => {
     t = addTime(focusSegment(t, 0), 1000);
     t = addTime(focusSegment(t, 2), 1000);
     expect(sessionPayload(t, 3)?.stopSegment).toBeNull();
+  });
+
+  test("the paragraph under the reading line, or the nearest one, is being read", () => {
+    const measured = [
+      { index: 0, y: -300, height: 200 },
+      { index: 1, y: -100, height: 400 },
+      { index: 2, y: 300, height: 200 },
+    ];
+    expect(segmentAtLine(measured, 800)).toBe(1); // the line is at 280
+    expect(segmentAtLine([{ index: 2, y: 500, height: 100 }, { index: 3, y: 900, height: 100 }], 800)).toBe(2);
+    expect(segmentAtLine([{ index: 0, y: 0, height: 0 }], 800)).toBeNull();
   });
 
   test("a session without reading time sends nothing", () => {
