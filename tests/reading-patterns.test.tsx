@@ -423,10 +423,12 @@ describe("S-57 reading patterns", () => {
     expect(screen.getByText("Patterns, not a measure of quality.")).toBeOnTheScreen();
   });
 
-  test("the screen says which section it is in and names the excerpt", async () => {
+  test("the screen names the excerpt and bounds its sections", async () => {
     await signedIn("/patterns/ex1");
-    expect(await screen.findByText("Reading patterns")).toBeOnTheScreen();
-    expect(screen.getByRole("header", { name: "Primele pagini" })).toBeOnTheScreen();
+    expect(await screen.findByRole("header", { name: "Primele pagini" })).toBeOnTheScreen();
+    for (const name of ["Legend", "Text", "Reading context", "Shared with publications"]) {
+      expect(screen.getByRole("header", { name })).toBeOnTheScreen();
+    }
   });
 
   test("each layer is explained in one line, with a legend of the five steps and a quiet note", async () => {
@@ -504,10 +506,10 @@ describe("S-57 reading patterns", () => {
 });
 
 describe("settings", () => {
-  test("the consent screen shows its section above the title", async () => {
+  test("the consent screen groups its choices in a section", async () => {
     patterns.getConsent.mockResolvedValue({ level: "standard", noiseAllowed: false });
     await signedIn("/reading-patterns");
-    expect(await screen.findByText("Settings")).toBeOnTheScreen();
+    expect(await screen.findByRole("header", { name: "Sharing your reading patterns" })).toBeOnTheScreen();
     expect(screen.getByRole("header", { name: "Reading patterns" })).toBeOnTheScreen();
   });
 

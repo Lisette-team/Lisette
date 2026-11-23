@@ -12,8 +12,7 @@
     "changeLater": "You can change the language anytime in Settings.",
     "choose": "Alege limba, Choose your language"
   },
-  "sections": {"readingPatterns":"Reading patterns","settings":"Settings"},
-  "common": {
+    "common": {
     "continue": "Continue",
     "cancel": "Cancel",
     "back": "Back",
@@ -573,6 +572,9 @@
     "layerHintLinger": "How long readers stayed on each paragraph.",
     "layerHintReread": "Which paragraphs readers went back to and read again.",
     "layerHintStop": "Where readers stopped reading.",
+    "textTitle": "Text",
+    "consentTitle": "Sharing your reading patterns",
+    "sharedTitle": "Shared with publications",
     "legendTitle": "Legend",
     "legendNote": "The darker the shade, the more of it. The words say the same.",
     "belowThresholdWhy": "Until then nothing is shown, so that no one’s reading can be recognised.",

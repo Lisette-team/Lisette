@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { StyleSheet, Text, View } from "react-native";
 
-import { colors, fonts, radius, space } from "./theme";
+import { colors, fonts, space } from "./theme";
 
 type Props = {
   title: string;
@@ -12,11 +12,11 @@ type Props = {
   children?: ReactNode;
 };
 
-// One clearly bounded section inside a long page: a raised card with its title, a rule under the title,
-// then the content. Sections stack with a clear gap, so a reader can tell where one ends and the next starts.
+// One section inside a long page. No card: a rule across the column, generous space above it, then the
+// title, so a reader can tell where one section ends and the next starts without the page feeling boxed in.
 export function PageSection({ title, hint, action, children }: Props) {
   return (
-    <View style={styles.card}>
+    <View style={styles.section}>
       <View style={styles.head}>
         <View style={styles.titles}>
           <Text accessibilityRole="header" style={styles.title}>{title}</Text>
@@ -30,25 +30,16 @@ export function PageSection({ title, hint, action, children }: Props) {
 }
 
 const styles = StyleSheet.create({
-  card: {
-    marginTop: space.sm,
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.hairline,
-    borderRadius: radius.card,
-    padding: space.md,
+  section: {
+    marginTop: space.md,
+    paddingTop: space.lg,
+    borderTopWidth: 1,
+    borderTopColor: colors.line,
     gap: space.md,
   },
-  head: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: space.md,
-    paddingBottom: space.sm,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.hairline,
-  },
+  head: { flexDirection: "row", alignItems: "center", gap: space.md },
   titles: { flex: 1, gap: space.xs },
-  title: { fontFamily: fonts.heading, fontSize: 20, color: colors.ink },
+  title: { fontFamily: fonts.heading, fontSize: 22, color: colors.ink },
   hint: { fontFamily: fonts.ui, fontSize: 14, lineHeight: 20, color: colors.inkMuted },
   body: { gap: space.sm },
 });

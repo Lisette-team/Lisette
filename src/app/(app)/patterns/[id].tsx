@@ -10,8 +10,8 @@ import { textSegments } from "@/features/patterns/segments";
 import { RichHtml } from "@/features/sharing/rich-text";
 import { listPublications, NO_FILTERS, type CataloguePublisher } from "@/features/submissions/catalogue-api";
 import { Button } from "@/ui/button";
-import { framed } from "@/ui/frame-ornaments";
 import { ListRow } from "@/ui/list-row";
+import { PageSection } from "@/ui/page-section";
 import { ErrorText, Screen } from "@/ui/screen";
 import { Segmented } from "@/ui/segmented";
 import { colors, contentMaxWidth, fonts, radius, space } from "@/ui/theme";
@@ -67,19 +67,17 @@ export default function ReadingPatterns() {
     }
   }
 
-  // The section above the title says where this screen sits; the title is the excerpt's work.
-  const section = t("sections.readingPatterns");
   const title = workTitle ?? t("patterns.title");
   if (patterns === undefined) {
     return (
-      <Screen title={title} section={section} backLabel={t("common.back")}>
+      <Screen title={title} backLabel={t("common.back")}>
         <ActivityIndicator accessibilityLabel={t("common.loading")} color={colors.burgundy} style={styles.loading} />
       </Screen>
     );
   }
   if (patterns === null) {
     return (
-      <Screen title={title} section={section} backLabel={t("common.back")}>
+      <Screen title={title} backLabel={t("common.back")}>
         <Text style={styles.lead}>{error ?? t("patterns.unavailable")}</Text>
         {error ? (
           <Button
@@ -100,23 +98,13 @@ export default function ReadingPatterns() {
   const shown = patterns.readers > 0;
   const filters = patterns.filters ?? ["all"];
   return (
-    <Screen title={title} section={section} backLabel={t("common.back")}>
+    <Screen title={title} backLabel={t("common.back")}>
       <Text style={styles.lead}>
         {shown ? t("patterns.basedOn", { count: patterns.readers }) : t("patterns.belowThreshold")}
       </Text>
       {!shown ? <Text style={styles.muted}>{t("patterns.belowThresholdWhy")}</Text> : null}
       {shown && patterns.belowThreshold ? <Text style={styles.muted}>{t("patterns.onlyNoThreshold")}</Text> : null}
 
-      {shown ? (
-        <View style={styles.group}>
-          <Segmented<Layer>
-            options={LAYERS.map((value) => ({ value, label: t(`patterns.layer.${value}`) }))}
-            value={layer}
-            onChange={setLayer}
-          />
-          <Text style={styles.muted}>{t(LAYER_HINT[layer])}</Text>
-        </View>
-      ) : null}
       {filters.length > 1 || filter !== "all" ? (
         <View accessibilityLabel={t("patterns.filterLabel")} style={styles.group}>
           <Text style={styles.muted}>{t("patterns.filterLabel")}</Text>
@@ -129,12 +117,9 @@ export default function ReadingPatterns() {
         </View>
       ) : null}
 
-      <View style={styles.card}>
-        {shown ? (
+      {shown ? (
+        <PageSection title={t("patterns.legendTitle")}>
           <View style={styles.legend} accessibilityLabel={t("patterns.legend")}>
-            <Text accessibilityRole="header" style={styles.legendTitle}>
-              {t("patterns.legendTitle")}
-            </Text>
             {[0, 1, 2, 3, 4].map((step) => (
               <View key={step} style={styles.legendItem}>
                 <View style={[styles.swatch, { backgroundColor: shadeColor(step) }]}>
@@ -146,6 +131,16 @@ export default function ReadingPatterns() {
             <Text style={styles.legendNote}>{t("patterns.legendNote")}</Text>
             <Text style={styles.legendNote}>{t("patterns.uncertainNote")}</Text>
           </View>
+        </PageSection>
+      ) : null}
+
+      <PageSection title={t("patterns.textTitle")} hint={shown ? t(LAYER_HINT[layer]) : undefined}>
+        {shown ? (
+          <Segmented<Layer>
+            options={LAYERS.map((value) => ({ value, label: t(`patterns.layer.${value}`) }))}
+            value={layer}
+            onChange={setLayer}
+          />
         ) : null}
         {textSegments(patterns.body).map((segment) => {
           const pattern = shown ? bySegment.get(segment.index) : undefined;
@@ -165,33 +160,25 @@ export default function ReadingPatterns() {
             </View>
           );
         })}
-      </View>
+        <Text style={styles.quiet}>{t("patterns.notQuality")}</Text>
+      </PageSection>
 
       {shown ? (
-        <>
-          <Text accessibilityRole="header" style={styles.heading}>
-            {t("patterns.context")}
-          </Text>
+        <PageSection
+          title={t("patterns.context")}
+          hint={patterns.context.motion || patterns.context.noise ? t("patterns.contextHint") : t("patterns.noContext")}
+        >
           {patterns.context.motion || patterns.context.noise ? (
             <>
-              <Text style={styles.muted}>{t("patterns.contextHint")}</Text>
               <ContextBar label={t("patterns.motionLabel")} keys={["still", "moving"]} values={patterns.context.motion} />
               <ContextBar label={t("patterns.noiseLabel")} keys={["quiet", "moderate", "loud"]} values={patterns.context.noise} />
             </>
-          ) : (
-            <Text style={styles.muted}>{t("patterns.noContext")}</Text>
-          )}
-        </>
+          ) : null}
+        </PageSection>
       ) : null}
 
-      <Text style={styles.quiet}>{t("patterns.notQuality")}</Text>
-
       {patterns.shares ? (
-        <>
-          <Text accessibilityRole="header" style={styles.heading}>
-            {t("patterns.sharedWith")}
-          </Text>
-          {patterns.shares.length === 0 ? <Text style={styles.muted}>{t("patterns.noShares")}</Text> : null}
+        <PageSection title={t("patterns.sharedTitle")} hint={patterns.shares.length === 0 ? t("patterns.noShares") : undefined}>
           {patterns.shares.map((s) => (
             <ListRow
               key={s.publisherId}
@@ -219,7 +206,7 @@ export default function ReadingPatterns() {
               void share(publisherId, true);
             }}
           />
-        </>
+        </PageSection>
       ) : null}
     </Screen>
   );
@@ -311,7 +298,6 @@ const styles = StyleSheet.create({
   quiet: { fontFamily: fonts.ui, fontSize: 13, lineHeight: 18, color: colors.inkMuted, textAlign: "center" },
   heading: { fontFamily: fonts.heading, fontSize: 24, color: colors.ink, paddingTop: space.sm },
   group: { gap: space.sm },
-  card: { ...framed, gap: space.sm, padding: space.md, backgroundColor: colors.surface },
   segment: { gap: 2, paddingLeft: space.md },
   // A solid Burgundy bar that grows with the step, beside the shade, so colour is never the only signal.
   bar: { position: "absolute", left: 0, top: 0, bottom: 0, borderRadius: 2, backgroundColor: colors.burgundy },
@@ -319,12 +305,7 @@ const styles = StyleSheet.create({
   labelText: { fontFamily: fonts.headingItalic, fontSize: 15, color: colors.inkMuted, paddingLeft: space.xs },
   legend: {
     gap: space.xs,
-    paddingBottom: space.sm,
-    marginBottom: space.xs,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: colors.line,
   },
-  legendTitle: { fontFamily: fonts.uiSemiBold, fontSize: 13, color: colors.ink },
   legendItem: { flexDirection: "row", alignItems: "center", gap: space.sm },
   legendText: { fontFamily: fonts.ui, fontSize: 14, lineHeight: 20, color: colors.ink },
   legendNote: { fontFamily: fonts.ui, fontSize: 13, lineHeight: 18, color: colors.inkMuted },

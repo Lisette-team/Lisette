@@ -13,8 +13,7 @@
     "changeLater": "Poți schimba limba oricând din Setări.",
     "choose": "Alege limba, Choose your language"
   },
-  "sections": {"readingPatterns":"Tipare de citire","settings":"Setări"},
-  "common": {
+    "common": {
     "continue": "Continuă",
     "cancel": "Anulează",
     "back": "Înapoi",
@@ -587,6 +586,9 @@
     "layerHintLinger": "Cât timp au rămas cititorii la fiecare paragraf.",
     "layerHintReread": "La ce paragrafe s-au întors cititorii ca să le recitească.",
     "layerHintStop": "Unde s-au oprit cititorii din citit.",
+    "textTitle": "Text",
+    "consentTitle": "Împărtășirea tiparelor de citire",
+    "sharedTitle": "Arătat publicațiilor",
     "legendTitle": "Legendă",
     "legendNote": "Cu cât nuanța e mai închisă, cu atât mai mult. Cuvintele spun același lucru.",
     "belowThresholdWhy": "Până atunci nu se arată nimic, ca citirea nimănui să nu poată fi recunoscută.",
