@@ -74,8 +74,8 @@ const FOX: Book = {
 function entry(overrides: Partial<LibraryEntry> = {}): LibraryEntry {
   return {
     workId: "w1",
-    title: "Amintiri din copilÄƒrie",
-    authorNames: ["Ion CreangÄƒ"],
+    title: "Amintiri din copilărie",
+    authorNames: ["Ion Creangă"],
     shelf: "to_read",
     isPublic: false,
     isInspiration: false,
@@ -121,7 +121,7 @@ describe("library_is_private_and_scans_recover", () => {
     api.myLibrary.mockResolvedValue([entry()]);
     await signedIn("/library");
 
-    expect(await screen.findByText("Amintiri din copilÄƒrie")).toBeOnTheScreen();
+    expect(await screen.findByText("Amintiri din copilărie")).toBeOnTheScreen();
     expect(screen.getByText("Your library is private. You choose which books appear on your profile.")).toBeOnTheScreen();
     expect(screen.getByText("Private")).toBeOnTheScreen();
     expect(screen.queryByText("On profile")).toBeNull();
@@ -261,7 +261,7 @@ describe("library_is_private_and_scans_recover", () => {
     api.myLibrary.mockResolvedValue([entry()]);
     await signedIn("/library");
 
-    await fireEvent.press(await screen.findByRole("button", { name: "Amintiri din copilÄƒrie" }));
+    await fireEvent.press(await screen.findByRole("button", { name: "Amintiri din copilărie" }));
     expect(screen.getByText("Off. Only you see this book.")).toBeOnTheScreen();
     await fireEvent(screen.getByRole("switch", { name: "Show on my profile" }), "valueChange", true);
 
@@ -272,7 +272,7 @@ describe("library_is_private_and_scans_recover", () => {
     api.myLibrary.mockResolvedValue([entry()]);
     await signedIn("/library");
 
-    await fireEvent.press(await screen.findByRole("button", { name: "Amintiri din copilÄƒrie" }));
+    await fireEvent.press(await screen.findByRole("button", { name: "Amintiri din copilărie" }));
     const sheetShelves = screen.getAllByRole("button", { name: "Read" });
     await fireEvent.press(sheetShelves[sheetShelves.length - 1]);
 
@@ -283,7 +283,7 @@ describe("library_is_private_and_scans_recover", () => {
     api.myLibrary.mockResolvedValue([entry()]);
     await signedIn("/library", { author: true });
 
-    await fireEvent.press(await screen.findByRole("button", { name: "Amintiri din copilÄƒrie" }));
+    await fireEvent.press(await screen.findByRole("button", { name: "Amintiri din copilărie" }));
     await fireEvent(screen.getByRole("switch", { name: "Inspiration" }), "valueChange", true);
 
     await waitFor(() => expect(api.setInspiration).toHaveBeenCalledWith("w1", true));
@@ -293,7 +293,7 @@ describe("library_is_private_and_scans_recover", () => {
     api.myLibrary.mockResolvedValue([entry()]);
     await signedIn("/library");
 
-    await fireEvent.press(await screen.findByRole("button", { name: "Amintiri din copilÄƒrie" }));
+    await fireEvent.press(await screen.findByRole("button", { name: "Amintiri din copilărie" }));
     expect(screen.queryByRole("switch", { name: "Inspiration" })).toBeNull();
   });
 
@@ -301,25 +301,25 @@ describe("library_is_private_and_scans_recover", () => {
     api.myLibrary.mockResolvedValue([entry()]);
     await signedIn("/library");
 
-    await fireEvent.press(await screen.findByRole("button", { name: "Amintiri din copilÄƒrie" }));
+    await fireEvent.press(await screen.findByRole("button", { name: "Amintiri din copilărie" }));
     await fireEvent.press(screen.getByRole("button", { name: "Remove from library" }));
     expect(api.removeBook).not.toHaveBeenCalled();
     expect(screen.getByText("The book stays on Lisette. Only your entry goes.")).toBeOnTheScreen();
     await fireEvent.press(screen.getByRole("button", { name: "Yes, remove" }));
 
     await waitFor(() => expect(api.removeBook).toHaveBeenCalledWith("w1"));
-    await waitFor(() => expect(screen.queryByText("Amintiri din copilÄƒrie")).toBeNull());
+    await waitFor(() => expect(screen.queryByText("Amintiri din copilărie")).toBeNull());
   });
 
   test("public entries of followed authors appear in their own strip", async () => {
     api.followedLibrary.mockResolvedValue([
-      { accountId: "a1", name: "Ioana MareÈ™", workId: "w9", title: "Apa de sub pod", authorNames: [], shelf: "reading", updatedAt: "2026-11-10T10:00:00Z" },
-      { accountId: "a2", name: "Mara Toma", workId: "w8", title: "Iarna lungÄƒ", authorNames: [], shelf: "read", updatedAt: "2026-11-09T10:00:00Z" },
+      { accountId: "a1", name: "Ioana Mareș", workId: "w9", title: "Apa de sub pod", authorNames: [], shelf: "reading", updatedAt: "2026-11-10T10:00:00Z" },
+      { accountId: "a2", name: "Mara Toma", workId: "w8", title: "Iarna lungă", authorNames: [], shelf: "read", updatedAt: "2026-11-09T10:00:00Z" },
     ]);
     await signedIn("/library");
 
     expect(await screen.findByText("What the authors you follow are reading")).toBeOnTheScreen();
-    expect(screen.getByText("Ioana MareÈ™ is reading")).toBeOnTheScreen();
+    expect(screen.getByText("Ioana Mareș is reading")).toBeOnTheScreen();
     expect(screen.getByText("Mara Toma finished it")).toBeOnTheScreen();
     expect(screen.getAllByText("Public")).toHaveLength(2);
   });
@@ -329,7 +329,7 @@ describe("library_is_private_and_scans_recover", () => {
     api.setEntryPublic.mockRejectedValue({ code: "22023" });
     await signedIn("/library");
 
-    await fireEvent.press(await screen.findByRole("button", { name: "Amintiri din copilÄƒrie" }));
+    await fireEvent.press(await screen.findByRole("button", { name: "Amintiri din copilărie" }));
     await fireEvent(screen.getByRole("switch", { name: "Show on my profile" }), "valueChange", true);
 
     expect(await screen.findByText("A private project can't appear on your profile.")).toBeOnTheScreen();
@@ -341,7 +341,7 @@ describe("library_is_private_and_scans_recover", () => {
     api.setEntryPublic.mockRejectedValue({ code: "P0002" });
     await signedIn("/library");
 
-    await fireEvent.press(await screen.findByRole("button", { name: "Amintiri din copilÄƒrie" }));
+    await fireEvent.press(await screen.findByRole("button", { name: "Amintiri din copilărie" }));
     await fireEvent(screen.getByRole("switch", { name: "Show on my profile" }), "valueChange", true);
 
     expect(await screen.findByText("This book is no longer in your library.")).toBeOnTheScreen();
@@ -354,7 +354,7 @@ describe("library_is_private_and_scans_recover", () => {
       entry({ workId: "r1", title: "Ion", shelf: "read", updatedAt: last }),
       entry({ workId: "r2", title: "Baltagul", shelf: "read", updatedAt: `${year}-01-05T10:00:00Z` }),
       entry({ workId: "r3", title: "Enigma Otiliei", shelf: "read", updatedAt: `${year - 1}-12-30T10:00:00Z` }),
-      entry({ workId: "t1", title: "Amintiri din copilÄƒrie" }),
+      entry({ workId: "t1", title: "Amintiri din copilărie" }),
     ]);
     await signedIn("/library");
 
@@ -363,7 +363,7 @@ describe("library_is_private_and_scans_recover", () => {
     await fireEvent.press(screen.getByRole("button", { name: `Read. 2 books in ${year}, the last on ${date}` }));
 
     expect(await screen.findByText("Baltagul")).toBeOnTheScreen();
-    expect(screen.queryByRole("button", { name: "Amintiri din copilÄƒrie" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Amintiri din copilărie" })).toBeNull();
   });
 
   test("a failed load of the library is shown, not hidden", async () => {
@@ -403,7 +403,7 @@ describe("library_is_private_and_scans_recover", () => {
     expect(screen.queryByRole("button", { name: "Scan a book" })).toBeNull();
 
     // Each spine opens the entry's controls.
-    await fireEvent.press(await screen.findByRole("button", { name: "Amintiri din copilÄƒrie" }));
+    await fireEvent.press(await screen.findByRole("button", { name: "Amintiri din copilărie" }));
     expect(screen.getByRole("switch", { name: "Show on my profile" })).toBeOnTheScreen();
     await fireEvent.press(screen.getAllByRole("button", { name: "Close" }).at(-1)!);
 
@@ -428,15 +428,15 @@ describe("similar_books_never_merge", () => {
     return app;
   }
 
-  const SIMILAR: Book = { id: "w-old", title: "Anotimpul cenuÈ™iu", authorNames: ["Elena Dobre"], publisherName: null, isbn: null };
+  const SIMILAR: Book = { id: "w-old", title: "Anotimpul cenușiu", authorNames: ["Elena Dobre"], publisherName: null, isbn: null };
 
   test("with no similar book, Save creates the book and saves it at once", async () => {
-    const app = await fillManualAdd("Anotimpul cenuÈ™iu", "Elena Dobre");
+    const app = await fillManualAdd("Anotimpul cenușiu", "Elena Dobre");
     await fireEvent.press(screen.getByRole("button", { name: "Currently reading" }));
     await fireEvent.press(screen.getByRole("button", { name: "Save" }));
 
-    await waitFor(() => expect(api.findSimilarWorks).toHaveBeenCalledWith("Anotimpul cenuÈ™iu", "Elena Dobre"));
-    await waitFor(() => expect(api.createCatalogueWork).toHaveBeenCalledWith("Anotimpul cenuÈ™iu", ["Elena Dobre"]));
+    await waitFor(() => expect(api.findSimilarWorks).toHaveBeenCalledWith("Anotimpul cenușiu", "Elena Dobre"));
+    await waitFor(() => expect(api.createCatalogueWork).toHaveBeenCalledWith("Anotimpul cenușiu", ["Elena Dobre"]));
     await waitFor(() => expect(api.saveBook).toHaveBeenCalledWith("w-new", "reading"));
     await waitFor(() => expect(app.getPathname()).toBe("/library"));
   });
@@ -448,7 +448,7 @@ describe("similar_books_never_merge", () => {
 
     expect(await screen.findByText("Is this the book?")).toBeOnTheScreen();
     expect(api.createCatalogueWork).not.toHaveBeenCalled();
-    await fireEvent.press(screen.getByRole("button", { name: "Anotimpul cenuÈ™iu, Elena Dobre" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Anotimpul cenușiu, Elena Dobre" }));
 
     await waitFor(() => expect(api.saveBook).toHaveBeenCalledWith("w-old", "to_read"));
     expect(api.createCatalogueWork).not.toHaveBeenCalled();
@@ -456,12 +456,12 @@ describe("similar_books_never_merge", () => {
 
   test("choosing a new book creates a second, separate book", async () => {
     api.findSimilarWorks.mockResolvedValue([SIMILAR]);
-    await fillManualAdd("Anotimpul cenuÈ™iu", "Elena Dobre");
+    await fillManualAdd("Anotimpul cenușiu", "Elena Dobre");
     await fireEvent.press(screen.getByRole("button", { name: "Save" }));
 
     await fireEvent.press(await screen.findByRole("button", { name: "No, it's a new book" }));
 
-    await waitFor(() => expect(api.createCatalogueWork).toHaveBeenCalledWith("Anotimpul cenuÈ™iu", ["Elena Dobre"]));
+    await waitFor(() => expect(api.createCatalogueWork).toHaveBeenCalledWith("Anotimpul cenușiu", ["Elena Dobre"]));
     await waitFor(() => expect(api.saveBook).toHaveBeenCalledWith("w-new", "to_read"));
     expect(api.saveBook).not.toHaveBeenCalledWith("w-old", expect.anything());
   });
@@ -474,7 +474,7 @@ describe("similar_books_never_merge", () => {
 
     await waitFor(() => expect(api.lookupIsbn).toHaveBeenCalledWith("9780140328721"));
     expect(await screen.findByRole("button", { name: "Fantastic Mr Fox, Roald Dahl" })).toBeOnTheScreen();
-    expect(screen.getByRole("button", { name: "Anotimpul cenuÈ™iu, Elena Dobre" })).toBeOnTheScreen();
+    expect(screen.getByRole("button", { name: "Anotimpul cenușiu, Elena Dobre" })).toBeOnTheScreen();
 
     await fireEvent.press(screen.getByRole("button", { name: "Fantastic Mr Fox, Roald Dahl" }));
     await waitFor(() => expect(api.saveBook).toHaveBeenCalledWith("w-fox", "to_read"));
@@ -483,11 +483,11 @@ describe("similar_books_never_merge", () => {
 
   test("an ISBN Open Library does not know stays on the new book", async () => {
     api.lookupIsbn.mockResolvedValue({ status: "not_found" });
-    await fillManualAdd("Iarna lungÄƒ", "Dan Ilie", "978-0-306-40615-7");
+    await fillManualAdd("Iarna lungă", "Dan Ilie", "978-0-306-40615-7");
     await fireEvent.press(screen.getByRole("button", { name: "Save" }));
 
     // The server checks the ISBN again and attaches it; the app never sends it with the book.
-    await waitFor(() => expect(api.createWithIsbn).toHaveBeenCalledWith("9780306406157", "Iarna lungÄƒ", ["Dan Ilie"]));
+    await waitFor(() => expect(api.createWithIsbn).toHaveBeenCalledWith("9780306406157", "Iarna lungă", ["Dan Ilie"]));
     await waitFor(() => expect(api.saveBook).toHaveBeenCalledWith("w-new", "to_read"));
     expect(api.createCatalogueWork).not.toHaveBeenCalled();
   });
@@ -520,10 +520,10 @@ describe("similar_books_never_merge", () => {
   test("when the ISBN cannot be checked, the book is saved without it and the person is told", async () => {
     api.lookupIsbn.mockResolvedValue({ status: "unavailable" });
     api.createWithIsbn.mockResolvedValue({ status: "created", workId: "w-new", isbnKept: false });
-    const app = await fillManualAdd("Iarna lungÄƒ", "Dan Ilie", "9780306406157");
+    const app = await fillManualAdd("Iarna lungă", "Dan Ilie", "9780306406157");
     await fireEvent.press(screen.getByRole("button", { name: "Save" }));
 
-    await waitFor(() => expect(api.createWithIsbn).toHaveBeenCalledWith("9780306406157", "Iarna lungÄƒ", ["Dan Ilie"]));
+    await waitFor(() => expect(api.createWithIsbn).toHaveBeenCalledWith("9780306406157", "Iarna lungă", ["Dan Ilie"]));
     await waitFor(() => expect(api.saveBook).toHaveBeenCalledWith("w-new", "to_read"));
     await waitFor(() => expect(app.getPathname()).toBe("/library"));
     expect(
@@ -534,11 +534,11 @@ describe("similar_books_never_merge", () => {
   test("a prefilled ISBN from a failed lookup is looked up again on Save", async () => {
     api.lookupIsbn.mockResolvedValue({ status: "not_found" });
     const app = await signedIn("/book/add?isbn=9780306406157&reason=unavailable");
-    await fireEvent.changeText(await screen.findByLabelText("Title"), "Iarna lungÄƒ");
+    await fireEvent.changeText(await screen.findByLabelText("Title"), "Iarna lungă");
     await fireEvent.press(screen.getByRole("button", { name: "Save" }));
 
     await waitFor(() => expect(api.lookupIsbn).toHaveBeenCalledWith("9780306406157"));
-    await waitFor(() => expect(api.createWithIsbn).toHaveBeenCalledWith("9780306406157", "Iarna lungÄƒ", []));
+    await waitFor(() => expect(api.createWithIsbn).toHaveBeenCalledWith("9780306406157", "Iarna lungă", []));
     await waitFor(() => expect(app.getPathname()).toBe("/library"));
   });
 

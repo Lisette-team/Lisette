@@ -40,8 +40,8 @@ export function AuthorRow({
     <View style={styles.authorRow}>
       {/* The photo and the name open the author's profile (03.2). */}
       <Pressable
-        accessibilityRole="link"
-        accessibilityLabel={post.authorName}
+        // The name beside it is the link for screen readers; the photo is a bigger target for touch.
+        accessible={false}
         hitSlop={4}
         onPress={() => router.push(`/account/${post.accountId}`)}
       >
@@ -49,7 +49,7 @@ export function AuthorRow({
       </Pressable>
       <View style={styles.authorText}>
         <Text style={styles.name} numberOfLines={post.shareKind ? 3 : 1}>
-          <Text onPress={() => router.push(`/account/${post.accountId}`)}>{post.authorName}</Text>
+          <Text accessibilityRole="link" onPress={() => router.push(`/account/${post.accountId}`)}>{post.authorName}</Text>
           {post.shareKind && post.workTitle ? (
             <Text style={styles.action}>
               {" "}{t(`sharing.shared_${post.shareKind}`)} <Text style={styles.workTitle}>{post.workTitle}</Text>

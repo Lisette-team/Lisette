@@ -270,3 +270,51 @@ test("draft checks and link clean-up", () => {
   expect(api.normaliseUrl("ana.example/blog")).toBe("https://ana.example/blog");
   expect(api.normaliseUrl("http://ana.example")).toBe("https://ana.example");
 });
+
+test("a profile opened from elsewhere says which section it belongs to", async () => {
+  await render(<AccountProfile />);
+  await screen.findByText("Scriu proză scurtă.");
+  expect(screen.getByText("Profile")).toBeOnTheScreen();
+});
+
+test("one's own profile is titled as yours", async () => {
+  mockSession = { userId: "ana", kind: "person", authorEnabled: true };
+  mockApi.getProfile.mockResolvedValue({ ...ana, isMe: true });
+  await render(
+    <ReactionPickerProvider>
+      <ProfileView accountId="ana" own />
+    </ReactionPickerProvider>,
+  );
+  await screen.findByText("Scriu proză scurtă.");
+  expect(screen.getByRole("header", { name: "Your profile" })).toBeOnTheScreen();
+});
+
+test("a profile that cannot load offers to try again", async () => {
+  mockApi.getProfile.mockRejectedValueOnce(new Error("offline")).mockResolvedValue(ana);
+  await render(<AccountProfile />);
+  await fireEvent.press(await screen.findByRole("button", { name: "Try again" }));
+  expect(await screen.findByText("Scriu proză scurtă.")).toBeOnTheScreen();
+});
+
+test("on a publication's profile, submitting is the one primary action", async () => {
+  mockApi.getProfile.mockResolvedValue(pagina);
+  await render(<AccountProfile />);
+  await screen.findByRole("button", { name: "Submit a manuscript" });
+  expect(screen.getByRole("button", { name: "Follow" }).props.style).not.toEqual(
+    screen.getByRole("button", { name: "Submit a manuscript" }).props.style,
+  );
+});
+
+test("the portfolio editor names its section and cannot save an entry before it has loaded", async () => {
+  mockSession = { userId: "ana", kind: "person", authorEnabled: true };
+  mockParams = { id: "p1" };
+  let release: (value: PersonProfile) => void = () => undefined;
+  mockApi.getProfile.mockReturnValue(new Promise((resolve) => (release = resolve as typeof release)));
+  await render(<PortfolioEditor />);
+  expect(screen.getByText("Portfolio")).toBeOnTheScreen();
+  expect(screen.getByRole("header", { name: "Edit entry" })).toBeOnTheScreen();
+  expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
+  release({ ...ana, isMe: true });
+  await waitFor(() => expect(screen.getByRole("button", { name: "Save" })).toBeEnabled());
+  expect(screen.getByLabelText("Title").props.value).toBe("Povestire");
+});

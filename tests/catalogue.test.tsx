@@ -25,7 +25,7 @@ jest.mock("@/ui/launch-video", () => ({ LaunchVideo: () => null }));
 const call = (id: string, title: string, closes_at: string | null) => ({
   id,
   publisher_id: "pub-1",
-  publisher_name: "Editura Pagina AlbÄƒ",
+  publisher_name: "Editura Pagina Albă",
   publisher_kind: "publishing_house",
   sharing_policy: "author_controlled",
   title,
@@ -50,9 +50,9 @@ jest.mock("@/features/submissions/catalogue-api", () => ({
   listPublications: jest.fn(async () => [
     {
       id: "pub-1",
-      name: "Editura Pagina AlbÄƒ",
+      name: "Editura Pagina Albă",
       kind: "publishing_house",
-      intro: "PublicÄƒm prozÄƒ contemporanÄƒ.",
+      intro: "Publicăm proză contemporană.",
       logo_path: null,
       genre_ids: ["g-novel"],
       open_call_count: 2,
@@ -81,7 +81,7 @@ const filtersOf = (mock: jest.Mock) => mock.mock.calls.at(-1)[0];
 
 describe("catalogue", () => {
   test("Discover opens on Publications, with each publication's genres", async () => {
-    expect(await screen.findByText("PublicÄƒm prozÄƒ contemporanÄƒ.")).toBeOnTheScreen();
+    expect(await screen.findByText("Publicăm proză contemporană.")).toBeOnTheScreen();
     expect(await screen.findByText("2 open calls")).toBeOnTheScreen();
     expect(screen.getByText("Novel")).toBeOnTheScreen();
     expect(screen.getByText("Romanian")).toBeOnTheScreen();
@@ -115,7 +115,7 @@ describe("catalogue", () => {
   });
 
   test("a publication opens its profile", async () => {
-    await fireEvent.press(await screen.findByRole("button", { name: /^Editura Pagina AlbÄƒ/ }));
+    await fireEvent.press(await screen.findByRole("button", { name: /^Editura Pagina Albă/ }));
 
     await waitFor(() => expect(screen).toHavePathname("/account/pub-1"));
   });
@@ -139,7 +139,7 @@ describe("catalogue in the composer", () => {
     expect(await view.findAllByRole("checkbox")).toHaveLength(2);
     expect(
       view.getByRole("checkbox", {
-        name: "Concurs de debut, Editura Pagina AlbÄƒ",
+        name: "Concurs de debut, Editura Pagina Albă",
       }).props.accessibilityState.checked,
     ).toBe(true);
     await rntl.fireEvent.press(view.getByRole("checkbox", { name: /^Manuscrise de roman/ }));
@@ -152,10 +152,10 @@ describe("catalogue in the composer", () => {
       { wrapper: SafeArea },
     );
 
-    await rntl.fireEvent.press(await view.findByRole("button", { name: /^Editura Pagina AlbÄƒ/ }));
+    await rntl.fireEvent.press(await view.findByRole("button", { name: /^Editura Pagina Albă/ }));
     await rntl.waitFor(() => expect(filtersOf(api.listOpenCalls)).toMatchObject({ publisherId: "pub-1" }));
     expect(view.getByRole("tab", { name: "Open calls", selected: true })).toBeOnTheScreen();
-    expect(await view.findByText("Calls from Editura Pagina AlbÄƒ")).toBeOnTheScreen();
+    expect(await view.findByText("Calls from Editura Pagina Albă")).toBeOnTheScreen();
   });
 
   test("a publication with no open calls says so calmly", async () => {
@@ -164,9 +164,9 @@ describe("catalogue in the composer", () => {
       { wrapper: SafeArea },
     );
     api.listOpenCalls.mockResolvedValueOnce([]);
-    await rntl.fireEvent.press(await view.findByRole("button", { name: /^Editura Pagina AlbÄƒ/ }));
+    await rntl.fireEvent.press(await view.findByRole("button", { name: /^Editura Pagina Albă/ }));
 
-    expect(await view.findByText("Editura Pagina AlbÄƒ isn't taking manuscripts right now.")).toBeOnTheScreen();
+    expect(await view.findByText("Editura Pagina Albă isn't taking manuscripts right now.")).toBeOnTheScreen();
   });
 
   test("tapping a call's row ticks it too, instead of opening the call", async () => {

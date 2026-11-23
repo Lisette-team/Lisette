@@ -144,6 +144,9 @@
     "declined": "The author declined this request.",
     "proposeHint": "The author shows on your profile only after accepting.",
     "editTitle": "Edit profile",
+    "yourProfile": "Your profile",
+    "backToProfile": "Back to profile",
+    "entryNotFound": "We could not find this entry.",
     "displayName": "Name",
     "penName": "Pen name",
     "penNameHint": "Optional. If you fill it in, it shows instead of your name.",
@@ -158,6 +161,10 @@
     "noProjects": "You have no unpublished projects yet.",
     "showProject": "Show {{title}} on my profile",
     "saved": "Profile saved."
+  },
+  "sections": {
+    "profile": "Profile",
+    "portfolio": "Portfolio"
   },
   "status": {
     "submitted": "Submitted",

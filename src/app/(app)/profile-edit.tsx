@@ -59,7 +59,7 @@ export default function ProfileEdit() {
         setLoaded(true);
       })
       .catch(() => setError(t("errors.network")));
-    if (session?.authorEnabled) myProjects(userId).then(setProjects).catch(() => undefined);
+    if (session?.authorEnabled) myProjects(userId).then(setProjects).catch(() => setError(t("errors.network")));
   }, [session?.authorEnabled, t, userId]);
 
   async function pickPhoto() {
@@ -107,7 +107,8 @@ export default function ProfileEdit() {
   return (
     <Screen
       title={t("profile.editTitle")}
-      backLabel={t("common.back")}
+      section={t("sections.profile")}
+      backLabel={t("profile.backToProfile")}
       footer={<Button label={t("common.save")} busy={busy} disabled={!loaded} onPress={save} />}
     >
       <View style={styles.photo}>
@@ -118,20 +119,24 @@ export default function ProfileEdit() {
           {avatarPath ? <Button label={t("profile.removePhoto")} variant="link" size="compact" onPress={() => setAvatarPath(null)} /> : null}
         </View>
       </View>
-      <TextField label={t("profile.displayName")} value={displayName} onChangeText={setDisplayName} maxLength={MAX_NAME} />
-      <TextField label={t("profile.penName")} hint={t("profile.penNameHint")} value={penName} onChangeText={setPenName} maxLength={MAX_NAME} />
-      <TextField label={t("profile.bio")} hint={t("profile.bioHint")} value={bio} onChangeText={setBio} maxLength={MAX_BIO} multiline />
-      <Text accessibilityRole="header" style={sectionHeading}>{t("profile.links")}</Text>
-      {LINK_KINDS.map((kind) => (
-        <TextField
-          key={kind}
-          label={t(`profile.link_${kind}`)}
-          value={links[kind]}
-          onChangeText={(url) => setLinks((current) => ({ ...current, [kind]: url }))}
-          autoCapitalize="none"
-          keyboardType="url"
-        />
-      ))}
+      <View style={styles.group}>
+        <TextField label={t("profile.displayName")} value={displayName} onChangeText={setDisplayName} maxLength={MAX_NAME} />
+        <TextField label={t("profile.penName")} hint={t("profile.penNameHint")} value={penName} onChangeText={setPenName} maxLength={MAX_NAME} />
+        <TextField label={t("profile.bio")} hint={t("profile.bioHint")} value={bio} onChangeText={setBio} maxLength={MAX_BIO} multiline />
+      </View>
+      <View style={styles.group}>
+        <Text accessibilityRole="header" style={sectionHeading}>{t("profile.links")}</Text>
+        {LINK_KINDS.map((kind) => (
+          <TextField
+            key={kind}
+            label={t(`profile.link_${kind}`)}
+            value={links[kind]}
+            onChangeText={(url) => setLinks((current) => ({ ...current, [kind]: url }))}
+            autoCapitalize="none"
+            keyboardType="url"
+          />
+        ))}
+      </View>
       {session?.authorEnabled ? (
         <View style={styles.projects}>
           <Text accessibilityRole="header" style={sectionHeading}>{t("profile.projects")}</Text>
@@ -155,6 +160,7 @@ export default function ProfileEdit() {
 }
 
 const styles = StyleSheet.create({
+  group: { gap: space.md },
   photo: { flexDirection: "row", alignItems: "center", gap: space.md },
   photoActions: { flex: 1, alignItems: "flex-start", gap: space.xs },
   label: { fontFamily: fonts.uiMedium, fontSize: 15, color: colors.ink },

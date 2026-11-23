@@ -47,7 +47,18 @@ const RECENT = 3;
 
 // S-10, S-11 and S-13: one screen for readers, authors and publications, for one's own profile too.
 // `extra` sits under the header on one's own profile (the writer role card, Settings).
-export function ProfileView({ accountId, backLabel, extra }: { accountId: string; backLabel?: string; extra?: ReactNode }) {
+// `own` marks the Profile tab: the screen is titled "Your profile" and needs no section label.
+export function ProfileView({
+  accountId,
+  backLabel,
+  extra,
+  own = false,
+}: {
+  accountId: string;
+  backLabel?: string;
+  extra?: ReactNode;
+  own?: boolean;
+}) {
   const { t } = useTranslation();
   const session = useSession();
   const userId = session?.userId ?? "";
@@ -131,12 +142,19 @@ export function ProfileView({ accountId, backLabel, extra }: { accountId: string
     ));
   }
 
-  const title = profile?.name || t("nav.profile");
+  // Someone else's profile says "Profile" above the name; one's own is titled as yours.
+  const title = own ? t("profile.yourProfile") : profile?.name || t("nav.profile");
+  const section = own ? undefined : t("sections.profile");
 
   if (profile === undefined || profile === null) {
     return (
-      <Screen title={title} backLabel={backLabel}>
-        {error ? <ErrorText>{error}</ErrorText> : (
+      <Screen title={title} section={section} backLabel={backLabel}>
+        {error ? (
+          <>
+            <ErrorText>{error}</ErrorText>
+            <Button label={t("common.retry")} variant="secondary" onPress={() => void load()} />
+          </>
+        ) : (
           <Text style={styles.muted}>{profile === null ? t("profile.unavailable") : t("common.loading")}</Text>
         )}
         {/* Settings (and signing out) must not depend on the profile loading. */}
@@ -163,7 +181,7 @@ export function ProfileView({ accountId, backLabel, extra }: { accountId: string
 
   if (profile.unavailable) {
     return (
-      <Screen title={title} backLabel={backLabel}>
+      <Screen title={title} section={section} backLabel={backLabel}>
         {header}
         <View style={styles.notice}>
           <Icon name="lock" color={colors.inkMuted} size={20} />
@@ -180,7 +198,7 @@ export function ProfileView({ accountId, backLabel, extra }: { accountId: string
   const bio = profile.kind === "publisher" ? profile.publisher?.intro : profile.bio;
 
   return (
-    <Screen title={title} backLabel={backLabel}>
+    <Screen title={title} section={section} backLabel={backLabel}>
       {header}
       {bio ? <Text style={styles.bio}>{bio}</Text> : null}
       {profile.kind === "person" && profile.links?.length ? (
@@ -208,7 +226,8 @@ export function ProfileView({ accountId, backLabel, extra }: { accountId: string
         <View style={styles.row}>
           <Button
             label={profile.following ? t("common.following") : t("common.follow")}
-            variant={profile.following ? "secondary" : "primary"}
+            // On a publication, submitting a manuscript is the primary action.
+            variant={profile.following || profile.kind === "publisher" ? "secondary" : "primary"}
             size="compact"
             busy={busy}
             onPress={() => void run(() => setFollow(profile.id, !profile.following))}
@@ -216,8 +235,6 @@ export function ProfileView({ accountId, backLabel, extra }: { accountId: string
           <Button label={t("profile.block")} variant="link" size="compact" onPress={() => setConfirmBlock(true)} />
         </View>
       )}
-
-      {extra}
 
       {requests.length ? (
         <Section title={t("profile.requestsTitle")}>
@@ -232,6 +249,8 @@ export function ProfileView({ accountId, backLabel, extra }: { accountId: string
           ))}
         </Section>
       ) : null}
+
+      {extra}
 
       {association ? (
         <View style={styles.request}>
@@ -423,7 +442,7 @@ const styles = StyleSheet.create({
   actions: { gap: space.sm },
   notice: { flexDirection: "row", alignItems: "flex-start", gap: space.sm },
   noticeText: { flex: 1, fontFamily: fonts.ui, fontSize: 14, lineHeight: 20, color: colors.inkMuted },
-  section: { gap: space.sm, paddingTop: space.md, borderTopWidth: 1, borderTopColor: colors.lineSoft },
+  section: { gap: space.sm, marginTop: space.md, paddingTop: space.lg, borderTopWidth: 1, borderTopColor: colors.lineSoft },
   group: { gap: space.sm },
   workTitle: { fontFamily: fonts.headingItalic, fontSize: 18, color: colors.ink },
   request: { gap: space.sm, paddingVertical: space.sm },

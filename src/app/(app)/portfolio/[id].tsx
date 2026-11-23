@@ -30,6 +30,7 @@ export default function PortfolioEditor() {
   const isNew = id === "new";
   const [draft, setDraft] = useState<PortfolioDraft>(EMPTY);
   const [problem, setProblem] = useState<string | null>(null);
+  const [loaded, setLoaded] = useState(isNew);
   const [busy, setBusy] = useState(false);
   const [deleting, setDeleting] = useState(false);
 
@@ -46,6 +47,9 @@ export default function PortfolioEditor() {
             year: entry.year ? String(entry.year) : "",
             url: entry.url ?? "",
           });
+          setLoaded(true);
+        } else {
+          setProblem(t("profile.entryNotFound"));
         }
       })
       .catch(() => setProblem(t("errors.network")));
@@ -86,8 +90,9 @@ export default function PortfolioEditor() {
   return (
     <Screen
       title={isNew ? t("profile.newEntry") : t("profile.editEntry")}
-      backLabel={t("common.back")}
-      footer={<Button label={t("common.save")} busy={busy} onPress={save} />}
+      section={t("sections.portfolio")}
+      backLabel={t("profile.backToProfile")}
+      footer={<Button label={t("common.save")} busy={busy} disabled={!loaded} onPress={save} />}
     >
       <View style={styles.field}>
         <Text style={styles.label}>{t("profile.entryKind")}</Text>

@@ -19,6 +19,7 @@ export default function Profile() {
   return (
     <ProfileView
       accountId={session.userId}
+      own
       // Writers and publications open Profile from the header, so they get a way back.
       backLabel={author || session.kind === "publisher" ? t("common.back") : undefined}
       extra={
