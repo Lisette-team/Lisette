@@ -49,6 +49,12 @@
           "cameraPermission": "Lisette uses the camera to scan the barcode of a book.",
           "recordAudioAndroid": false
         }
+      ],
+      [
+        "expo-audio",
+        {
+          "microphonePermission": "Lisette measures only how loud it is around you while you read, if you allow it. Nothing is recorded or saved."
+        }
       ]
     ]
   }
