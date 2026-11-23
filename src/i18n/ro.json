@@ -594,7 +594,11 @@
     "revokeOneBody": "{{name}} nu va mai putea deschide aceste pagini în Lisette. Paginile deja citite nu pot fi retrase.",
     "revokeAllTitle": "Retragi accesul tuturor?",
     "revokeAllBody": "Niciun cititor nu va mai putea deschide aceste pagini în Lisette. Paginile deja citite nu pot fi retrase.",
-    "acceptNote": "Dacă accepți, poți citi paginile direct în Lisette."
+    "acceptNote": "Dacă accepți, poți citi paginile direct în Lisette.",
+    "sectionShared": "Paginile",
+    "sectionAnswer": "Răspunsul tău",
+    "sectionReading": "Citirea",
+    "sectionAccess": "Accesul"
   },
   "patterns": {
     "title": "Tipare de citire",
@@ -770,9 +774,5 @@
     "requiredFields": "Completează toate câmpurile.",
     "invalidEmail": "Adresa de email nu pare corectă.",
     "emailTaken": "Există deja un cont cu acest email. Încearcă să intri în cont."
-  },
-  "sections": {
-    "manuscripts": "Manuscrise",
-    "library": "Bibliotecă"
   }
 }

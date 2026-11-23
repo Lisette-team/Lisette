@@ -44,7 +44,7 @@ describe("S-58 beta-readers (author)", () => {
 
   test("says which section it is in, which manuscript, and numbers the steps", async () => {
     await render(<BetaReaders workId="w" title="The Quiet House" />, { wrapper: SafeArea });
-    expect(await screen.findByText("Manuscripts")).toBeOnTheScreen();
+    expect(await screen.findByText("1. Choose the version")).toBeOnTheScreen();
     expect(screen.getByText("Beta-readers")).toBeOnTheScreen();
     expect(screen.getByText("For “The Quiet House”")).toBeOnTheScreen();
     for (const [n, label] of [[1, "Choose the version"], [2, "Choose the pages"], [3, "Choose the readers"], [4, "Check the approvals"]]) {
@@ -105,7 +105,7 @@ describe("S-59 beta-read (reader)", () => {
     });
     await render(<BetaInvitation shareId="s1" />, { wrapper: SafeArea });
     expect(await screen.findByText("Shared with you by Ana")).toBeOnTheScreen();
-    expect(screen.getByText("Library")).toBeOnTheScreen();
+    expect(screen.getByText("The pages")).toBeOnTheScreen();
     expect(screen.getByText("Pages 1–20")).toBeOnTheScreen();
     expect(screen.getByText(/Downloading isn't available/)).toBeOnTheScreen();
     expect(mockReader).not.toHaveBeenCalled();

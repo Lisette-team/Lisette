@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { BookReader } from "@/features/manuscripts/book-reader";
 import { Button } from "@/ui/button";
+import { PageSection } from "@/ui/page-section";
 import { ErrorText } from "@/ui/screen";
 import { colors, fonts, space } from "@/ui/theme";
 
@@ -44,8 +45,7 @@ export function BetaApprovals({ submissionId }: { submissionId: string }) {
 
   if (!requests.length && !error) return null;
   return (
-    <View style={styles.group}>
-      <Text accessibilityRole="header" style={styles.heading}>{t("beta.approvalsTitle")}</Text>
+    <PageSection title={t("beta.approvalsTitle")}>
       {error ? <ErrorText>{t("errors.generic")}</ErrorText> : null}
       {requests.map((r) => (
         <View key={r.requestId} style={styles.card}>
@@ -66,13 +66,11 @@ export function BetaApprovals({ submissionId }: { submissionId: string }) {
           {reading ? <BookReader title={reading.title} betaShareId={reading.shareId} defaultMode="pages" onClose={() => setReading(null)} /> : null}
         </View>
       </Modal>
-    </View>
+    </PageSection>
   );
 }
 
 const styles = StyleSheet.create({
-  group: { gap: space.sm },
-  heading: { fontFamily: fonts.heading, fontSize: 20, color: colors.ink },
   card: { gap: space.sm, paddingVertical: space.md, borderBottomWidth: 1, borderColor: colors.lineSoft },
   body: { fontFamily: fonts.ui, fontSize: 15, lineHeight: 22, color: colors.ink },
   meta: { fontFamily: fonts.ui, fontSize: 14, color: colors.inkMuted },

@@ -6,6 +6,7 @@ import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-nati
 import { Button } from "@/ui/button";
 import { Checkbox } from "@/ui/checkbox";
 import { Dialog } from "@/ui/dialog";
+import { PageSection } from "@/ui/page-section";
 import { ErrorText, Screen } from "@/ui/screen";
 import { TextField } from "@/ui/text-field";
 import { colors, fonts, radius, space } from "@/ui/theme";
@@ -91,7 +92,6 @@ export function BetaReaders({ workId, title: workTitle }: { workId: string; titl
 
   return (
     <Screen
-      section={t("sections.manuscripts")}
       title={t("beta.title")}
       backLabel={t("beta.backToManuscript")}
       pinFooter={!!workspace?.versions.length}
@@ -113,8 +113,7 @@ export function BetaReaders({ workId, title: workTitle }: { workId: string; titl
         <Text style={styles.meta}>{t("beta.noVersions")}</Text>
       ) : (
         <>
-          <View style={styles.section}>
-            <StepHeading number={1} label={t("beta.chooseVersion")} />
+          <PageSection title={`1. ${t("beta.chooseVersion")}`}>
             {workspace.versions.map((v) => {
               const selected = v.id === versionId;
               const name = [versionName(v.id), v.label].filter(Boolean).join(" · ");
@@ -132,16 +131,14 @@ export function BetaReaders({ workId, title: workTitle }: { workId: string; titl
                 </Pressable>
               );
             })}
-          </View>
+          </PageSection>
 
-          <View style={styles.section}>
-            <StepHeading number={2} label={t("beta.choosePages")} />
+          <PageSection title={`2. ${t("beta.choosePages")}`}>
             <TextField label={t("beta.pagesLabel")} hint={t("beta.pagesHint")} value={pagesText} onChangeText={setPagesText} keyboardType="numbers-and-punctuation" />
             {pagesText.trim() && version && !ranges ? <ErrorText>{t("beta.pagesError", { pages: version.pages })}</ErrorText> : null}
-          </View>
+          </PageSection>
 
-          <View style={styles.section}>
-            <StepHeading number={3} label={t("beta.chooseReaders")} />
+          <PageSection title={`3. ${t("beta.chooseReaders")}`}>
             {workspace.candidates.length ? (
               workspace.candidates.map((c) => (
                 <Checkbox
@@ -154,10 +151,9 @@ export function BetaReaders({ workId, title: workTitle }: { workId: string; titl
             ) : (
               <Text style={styles.meta}>{t("beta.noCandidates")}</Text>
             )}
-          </View>
+          </PageSection>
 
-          <View style={styles.section}>
-            <StepHeading number={4} label={t("beta.stepApprovals")} />
+          <PageSection title={`4. ${t("beta.stepApprovals")}`}>
             <View style={styles.notice}>
               {workspace.restrictions.length ? (
                 <>
@@ -170,11 +166,10 @@ export function BetaReaders({ workId, title: workTitle }: { workId: string; titl
                 <Text style={styles.noticeText}>{t("beta.approvalsNone")}</Text>
               )}
             </View>
-          </View>
+          </PageSection>
 
           {workspace.shares.length ? (
-            <View style={styles.section}>
-              <Text accessibilityRole="header" style={styles.heading}>{t("beta.shares")}</Text>
+            <PageSection title={t("beta.shares")}>
               {workspace.shares.map((s) => {
                 const open = s.readers.filter((r) => r.status !== "revoked");
                 return (
@@ -202,7 +197,7 @@ export function BetaReaders({ workId, title: workTitle }: { workId: string; titl
                   </View>
                 );
               })}
-            </View>
+            </PageSection>
           ) : null}
         </>
       )}
@@ -219,25 +214,9 @@ export function BetaReaders({ workId, title: workTitle }: { workId: string; titl
   );
 }
 
-// A numbered heading, so the flow reads as steps: version, pages, readers, approvals, then share.
-function StepHeading({ number, label }: { number: number; label: string }) {
-  return (
-    <View style={styles.step} accessible accessibilityRole="header" accessibilityLabel={`${number}. ${label}`}>
-      <View style={styles.stepBadge}><Text style={styles.stepNumber}>{number}</Text></View>
-      <Text style={styles.label}>{label}</Text>
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
   intro: { fontFamily: fonts.ui, fontSize: 15, lineHeight: 22, color: colors.inkMuted },
-  section: { gap: space.sm, marginTop: space.sm },
   work: { fontFamily: fonts.uiSemiBold, fontSize: 17, color: colors.ink },
-  step: { flexDirection: "row", alignItems: "center", gap: space.sm, minHeight: 32 },
-  stepBadge: { width: 28, height: 28, borderRadius: 14, alignItems: "center", justifyContent: "center", backgroundColor: colors.burgundy },
-  stepNumber: { fontFamily: fonts.uiSemiBold, fontSize: 14, color: colors.onBurgundy },
-  label: { fontFamily: fonts.uiSemiBold, fontSize: 17, color: colors.ink },
-  heading: { fontFamily: fonts.heading, fontSize: 20, color: colors.ink },
   option: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", minHeight: 48, paddingHorizontal: space.md, borderWidth: 1, borderColor: colors.lineSoft, borderRadius: radius.field, backgroundColor: colors.surface },
   optionSelected: { borderColor: colors.burgundy, backgroundColor: colors.primarySoft },
   optionText: { fontFamily: fonts.ui, fontSize: 15, color: colors.ink },

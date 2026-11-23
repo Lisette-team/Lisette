@@ -581,7 +581,11 @@
     "revokeOneBody": "{{name}} won't be able to open these pages in Lisette again. Pages already read can't be recalled.",
     "revokeAllTitle": "Remove everyone's access?",
     "revokeAllBody": "No reader will be able to open these pages in Lisette again. Pages already read can't be recalled.",
-    "acceptNote": "If you accept, you can read the pages right here in Lisette."
+    "acceptNote": "If you accept, you can read the pages right here in Lisette.",
+    "sectionShared": "The pages",
+    "sectionAnswer": "Your answer",
+    "sectionReading": "Reading",
+    "sectionAccess": "Access"
   },
   "patterns": {
     "title": "Reading patterns",
@@ -754,9 +758,5 @@
     "requiredFields": "Fill in all the fields.",
     "invalidEmail": "This email address doesn’t look right.",
     "emailTaken": "An account with this email already exists. Try signing in."
-  },
-  "sections": {
-    "manuscripts": "Manuscripts",
-    "library": "Library"
   }
 }

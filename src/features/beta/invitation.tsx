@@ -8,6 +8,7 @@ import { BookReader } from "@/features/manuscripts/book-reader";
 import { WorkCover } from "@/features/manuscripts/work-cover";
 import { Banner } from "@/ui/banner";
 import { Button } from "@/ui/button";
+import { PageSection } from "@/ui/page-section";
 import { ErrorText, Screen } from "@/ui/screen";
 import { colors, fonts, space } from "@/ui/theme";
 
@@ -59,32 +60,37 @@ export function BetaInvitation({ shareId }: { shareId: string }) {
   }, [load]);
 
   return (
-    <Screen section={t("sections.library")} title={t("beta.invitationsTitle")} backLabel={t("beta.backToInvitations")}>
+    <Screen title={t("beta.invitationsTitle")} backLabel={t("beta.backToInvitations")}>
       {error ? <ErrorText>{error}</ErrorText> : null}
       {missing ? <Text style={styles.body}>{t("manuscripts.notAvailable")}</Text> : null}
       {!invitation ? (
         error ? <Button label={t("common.retry")} variant="secondary" onPress={() => void load()} /> : missing ? null : <ActivityIndicator accessibilityLabel={t("common.loading")} color={colors.burgundy} />
       ) : (
         <>
-          <View style={styles.head}>
-            <WorkCover title={invitation.title} size={88} />
-            <View style={styles.headText}>
-              <Text accessibilityRole="header" style={styles.title}>{invitation.title}</Text>
-              <Text style={styles.body}>{t("beta.sharedWithYou", { author: invitation.author })}</Text>
-              <Text style={styles.pages}>{t("beta.pageList", { pages: formatPageRanges(invitation.pageRanges) })}</Text>
+          <PageSection title={t("beta.sectionShared")}>
+            <View style={styles.head}>
+              <WorkCover title={invitation.title} size={88} />
+              <View style={styles.headText}>
+                <Text accessibilityRole="header" style={styles.title}>{invitation.title}</Text>
+                <Text style={styles.body}>{t("beta.sharedWithYou", { author: invitation.author })}</Text>
+                <Text style={styles.pages}>{t("beta.pageList", { pages: formatPageRanges(invitation.pageRanges) })}</Text>
+              </View>
             </View>
-          </View>
-          <Banner text={t("beta.readOnly")} />
+            <Banner text={t("beta.readOnly")} />
+          </PageSection>
           {invitation.status === "invited" ? (
-            <>
-              <Text style={styles.body}>{t("beta.acceptNote")}</Text>
+            <PageSection title={t("beta.sectionAnswer")} hint={t("beta.acceptNote")}>
               <Button label={t("beta.accept")} onPress={() => void respond(true)} />
               <Button label={t("beta.decline")} variant="secondary" onPress={() => void respond(false)} />
-            </>
+            </PageSection>
           ) : invitation.status === "accepted" ? (
-            <Button label={t("beta.read")} onPress={() => setReading(true)} />
+            <PageSection title={t("beta.sectionReading")}>
+              <Button label={t("beta.read")} onPress={() => setReading(true)} />
+            </PageSection>
           ) : (
-            <Text accessibilityRole="alert" style={styles.body}>{t(invitation.status === "declined" ? "beta.declinedNote" : "beta.revokedNote")}</Text>
+            <PageSection title={t(invitation.status === "declined" ? "beta.sectionAnswer" : "beta.sectionAccess")}>
+              <Text accessibilityRole="alert" style={styles.body}>{t(invitation.status === "declined" ? "beta.declinedNote" : "beta.revokedNote")}</Text>
+            </PageSection>
           )}
           <Modal visible={reading} statusBarTranslucent onRequestClose={() => setReading(false)}>
             <View style={[styles.reader, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
