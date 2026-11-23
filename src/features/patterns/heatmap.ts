@@ -18,3 +18,10 @@ export function shadeColor(step: number | null): string {
 export function stepLabelKey(layer: Layer, step: number): string {
   return `patterns.${layer}Step${Math.max(0, Math.min(4, Math.round(step)))}`;
 }
+
+// A second signal besides the shade: a solid Burgundy bar beside the paragraph that grows with the step
+// (0 = no bar), so the steps stay apart for readers who cannot tell the shades.
+export function barWidth(step: number | null): number {
+  if (step === null) return 0;
+  return Math.max(0, Math.min(4, Math.round(step))) * 3;
+}

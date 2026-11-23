@@ -1,7 +1,7 @@
 // Pure parts of the reading patterns (03.5): paragraphs of the exact text, the pager, the paged
 // attribution tracker, the motion and noise meters and the heatmap steps. The database rules are in
 // patterns_are_opt_in_and_aggregate.test.sql.
-import { shadeColor, stepLabelKey } from "@/features/patterns/heatmap";
+import { barWidth, shadeColor, stepLabelKey } from "@/features/patterns/heatmap";
 import { createMotionMeter, MOTION_WINDOW, orientationOf } from "@/features/patterns/motion";
 import { createNoiseReducer, dbfs, levelFor, NOISE_BANDS_DBFS } from "@/features/patterns/noise";
 import { normaliseParagraph, paragraphHash, sha256Hex } from "@/features/patterns/hash";
@@ -365,6 +365,14 @@ describe("heatmap", () => {
     const shades = [1, 2, 3, 4].map(shadeColor);
     expect(shades.every((c) => c.startsWith(colors.burgundy))).toBe(true);
     expect(new Set(shades).size).toBe(4);
+  });
+
+  test("the bar beside a paragraph grows with the step, so colour is not the only signal", () => {
+    expect(barWidth(null)).toBe(0);
+    expect(barWidth(0)).toBe(0);
+    const widths = [1, 2, 3, 4].map(barWidth);
+    expect(new Set(widths).size).toBe(4);
+    expect([...widths].sort((a, b) => a - b)).toEqual(widths);
   });
 
   test("every step of every layer has its own text label", () => {

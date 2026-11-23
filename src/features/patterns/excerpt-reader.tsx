@@ -336,25 +336,28 @@ function PagedExcerpt({
             accessibilityLabel={t("patterns.previousPage")}
             accessibilityState={{ disabled: current === 0 }}
             disabled={current === 0}
-            hitSlop={8}
             onPress={() => go(-1)}
-            style={[styles.turn, current === 0 && styles.turnOff]}
+            style={({ pressed }) => [styles.turn, pressed && styles.pressed, current === 0 && styles.turnOff]}
           >
-            <Icon name="arrowLeft" color={colors.burgundy} size={20} />
+            <View style={styles.flip}>
+              <Icon name="chevronRight" color={colors.burgundy} size={22} />
+            </View>
           </Pressable>
-          <Text style={styles.pageNumber} accessibilityLiveRegion="polite">
-            {t("patterns.pageOf", { page: current + 1, count: Math.max(1, pages.length) })}
-          </Text>
+          <View style={styles.progress} accessible accessibilityLiveRegion="polite" accessibilityLabel={t("patterns.pageOf", { page: current + 1, count: Math.max(1, pages.length) })}>
+            <Text style={styles.pageNumber}>{t("patterns.pageOf", { page: current + 1, count: Math.max(1, pages.length) })}</Text>
+            <View style={styles.progressTrack}>
+              <View style={[styles.progressFill, { width: `${((current + 1) / Math.max(1, pages.length)) * 100}%` }]} />
+            </View>
+          </View>
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={t("patterns.nextPage")}
             accessibilityState={{ disabled: current >= pages.length - 1 }}
             disabled={current >= pages.length - 1}
-            hitSlop={8}
             onPress={() => go(1)}
-            style={[styles.turn, current >= pages.length - 1 && styles.turnOff]}
+            style={({ pressed }) => [styles.turn, styles.turnNext, pressed && styles.nextPressed, current >= pages.length - 1 && styles.turnOff]}
           >
-            <Icon name="chevronRight" color={colors.burgundy} size={20} />
+            <Icon name="chevronRight" color={colors.onBurgundy} size={22} />
           </Pressable>
         </View>
       </ExcerptFrame>
@@ -415,13 +418,20 @@ const styles = StyleSheet.create({
   italic: { fontStyle: "italic" },
   measure: { position: "absolute", opacity: 0, left: 0, top: 0 },
   gap: { marginTop: PARAGRAPH_GAP },
-  controls: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingTop: space.md },
-  turn: { width: 44, height: 44, borderRadius: radius.pill, borderWidth: 1, borderColor: colors.line, alignItems: "center", justifyContent: "center" },
+  controls: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: space.md, paddingTop: space.md },
+  // 48 dp targets; the next page is the main action, going back is the quieter outline.
+  turn: { width: 48, height: 48, borderRadius: radius.pill, borderWidth: 1, borderColor: colors.line, alignItems: "center", justifyContent: "center" },
+  turnNext: { backgroundColor: colors.burgundy, borderColor: colors.burgundy },
+  nextPressed: { opacity: 0.85 },
   turnOff: { opacity: 0.35 },
-  pageNumber: { fontFamily: fonts.ui, fontSize: 14, color: colors.inkMuted },
+  flip: { transform: [{ scaleX: -1 }] },
+  progress: { flex: 1, alignItems: "center", gap: space.xs },
+  progressTrack: { alignSelf: "stretch", height: 3, borderRadius: 2, backgroundColor: colors.hairline, overflow: "hidden" },
+  progressFill: { height: 3, backgroundColor: colors.burgundy },
+  pageNumber: { fontFamily: fonts.uiMedium, fontSize: 15, color: colors.ink },
   link: {
     alignSelf: "flex-start",
-    minHeight: 40,
+    minHeight: 48,
     flexDirection: "row",
     alignItems: "center",
     gap: 6,

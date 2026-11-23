@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
 
 import { getConsent, setConsent, type ConsentLevel } from "@/features/patterns/api";
 import { ConsentOptions } from "@/features/patterns/consent-options";
@@ -21,6 +21,7 @@ export default function ReadingPatternsSettings() {
   const [error, setError] = useState<string | null>(null);
   const [deleted, setDeleted] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     getConsent()
@@ -29,7 +30,7 @@ export default function ReadingPatternsSettings() {
         setNoise(consent?.noiseAllowed ?? false);
       })
       .catch(() => setError(t("errors.network")));
-  }, [t]);
+  }, [t, attempt]);
 
   async function save(nextLevel: ConsentLevel, nextNoise: boolean) {
     const previous = { level, noise };
@@ -69,8 +70,19 @@ export default function ReadingPatternsSettings() {
   }
 
   return (
-    <Screen title={t("patterns.settingsTitle")} backLabel={t("common.back")}>
+    <Screen title={t("patterns.settingsTitle")} section={t("sections.settings")} backLabel={t("common.back")}>
       <Text style={styles.body}>{t("patterns.settingsBody")}</Text>
+      {level === null && !error ? <ActivityIndicator accessibilityLabel={t("common.loading")} color={colors.burgundy} /> : null}
+      {level === null && error ? (
+        <Button
+          label={t("common.retry")}
+          variant="secondary"
+          onPress={() => {
+            setError(null);
+            setAttempt((n) => n + 1);
+          }}
+        />
+      ) : null}
       {level ? <ConsentOptions levels={["off", "standard", "no_threshold"]} value={level} onChange={(next) => void save(next, noise)} /> : null}
       {noiseSupported && level && level !== "off" ? (
         <View style={styles.noise}>
@@ -82,10 +94,9 @@ export default function ReadingPatternsSettings() {
         </View>
       ) : null}
       {level === "off" ? (
-        <View style={styles.noise}>
-          <View style={styles.noiseText}>
-            <Text style={styles.hint}>{deleted ? t("patterns.historyDeleted") : t("patterns.deleteHistoryHint")}</Text>
-          </View>
+        <View style={styles.history}>
+          <Text accessibilityRole="header" style={styles.historyTitle}>{t("patterns.historyTitle")}</Text>
+          <Text style={styles.hint}>{deleted ? t("patterns.historyDeleted") : t("patterns.deleteHistoryHint")}</Text>
           {deleted ? null : <Button label={t("patterns.deleteHistory")} variant="secondary" busy={busy} onPress={() => void deleteHistory()} />}
         </View>
       ) : null}
@@ -95,9 +106,11 @@ export default function ReadingPatternsSettings() {
 }
 
 const styles = StyleSheet.create({
-  body: { fontFamily: fonts.ui, fontSize: 15, lineHeight: 22, color: colors.ink },
+  body: { fontFamily: fonts.ui, fontSize: 16, lineHeight: 23, color: colors.ink },
   noise: { flexDirection: "row", alignItems: "center", gap: space.md, paddingVertical: space.sm },
   noiseText: { flex: 1, gap: 2 },
   noiseLabel: { fontFamily: fonts.uiMedium, fontSize: 16, lineHeight: 22, color: colors.ink },
+  history: { gap: space.sm, paddingTop: space.md, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line },
+  historyTitle: { fontFamily: fonts.heading, fontSize: 20, lineHeight: 26, color: colors.ink },
   hint: { fontFamily: fonts.ui, fontSize: 14, lineHeight: 20, color: colors.inkMuted },
 });

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Modal, Pressable, StyleSheet, Text, View } from "react-native";
+import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 
 import { Button } from "@/ui/button";
 import { Checkbox } from "@/ui/checkbox";
@@ -44,14 +44,17 @@ export function ConsentSheet({
           <Text accessibilityRole="header" style={styles.title}>
             {t("patterns.optInTitle")}
           </Text>
-          <Text style={styles.body}>{t("patterns.optInBody")}</Text>
-          <ConsentOptions levels={["standard", "no_threshold"]} value={level} onChange={setLevel} />
-          {noiseSupported ? (
-            <>
-              <Checkbox label={t("patterns.noiseSwitch")} checked={noise} onChange={setNoise} />
-              <Text style={styles.note}>{t("patterns.noiseBody")}</Text>
-            </>
-          ) : null}
+          {/* The choices scroll on a small phone; the two buttons stay in reach below them. */}
+          <ScrollView style={styles.scroll} contentContainerStyle={styles.scrollContent}>
+            <Text style={styles.body}>{t("patterns.optInBody")}</Text>
+            <ConsentOptions levels={["standard", "no_threshold"]} value={level} onChange={setLevel} />
+            {noiseSupported ? (
+              <View style={styles.noise}>
+                <Checkbox label={t("patterns.noiseSwitch")} checked={noise} onChange={setNoise} />
+                <Text style={styles.note}>{t("patterns.noiseBody")}</Text>
+              </View>
+            ) : null}
+          </ScrollView>
           <Button label={t("patterns.agree")} busy={busy || asking} onPress={() => void agree()} />
           <Button label={t("patterns.decline")} variant="secondary" disabled={busy || asking} onPress={() => onChoose("off", false)} />
         </View>
@@ -65,6 +68,7 @@ const styles = StyleSheet.create({
   sheet: {
     width: "100%",
     maxWidth: contentMaxWidth + 2 * space.lg,
+    maxHeight: "92%",
     gap: space.md,
     paddingHorizontal: space.lg,
     paddingTop: space.sm,
@@ -76,5 +80,8 @@ const styles = StyleSheet.create({
   handle: { alignSelf: "center", width: 40, height: 4, borderRadius: 2, backgroundColor: colors.line, marginBottom: space.sm },
   title: { fontFamily: fonts.heading, fontSize: 24, lineHeight: 30, color: colors.ink },
   body: { fontFamily: fonts.ui, fontSize: 15, lineHeight: 22, color: colors.ink },
-  note: { fontFamily: fonts.ui, fontSize: 14, lineHeight: 20, color: colors.inkMuted, marginTop: -space.sm },
+  scroll: { flexShrink: 1 },
+  scrollContent: { gap: space.md },
+  noise: { gap: space.xs },
+  note: { fontFamily: fonts.ui, fontSize: 14, lineHeight: 20, color: colors.inkMuted },
 });

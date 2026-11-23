@@ -418,7 +418,24 @@ describe("S-57 reading patterns", () => {
     expect(screen.getAllByText("Most time")).toHaveLength(2);
     expect(screen.getAllByText("Least time")).toHaveLength(2);
     expect(screen.getByText(/The usual time · few readers/)).toBeOnTheScreen();
-    expect(screen.getByText("Phone still 72% · On the move 28%")).toBeOnTheScreen();
+    expect(screen.getByText("Phone still 72%")).toBeOnTheScreen();
+    expect(screen.getByText("On the move 28%")).toBeOnTheScreen();
+    expect(screen.getByText("Patterns, not a measure of quality.")).toBeOnTheScreen();
+  });
+
+  test("the screen says which section it is in and names the excerpt", async () => {
+    await signedIn("/patterns/ex1");
+    expect(await screen.findByText("Reading patterns")).toBeOnTheScreen();
+    expect(screen.getByRole("header", { name: "Primele pagini" })).toBeOnTheScreen();
+  });
+
+  test("each layer is explained in one line, with a legend of the five steps and a quiet note", async () => {
+    await signedIn("/patterns/ex1");
+    expect(await screen.findByText("How long readers stayed on each paragraph.")).toBeOnTheScreen();
+    expect(screen.getByText("Legend")).toBeOnTheScreen();
+    expect(screen.getByText(/“Few readers” means only a few people/)).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole("tab", { name: "Stopping" }));
+    expect(screen.getByText("Where readers stopped reading.")).toBeOnTheScreen();
     expect(screen.getByText("Patterns, not a measure of quality.")).toBeOnTheScreen();
   });
 
@@ -452,6 +469,16 @@ describe("S-57 reading patterns", () => {
 
     expect(await screen.findByText("Patterns appear once enough readers have chosen to share them.")).toBeOnTheScreen();
     expect(screen.queryByText("Most time")).toBeNull();
+    expect(screen.getByText(/so that no one’s reading can be recognised/)).toBeOnTheScreen();
+    // Nothing to switch between yet.
+    expect(screen.queryByRole("tab", { name: "Lingering" })).toBeNull();
+  });
+
+  test("a failed load offers to try again", async () => {
+    patterns.getPatterns.mockRejectedValueOnce({ code: "x" });
+    await signedIn("/patterns/ex1");
+    await fireEvent.press(await screen.findByRole("button", { name: "Try again" }));
+    expect(await screen.findByText(/Based on 34 readers/)).toBeOnTheScreen();
   });
 
   test("the author stops and starts sharing with a publication", async () => {
@@ -477,6 +504,13 @@ describe("S-57 reading patterns", () => {
 });
 
 describe("settings", () => {
+  test("the consent screen shows its section above the title", async () => {
+    patterns.getConsent.mockResolvedValue({ level: "standard", noiseAllowed: false });
+    await signedIn("/reading-patterns");
+    expect(await screen.findByText("Settings")).toBeOnTheScreen();
+    expect(screen.getByRole("header", { name: "Reading patterns" })).toBeOnTheScreen();
+  });
+
   test("a reader turns reading patterns off", async () => {
     patterns.getConsent.mockResolvedValue({ level: "standard", noiseAllowed: false });
     await signedIn("/reading-patterns");
