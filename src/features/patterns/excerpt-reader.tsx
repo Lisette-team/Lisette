@@ -13,6 +13,8 @@ import { getReadingContext, recordSession, setConsent, type ConsentLevel, type R
 import { ConsentSheet } from "./consent-sheet";
 import { measureInWindow, type Measurable } from "./measure";
 import { createMotionReducer } from "./motion";
+import { createNoiseReducer } from "./noise";
+import { microphoneGranted, startNoiseBuffers } from "./noise-source";
 import { startMotionSamples } from "./motion-source";
 import { textSegments, type Segment } from "./segments";
 import { addTime, focusSegment, segmentAtLine, sessionPayload, startTracker, type MeasuredSegment } from "./tracker";
@@ -41,11 +43,11 @@ export function ExcerptReader({ post }: { post: PostCard }) {
     };
   }, [post.id, isExcerpt]);
 
-  async function choose(level: ConsentLevel) {
+  async function choose(level: ConsentLevel, noise: boolean) {
     setSaving(true);
     try {
-      await setConsent(level, false);
-      setContext((current) => (current ? { ...current, consent: level } : current));
+      await setConsent(level, noise);
+      setContext((current) => (current ? { ...current, consent: level, noiseAllowed: level !== "off" && noise } : current));
     } catch {
       // Unsaved: the reader is asked again next time; nothing is recorded meanwhile.
       setContext((current) => (current ? { ...current, consent: "off" } : current));
@@ -83,9 +85,10 @@ export function ExcerptReader({ post }: { post: PostCard }) {
         body={context.body}
         textVersionId={context.textVersionId}
         recording={recording}
+        noise={context.noiseAllowed}
       />
       {patternsLink}
-      <ConsentSheet visible={context.consent === null} busy={saving} onChoose={(level) => void choose(level)} />
+      <ConsentSheet visible={context.consent === null} busy={saving} onChoose={(level, noise) => void choose(level, noise)} />
     </>
   );
 }
@@ -95,11 +98,14 @@ function SegmentedExcerpt({
   body,
   textVersionId,
   recording,
+  noise,
 }: {
   post: PostCard;
   body: string;
   textVersionId: string;
   recording: boolean;
+  // The reader allowed the noise level; the Android permission is checked again before listening.
+  noise: boolean;
 }) {
   const segments = useMemo(() => textSegments(body), [body]);
   const views = useRef<(Measurable | null)[]>([]);
@@ -110,6 +116,8 @@ function SegmentedExcerpt({
       let tracker = startTracker();
       let motion = createMotionReducer();
       let stopMotion: (() => void) | null = null;
+      let noiseReducer: ReturnType<typeof createNoiseReducer> | null = null;
+      let stopNoise: (() => void) | null = null;
       let timer: ReturnType<typeof setInterval> | null = null;
       let last = Date.now();
 
@@ -140,6 +148,16 @@ function SegmentedExcerpt({
         tick();
         timer = setInterval(tick, READING_TICK_MS);
         stopMotion = startMotionSamples((sample) => motion.add(sample));
+        if (noise) {
+          void microphoneGranted().then((granted) => {
+            // Refused or revoked: position is still recorded, noise stays empty.
+            if (!granted || !timer || stopNoise) return;
+            stopNoise = startNoiseBuffers((buffer, sampleRate) => {
+              noiseReducer ??= createNoiseReducer(sampleRate);
+              noiseReducer.add(buffer);
+            });
+          });
+        }
       };
 
       // Leaving the screen or the app ends the session: it is sent once and collection stops.
@@ -150,11 +168,15 @@ function SegmentedExcerpt({
         tracker = addTime(tracker, Date.now() - last);
         stopMotion?.();
         stopMotion = null;
+        stopNoise?.();
+        stopNoise = null;
+        const noiseLevel = noiseReducer?.result() ?? null;
+        noiseReducer = null;
         const payload = sessionPayload(tracker, segments.length);
         const result = motion.result();
         tracker = startTracker();
         motion = createMotionReducer();
-        if (payload) void recordSession(post.id, textVersionId, payload, { motion: result, noise: null }).catch(() => undefined);
+        if (payload) void recordSession(post.id, textVersionId, payload, { motion: result, noise: noiseLevel }).catch(() => undefined);
       };
 
       // Only in the foreground; "unknown" at launch counts as foreground.
@@ -165,7 +187,7 @@ function SegmentedExcerpt({
         // The test environment's AppState returns no subscription.
         subscription?.remove();
       };
-    }, [recording, segments.length, post.id, textVersionId]),
+    }, [recording, noise, segments.length, post.id, textVersionId]),
   );
 
   const quoted = segments.some((segment) => segment.quoted);

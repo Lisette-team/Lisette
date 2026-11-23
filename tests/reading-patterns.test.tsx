@@ -40,6 +40,16 @@ jest.mock("@/features/submissions/catalogue-api", () => ({
   ...jest.requireActual("@/features/submissions/catalogue-api"),
   listPublications: jest.fn(),
 }));
+// The microphone source (expo-audio's AudioStream on the phone) is replaced here.
+let mockNoiseSupported = true;
+jest.mock("@/features/patterns/noise-source", () => ({
+  get noiseSupported() {
+    return mockNoiseSupported;
+  },
+  requestMicrophone: jest.fn(),
+  microphoneGranted: jest.fn(),
+  startNoiseBuffers: jest.fn(),
+}));
 // Every paragraph sits at the top of the window, so the first one is at the reading line.
 jest.mock("@/features/patterns/measure", () => ({
   measureInWindow: (_view: unknown, callback: (y: number, height: number) => void) => callback(0, 400),
@@ -47,6 +57,7 @@ jest.mock("@/features/patterns/measure", () => ({
 
 const community = jest.requireMock("@/features/community/api") as Record<string, jest.Mock>;
 const patterns = jest.requireMock("@/features/patterns/api") as Record<string, jest.Mock>;
+const mic = jest.requireMock("@/features/patterns/noise-source") as Record<string, jest.Mock>;
 const catalogue = jest.requireMock("@/features/submissions/catalogue-api") as Record<string, jest.Mock>;
 
 const BODY = "<p>My note</p><blockquote><p>First paragraph</p><p>Second paragraph</p></blockquote>";
@@ -117,6 +128,10 @@ beforeEach(() => {
   patterns.sharePatterns.mockResolvedValue(undefined);
   patterns.getConsent.mockResolvedValue(null);
   catalogue.listPublications.mockResolvedValue([]);
+  mockNoiseSupported = true;
+  mic.requestMicrophone.mockResolvedValue(true);
+  mic.microphoneGranted.mockResolvedValue(true);
+  mic.startNoiseBuffers.mockReturnValue(null);
 });
 
 function signedIn(initialUrl: string) {
@@ -131,12 +146,33 @@ describe("S-53 excerpt reader", () => {
     await signedIn("/post/ex1");
 
     expect(await screen.findByText("Share your reading patterns with authors?")).toBeOnTheScreen();
-    expect(screen.queryByRole("checkbox", { name: "Include the noise level around me" })).toBeNull();
     await fireEvent.press(screen.getByRole("radio", { name: "Also when few people read" }));
     await fireEvent.press(screen.getByRole("button", { name: "Yes, share" }));
 
     await waitFor(() => expect(patterns.setConsent).toHaveBeenCalledWith("no_threshold", false));
+    expect(mic.requestMicrophone).not.toHaveBeenCalled();
     expect(patterns.recordSession).not.toHaveBeenCalled();
+  });
+
+  test("ticking the noise level asks Android for the microphone; a refusal still shares position", async () => {
+    patterns.getReadingContext.mockResolvedValue(context({ consent: null }));
+    mic.requestMicrophone.mockResolvedValue(false);
+    await signedIn("/post/ex1");
+
+    await fireEvent.press(await screen.findByRole("checkbox", { name: "Include the noise level around me" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Yes, share" }));
+
+    await waitFor(() => expect(patterns.setConsent).toHaveBeenCalledWith("standard", false));
+    expect(mic.requestMicrophone).toHaveBeenCalledTimes(1);
+  });
+
+  test("the noise switch is not offered where there is no microphone source", async () => {
+    mockNoiseSupported = false;
+    patterns.getReadingContext.mockResolvedValue(context({ consent: null }));
+    await signedIn("/post/ex1");
+
+    expect(await screen.findByText("Share your reading patterns with authors?")).toBeOnTheScreen();
+    expect(screen.queryByRole("checkbox", { name: "Include the noise level around me" })).toBeNull();
   });
 
   test("no, thanks is saved as off so the question is not asked again", async () => {
@@ -166,6 +202,57 @@ describe("S-53 excerpt reader", () => {
       expect(payload.segments[0].ms).toBeGreaterThanOrEqual(3000);
       expect(payload.stopSegment).toBe(0);
       expect(ctx).toEqual({ motion: null, noise: null });
+      expect(mic.startNoiseBuffers).not.toHaveBeenCalled();
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  test("with the noise level allowed, the session carries the reduced level and the microphone is released", async () => {
+    patterns.getReadingContext.mockResolvedValue(context({ noiseAllowed: true }));
+    const stop = jest.fn();
+    mic.startNoiseBuffers.mockImplementation((onBuffer: (buffer: Float32Array, rate: number) => void) => {
+      // Two seconds of loud sound, in memory only.
+      onBuffer(Float32Array.from({ length: 100 }, (_, i) => (i % 2 ? 0.5 : -0.5)), 100);
+      onBuffer(Float32Array.from({ length: 100 }, (_, i) => (i % 2 ? 0.5 : -0.5)), 100);
+      return stop;
+    });
+    jest.useFakeTimers();
+    try {
+      const app = await signedIn("/post/ex1");
+      expect(await screen.findByText("First paragraph")).toBeOnTheScreen();
+      await act(async () => {
+        jest.advanceTimersByTime(2000);
+      });
+      await act(async () => {
+        app.unmount();
+      });
+
+      await waitFor(() => expect(patterns.recordSession).toHaveBeenCalledTimes(1));
+      expect(patterns.recordSession.mock.calls[0][3]).toEqual({ motion: null, noise: "loud" });
+      expect(stop).toHaveBeenCalledTimes(1);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  test("a refused microphone keeps recording position with noise empty", async () => {
+    patterns.getReadingContext.mockResolvedValue(context({ noiseAllowed: true }));
+    mic.microphoneGranted.mockResolvedValue(false);
+    jest.useFakeTimers();
+    try {
+      const app = await signedIn("/post/ex1");
+      expect(await screen.findByText("First paragraph")).toBeOnTheScreen();
+      await act(async () => {
+        jest.advanceTimersByTime(2000);
+      });
+      await act(async () => {
+        app.unmount();
+      });
+
+      await waitFor(() => expect(patterns.recordSession).toHaveBeenCalledTimes(1));
+      expect(patterns.recordSession.mock.calls[0][3]).toEqual({ motion: null, noise: null });
+      expect(mic.startNoiseBuffers).not.toHaveBeenCalled();
     } finally {
       jest.useRealTimers();
     }
@@ -252,6 +339,15 @@ describe("settings", () => {
     expect(await screen.findByRole("radio", { name: "Only together with at least 10 readers" })).toBeChecked();
     await fireEvent.press(screen.getByRole("radio", { name: "Don't share" }));
     await waitFor(() => expect(patterns.setConsent).toHaveBeenCalledWith("off", false));
+  });
+
+  test("a reader turns the noise level on; Android is asked for the microphone", async () => {
+    patterns.getConsent.mockResolvedValue({ level: "standard", noiseAllowed: false });
+    await signedIn("/reading-patterns");
+
+    await fireEvent(await screen.findByRole("switch", { name: "Include the noise level around me" }), "valueChange", true);
+    await waitFor(() => expect(patterns.setConsent).toHaveBeenCalledWith("standard", true));
+    expect(mic.requestMicrophone).toHaveBeenCalledTimes(1);
   });
 
   test("the settings screen links to the consent", async () => {

@@ -3,10 +3,12 @@ import { useTranslation } from "react-i18next";
 import { Modal, Pressable, StyleSheet, Text, View } from "react-native";
 
 import { Button } from "@/ui/button";
+import { Checkbox } from "@/ui/checkbox";
 import { colors, contentMaxWidth, fonts, radius, space } from "@/ui/theme";
 
 import type { ConsentLevel } from "./api";
 import { ConsentOptions } from "./consent-options";
+import { noiseSupported, requestMicrophone } from "./noise-source";
 
 // S-53, first open: the one-time choice to share reading patterns with authors. Nothing is recorded
 // unless the reader says yes; "No, thanks" is saved as off so the question is not asked again.
@@ -17,14 +19,26 @@ export function ConsentSheet({
 }: {
   visible: boolean;
   busy: boolean;
-  onChoose: (level: ConsentLevel) => void;
+  // noise: the reader ticked the noise level and Android granted the microphone.
+  onChoose: (level: ConsentLevel, noise: boolean) => void;
 }) {
   const { t } = useTranslation();
   const [level, setLevel] = useState<ConsentLevel>("standard");
+  const [noise, setNoise] = useState(false);
+  const [asking, setAsking] = useState(false);
+
+  async function agree() {
+    if (!noise) return onChoose(level, false);
+    setAsking(true);
+    // Android asks separately; a refusal still shares the reading position, without noise.
+    const granted = await requestMicrophone().catch(() => false);
+    setAsking(false);
+    onChoose(level, granted);
+  }
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={() => onChoose("off")}>
+    <Modal visible={visible} transparent animationType="slide" onRequestClose={() => onChoose("off", false)}>
       <View style={styles.backdrop}>
-        <Pressable style={StyleSheet.absoluteFill} onPress={() => onChoose("off")} accessibilityLabel={t("patterns.decline")} />
+        <Pressable style={StyleSheet.absoluteFill} onPress={() => onChoose("off", false)} accessibilityLabel={t("patterns.decline")} />
         <View style={styles.sheet} accessibilityViewIsModal>
           <View style={styles.handle} />
           <Text accessibilityRole="header" style={styles.title}>
@@ -32,8 +46,14 @@ export function ConsentSheet({
           </Text>
           <Text style={styles.body}>{t("patterns.optInBody")}</Text>
           <ConsentOptions levels={["standard", "no_threshold"]} value={level} onChange={setLevel} />
-          <Button label={t("patterns.agree")} busy={busy} onPress={() => onChoose(level)} />
-          <Button label={t("patterns.decline")} variant="secondary" disabled={busy} onPress={() => onChoose("off")} />
+          {noiseSupported ? (
+            <>
+              <Checkbox label={t("patterns.noiseSwitch")} checked={noise} onChange={setNoise} />
+              <Text style={styles.note}>{t("patterns.noiseBody")}</Text>
+            </>
+          ) : null}
+          <Button label={t("patterns.agree")} busy={busy || asking} onPress={() => void agree()} />
+          <Button label={t("patterns.decline")} variant="secondary" disabled={busy || asking} onPress={() => onChoose("off", false)} />
         </View>
       </View>
     </Modal>
@@ -56,4 +76,5 @@ const styles = StyleSheet.create({
   handle: { alignSelf: "center", width: 40, height: 4, borderRadius: 2, backgroundColor: colors.line, marginBottom: space.sm },
   title: { fontFamily: fonts.heading, fontSize: 24, lineHeight: 30, color: colors.ink },
   body: { fontFamily: fonts.ui, fontSize: 15, lineHeight: 22, color: colors.ink },
+  note: { fontFamily: fonts.ui, fontSize: 14, lineHeight: 20, color: colors.inkMuted, marginTop: -space.sm },
 });

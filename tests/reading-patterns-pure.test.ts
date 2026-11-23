@@ -2,6 +2,7 @@
 // motion reducer and the heatmap labels. The database rules are in patterns_are_opt_in_and_aggregate.test.sql.
 import { createMotionReducer, MOTION_WINDOW } from "@/features/patterns/motion";
 import { segmentLabels, shadeColor } from "@/features/patterns/heatmap";
+import { createNoiseReducer, dbfs, levelFor, NOISE_BANDS_DBFS } from "@/features/patterns/noise";
 import { textSegments } from "@/features/patterns/segments";
 import { addTime, focusSegment, segmentAtLine, sessionPayload, startTracker } from "@/features/patterns/tracker";
 import { colors } from "@/ui/theme";
@@ -111,6 +112,47 @@ describe("motion reducer", () => {
     const reducer = createMotionReducer();
     moving.forEach(reducer.add);
     expect(JSON.stringify(reducer)).not.toContain("0.6");
+  });
+});
+
+describe("noise reducer", () => {
+  const RATE = 1000;
+  const tone = (amplitude: number, length = RATE) => Float32Array.from({ length }, (_, i) => (i % 2 ? amplitude : -amplitude));
+
+  test("RMS becomes dBFS and a level from the provisional bands", () => {
+    expect(dbfs(1)).toBe(0);
+    expect(dbfs(0.1)).toBeCloseTo(-20);
+    expect(dbfs(0)).toBe(-120);
+    expect(levelFor(NOISE_BANDS_DBFS.loud)).toBe("loud");
+    expect(levelFor(NOISE_BANDS_DBFS.moderate)).toBe("moderate");
+    expect(levelFor(NOISE_BANDS_DBFS.moderate - 1)).toBe("quiet");
+  });
+
+  test("Int16 buffers are scaled to full scale", () => {
+    const reducer = createNoiseReducer(RATE);
+    reducer.add(Int16Array.from({ length: RATE }, (_, i) => (i % 2 ? 16384 : -16384)));
+    expect(reducer.result()).toBe("loud");
+  });
+
+  test("buffers are pooled into one-second windows; the most frequent level wins", () => {
+    const reducer = createNoiseReducer(RATE);
+    // Two quiet seconds in small buffers, one loud second.
+    for (let i = 0; i < 8; i += 1) reducer.add(tone(0.001, RATE / 4));
+    reducer.add(tone(0.5));
+    expect(reducer.result()).toBe("quiet");
+  });
+
+  test("a partial window or nothing gives no level", () => {
+    const reducer = createNoiseReducer(RATE);
+    expect(reducer.result()).toBeNull();
+    reducer.add(tone(0.5, RATE / 2));
+    expect(reducer.result()).toBeNull();
+  });
+
+  test("no samples are kept", () => {
+    const reducer = createNoiseReducer(RATE);
+    reducer.add(tone(0.123456));
+    expect(JSON.stringify(reducer)).not.toContain("0.123456");
   });
 });
 

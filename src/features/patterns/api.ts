@@ -1,10 +1,10 @@
 import { supabase } from "@/lib/supabase";
 
 import type { MotionContext } from "./motion";
+import type { NoiseLevel } from "./noise";
 import type { SessionPayload } from "./tracker";
 
 export type ConsentLevel = "off" | "standard" | "no_threshold";
-export type NoiseLevel = "quiet" | "moderate" | "loud";
 
 // What the excerpt page needs to know, from reading_patterns_context() on the server.
 export type ReadingContext = {
