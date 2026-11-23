@@ -1,4 +1,4 @@
-import { router, useFocusEffect } from "expo-router";
+import { useFocusEffect } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ActivityIndicator, AppState, Modal, StyleSheet, Text, View } from "react-native";
@@ -94,28 +94,6 @@ export function BetaInvitation({ shareId }: { shareId: string }) {
       )}
     </Screen>
   );
-}
-
-// The caller's invitations, for the list screen.
-export function useBetaInvitations() {
-  const [invitations, setInvitations] = useState<Invitation[] | null>(null);
-  const [failed, setFailed] = useState(false);
-  useFocusEffect(
-    useCallback(() => {
-      let active = true;
-      betaInvitations()
-        .then((list) => active && (setInvitations(list), setFailed(false)))
-        .catch(() => active && setFailed(true));
-      return () => {
-        active = false;
-      };
-    }, []),
-  );
-  return { invitations, failed };
-}
-
-export function openInvitation(shareId: string) {
-  router.push({ pathname: "/beta-read/[shareId]", params: { shareId } });
 }
 
 const styles = StyleSheet.create({

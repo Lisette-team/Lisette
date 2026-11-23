@@ -1,4 +1,5 @@
-import { router } from "expo-router";
+import { router, useFocusEffect } from "expo-router";
+import { useCallback, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ActivityIndicator, StyleSheet, Text } from "react-native";
 
@@ -6,8 +7,37 @@ import { ListRow } from "@/ui/list-row";
 import { ErrorText, Screen } from "@/ui/screen";
 import { colors, fonts } from "@/ui/theme";
 
-import { openInvitation, useBetaInvitations } from "./invitation";
+import { betaInvitations, type BetaInvitation } from "./api";
 import { formatPageRanges } from "./pages";
+
+// Kept apart from the reader screen, so the library tab does not load the PDF reader.
+function useBetaInvitations() {
+  const [invitations, setInvitations] = useState<BetaInvitation[] | null>(null);
+  const [failed, setFailed] = useState(false);
+  useFocusEffect(
+    useCallback(() => {
+      let active = true;
+      betaInvitations()
+        .then((list) => {
+          if (active) {
+            setInvitations(list);
+            setFailed(false);
+          }
+        })
+        .catch(() => {
+          if (active) setFailed(true);
+        });
+      return () => {
+        active = false;
+      };
+    }, []),
+  );
+  return { invitations, failed };
+}
+
+function openInvitation(shareId: string) {
+  router.push({ pathname: "/beta-read/[shareId]", params: { shareId } });
+}
 
 // A way in from the library, shown only while someone has pages waiting or open for this reader.
 export function BetaInvitationsLink() {
