@@ -70,6 +70,8 @@ erDiagram
 | `blocks` | `blocker_id`, `blocked_id` (PK both, → `accounts`) | Blocking a publisher stops new submissions to it only. |
 | `author_publisher_associations` | `id`, `publisher_id`, `author_id`, `status` (`pending`/`confirmed`/`declined`), `responded_at`; unique (`publisher_id`, `author_id`) | Public only when `confirmed`. |
 
+**Profiles (03.2, 2026-11-23).** `portfolio_entries` and `author_publisher_associations` are written only through functions: `save_portfolio_entry` and `delete_portfolio_entry` (the author's own entries; the year is between 1800 and the current year; only a public work can be linked; a new entry emits `author_published` to followers), `propose_association(author_id)` (a publication, for an author, not across a block; asking again returns the same request, so a declined author is not asked repeatedly) and `confirm_association(id, accept)` (the author answers once). `set_work_visibility(work_id, visibility)` lets an author show or hide one of their own projects in Work in progress; catalogue books keep no owner and stay public. `get_profile(account_id)` and `profile_posts(...)` read with the caller's own row policies; across a block either side gets only the name and the block state.
+
 **Requirement flags** (on `calls` only; decided 2026-10-21): `req_full_manuscript`, `req_synopsis`, `req_sample`, `req_genre`, `req_author_intro` (all `boolean`). Five columns are simpler than a separate requirements table and cover the agreed fields; custom questionnaires are out of scope.
 
 ## 5. Enums
