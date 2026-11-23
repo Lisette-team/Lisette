@@ -20,6 +20,8 @@ type Props = {
   submissionId?: string;
   materialId?: string;
   shareVersionId?: string;
+  // Pages granted to a beta-reader (purpose beta_read).
+  betaShareId?: string;
   // "pages" always opens on the original pages (a publication reading a submission, a preview of
   // what is sent); "text" opens on the reader's last choice, Text the first time.
   defaultMode: BookMode;
@@ -31,7 +33,7 @@ type Props = {
 
 // The page-turning reader with its top bar: back arrow on the left, the work's title in the middle.
 // The page itself (book-html) has the mode switch, text size and progress bar.
-export function BookReader({ title, versionId = "", submissionId, materialId, shareVersionId, defaultMode, onClose, onError, failedText }: Props) {
+export function BookReader({ title, versionId = "", submissionId, materialId, shareVersionId, betaShareId, defaultMode, onClose, onError, failedText }: Props) {
   const { t } = useTranslation();
   const [book, setBook] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
@@ -98,7 +100,7 @@ export function BookReader({ title, versionId = "", submissionId, materialId, sh
           <ErrorText>{failedText ?? t("reader.failed")}</ErrorText>
         </View>
       ) : book ? (
-        <PdfReader versionId={versionId} submissionId={submissionId} materialId={materialId} shareVersionId={shareVersionId} book={book} onMessage={onMessage} />
+        <PdfReader versionId={versionId} submissionId={submissionId} materialId={materialId} shareVersionId={shareVersionId} betaShareId={betaShareId} book={book} onMessage={onMessage} />
       ) : (
         <ActivityIndicator color={colors.burgundy} style={styles.loading} />
       )}
