@@ -155,7 +155,7 @@ const frame = StyleSheet.create({
   // text below closer without clipping the glyph (a fixed height cut it into a closing mark).
   // The opening mark rises towards the top of the frame and the closing mark drops towards its bottom,
   // so both sit out at the frame's edges instead of crowding the text.
-  mark: { fontFamily: fonts.heading, fontSize: 48, lineHeight: 48, color: colors.burgundy, marginTop: -space.lg + space.xs, marginBottom: -space.sm },
+  mark: { fontFamily: fonts.heading, fontSize: 48, lineHeight: 48, color: colors.burgundy, marginTop: -space.lg + space.xs, marginBottom: 0 },
   markEnd: { alignSelf: "flex-end", fontFamily: fonts.heading, fontSize: 48, lineHeight: 48, height: 30, color: colors.burgundy, marginTop: space.xs, marginBottom: -space.sm },
   footer: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: space.sm, paddingTop: space.sm },
   clamped: { overflow: "hidden" },
