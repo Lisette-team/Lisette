@@ -171,6 +171,7 @@
     "textProgress": "{{percent}}% · p. {{page}} in the manuscript",
     "preparing": "Preparing the text… {{percent}}%",
     "noText": "This PDF is scanned, so it has no text to lay out on screen. The original pages stay.",
+    "textFailed": "The text could not be prepared. You stay on the pages; try again later.",
     "failed": "We couldn't open the manuscript. Try again later."
   },
   "submit": {

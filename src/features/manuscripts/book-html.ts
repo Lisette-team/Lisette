@@ -15,7 +15,7 @@ export type BookOptions = {
   fontSize: number;
   reduceMotion: boolean;
   // {page}, {total} and {percent} are filled in by the page.
-  labels: { pages: string; text: string; smaller: string; bigger: string; progress: string; pageOf: string; textProgress: string; preparing: string; noText: string };
+  labels: { pages: string; text: string; smaller: string; bigger: string; progress: string; pageOf: string; textProgress: string; preparing: string; noText: string; textFailed: string };
 };
 
 // Height of the bottom bar (mode, text size, progress). The book area stops above it, so showing or
@@ -277,11 +277,20 @@ export function bookHtml(request: { url: string; token: string; apikey: string; 
     busy = true;
     try {
       if (next === "text") {
-        const text = await readText();
-        if (!text.length) { showNotice(L.noText); mode = "pages"; if (!flip) showPdf(pdfIndex); return; }
-        mode = "text";
-        const first = text.findIndex((paragraph) => paragraph.page >= pdfIndex + 1);
-        await showText(Math.max(first, 0) * 100000);
+        try {
+          const text = await readText();
+          if (!text.length) { showNotice(L.noText); mode = "pages"; if (!flip) showPdf(pdfIndex); return; }
+          mode = "text";
+          const first = text.findIndex((paragraph) => paragraph.page >= pdfIndex + 1);
+          await showText(Math.max(first, 0) * 100000);
+        } catch (error) {
+          // Never leave the reader on "Preparing…": go back to the pages, say so, and report the cause.
+          paragraphs = null;
+          mode = "pages";
+          showPdf(pdfIndex);
+          showNotice(L.textFailed);
+          send({ type: "textFailed", detail: String((error && (error.stack || error.message)) || error) });
+        }
       } else {
         mode = "pages";
         showPdf(pdfIndex);
@@ -327,12 +336,18 @@ export function bookHtml(request: { url: string; token: string; apikey: string; 
       const step = x < 0.33 ? -1 : 1;
       const last = (mode === "pages" ? total : textPages.length) - 1;
       const index = Math.max(0, Math.min(last, current + step * (spread ? 2 : 1)));
-      // StPageFlip's flipPrev() does not reliably turn back on phones in portrait, so a tap on the left
-      // goes straight to the previous page; a tap on the right keeps the page-turn animation.
-      if (options.reduceMotion || step < 0) {
+      if (options.reduceMotion) {
         flip.turnToPage(index);
         turned(index);
-      } else flip.flipNext();
+      } else if (step > 0) flip.flipNext();
+      else {
+        // Both ways turn with the same animation. flipPrev() does not always turn back on phones in
+        // portrait, so the back turn animates to the page itself, and if the book has not moved once the
+        // animation is over it goes there directly.
+        const from = current;
+        flip.flip(index, "top");
+        setTimeout(() => { if (current === from && index !== from) { flip.turnToPage(index); turned(index); } }, 900);
+      }
     } else {
       const hidden = bar.classList.toggle("hidden");
       send({ type: "chrome", visible: !hidden });

@@ -61,6 +61,7 @@ export function BookReader({ title, versionId = "", submissionId, materialId, sh
           textProgress: t("reader.textProgress", { percent: "{percent}", page: "{page}" }),
           preparing: t("reader.preparing", { percent: "{percent}" }),
           noText: t("reader.noText"),
+          textFailed: t("reader.textFailed"),
         },
       };
       setBook(JSON.stringify(options));
@@ -78,6 +79,9 @@ export function BookReader({ title, versionId = "", submissionId, materialId, sh
       } else if (message.type === "error") {
         if (onError) onError(message.status);
         else setFailed(true);
+      } else if (message.type === "textFailed") {
+        // The page stays in Pages mode with a notice; the cause goes to the developer log.
+        console.warn("reader: text mode failed", message.detail);
       }
     },
     [onError],

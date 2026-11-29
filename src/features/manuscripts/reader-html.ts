@@ -11,7 +11,7 @@ export const PDFJS = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/6.4.299";
 export const PDFJS_SRI = "sha384-QCvhu/UPp22U/TNLVbQNONL82ES2yY717GAiqP9VVu37Y7+m9VPKvadGx9XlFvcp";
 export const WORKER_SRI = "sha384-NfW/OTMWezITv4oaALvfH7MFLwzPxEvpySmDpoALa1mtTY8MC200l0ZNFD+SOlrM";
 
-export type ReaderMessage = { type: "loaded"; pages: number } | { type: "aspect"; ratio: number } | { type: "rendered" } | { type: "error"; status: number } | { type: "selection"; text: string; page: number } | { type: "pageSelection"; start: number; end: number } | { type: "prefs"; mode: "pages" | "text"; fontSize: number } | { type: "chrome"; visible: boolean };
+export type ReaderMessage = { type: "loaded"; pages: number } | { type: "aspect"; ratio: number } | { type: "rendered" } | { type: "error"; status: number } | { type: "selection"; text: string; page: number } | { type: "pageSelection"; start: number; end: number } | { type: "prefs"; mode: "pages" | "text"; fontSize: number } | { type: "chrome"; visible: boolean } | { type: "textFailed"; detail: string };
 
 // Page picking keeps one contiguous range: a tap outside extends it, an end tap shrinks it (the
 // last page clears it), a middle tap ends the range there. Kept as source so the WebView runs it.
