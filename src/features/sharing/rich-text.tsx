@@ -153,8 +153,9 @@ const frame = StyleSheet.create({
   pages: { fontFamily: fonts.uiSemiBold, fontSize: 12, color: colors.burgundy, backgroundColor: colors.primarySoft, borderRadius: radius.pill, paddingHorizontal: space.sm, paddingVertical: 2, overflow: "hidden" },
   // The Romanian opening mark sits low on a full line; negative margins pull its empty top and the
   // text below closer without clipping the glyph (a fixed height cut it into a closing mark).
-  mark: { fontFamily: fonts.heading, fontSize: 48, lineHeight: 48, color: colors.burgundy, marginTop: -space.md, marginBottom: -space.md },
-  markEnd: { alignSelf: "flex-end", fontFamily: fonts.heading, fontSize: 48, lineHeight: 48, height: 30, color: colors.burgundy },
+  // Both marks sit out towards the frame's edges, past the text's side padding.
+  mark: { fontFamily: fonts.heading, fontSize: 48, lineHeight: 48, color: colors.burgundy, marginTop: -space.md, marginBottom: -space.md, marginLeft: -space.sm },
+  markEnd: { alignSelf: "flex-end", fontFamily: fonts.heading, fontSize: 48, lineHeight: 48, height: 30, color: colors.burgundy, marginRight: -space.sm },
   footer: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: space.sm, paddingTop: space.sm },
   clamped: { overflow: "hidden" },
   fade: { position: "absolute", left: 0, right: 0, bottom: 0 },

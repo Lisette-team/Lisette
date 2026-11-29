@@ -2,14 +2,15 @@ import { Image } from "expo-image";
 import { router } from "expo-router";
 import { useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { Modal, Pressable, StyleSheet, Text, useWindowDimensions, View, type HostInstance } from "react-native";
+import { Modal, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View, type HostInstance } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { ExcerptImage, isPageRangeBody, PostBody } from "@/features/sharing/rich-text";
 import { PageShareCover, ShareReader } from "@/features/sharing/share-reader";
 import { Avatar } from "@/ui/avatar";
 import { Dialog } from "@/ui/dialog";
 import { Icon, type IconName } from "@/ui/icon";
-import { colors, fonts, radius, space } from "@/ui/theme";
+import { colors, contentMaxWidth, fonts, radius, space } from "@/ui/theme";
 
 import { REACTION_KINDS, imageUrl, type PostCard, type ReactionKind } from "./api";
 import { ReactionFace } from "./reaction-art";
@@ -333,7 +334,62 @@ function MenuItem({
   );
 }
 
+// How much of an excerpt's text shows inside its decorated frame in a list, before it is opened.
+const TEASER_TEXT_HEIGHT = 150;
+
+const isReading = (post: PostCard) => post.shareKind === "excerpt" || post.shareKind === "synopsis";
+
+// An excerpt or synopsis in a list (the Home feed, a profile): the decorated frame whole, with only the
+// opening lines, so a long text does not have to be scrolled past. Tapping it opens the whole text in a
+// reading window; from there the post's own page has reactions and comments.
+export function ExcerptTeaser({ post }: { post: PostCard }) {
+  const { t } = useTranslation();
+  const insets = useSafeAreaInsets();
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={t("profile.readExcerpt", { title: post.workTitle ?? "" })}
+        onPress={() => setOpen(true)}
+        style={({ pressed }) => pressed && styles.teaserPressed}
+      >
+        <PostContent
+          post={post}
+          clamp={TEASER_TEXT_HEIGHT}
+          footer={<Text style={styles.readMore}>{t("profile.readAll")} ›</Text>}
+        />
+      </Pressable>
+      {/* A Modal is its own Android window, where SafeAreaView reads zero insets; pad with the app's insets. */}
+      <Modal visible={open} animationType="slide" statusBarTranslucent onRequestClose={() => setOpen(false)}>
+        <View style={[styles.reader, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
+          <View style={styles.readerBar}>
+            <Text style={styles.readerTitle} numberOfLines={1}>{post.workTitle ?? t("sharing.excerpt")}</Text>
+            <Pressable accessibilityRole="button" accessibilityLabel={t("common.close")} hitSlop={12} onPress={() => setOpen(false)}>
+              <Icon name="close" color={colors.ink} size={26} />
+            </Pressable>
+          </View>
+          <ScrollView contentContainerStyle={styles.readerBody}>
+            <PostContent post={post} />
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => {
+                setOpen(false);
+                router.push(`/post/${post.id}`);
+              }}
+              style={styles.readerLink}
+            >
+              <Text style={styles.readMore}>{t("profile.openExcerptPage")}</Text>
+            </Pressable>
+          </ScrollView>
+        </View>
+      </Modal>
+    </>
+  );
+}
+
 // S-50: a post in the Home feed. The card opens the post page; reacting and the menu work right here.
+// An excerpt or synopsis shows short in its frame and opens whole in a reading window instead.
 export function FeedCard({
   post,
   own,
@@ -358,7 +414,7 @@ export function FeedCard({
           />
         }
       />
-      <PostContent post={post} />
+      {isReading(post) ? <ExcerptTeaser post={post} /> : <PostContent post={post} />}
       <ReshareBox post={post} />
       <ActionBar
         post={post}
@@ -371,6 +427,13 @@ export function FeedCard({
 }
 
 const styles = StyleSheet.create({
+  teaserPressed: { opacity: 0.85 },
+  readMore: { fontFamily: fonts.uiSemiBold, fontSize: 14, color: colors.burgundy },
+  reader: { flex: 1, backgroundColor: colors.paper },
+  readerBar: { flexDirection: "row", alignItems: "center", gap: space.md, minHeight: 56, paddingHorizontal: space.md, borderBottomWidth: 1, borderBottomColor: colors.lineSoft },
+  readerTitle: { flex: 1, fontFamily: fonts.headingItalic, fontSize: 20, color: colors.ink },
+  readerBody: { padding: space.md, gap: space.md, width: "100%", maxWidth: contentMaxWidth, alignSelf: "center" },
+  readerLink: { minHeight: 48, justifyContent: "center" },
   flex: { flex: 1 },
   authorRow: { flexDirection: "row", alignItems: "center", gap: space.md },
   authorText: { flex: 1, gap: 2 },
