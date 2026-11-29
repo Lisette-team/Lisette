@@ -22,23 +22,20 @@ export default function Profile() {
       own
       // Writers and publications open Profile from the header, so they get a way back.
       backLabel={author || session.kind === "publisher" ? t("common.back") : undefined}
+      ownActions={<Button label={t("nav.settings")} variant="secondary" size="compact" onPress={() => router.push("/settings")} />}
       extra={
-        <View style={styles.extra}>
-          {canAddWriter ? (
-            <View style={styles.section}>
-              <Text style={styles.body}>{t("roles.writerBody")}</Text>
-              <Button label={t("roles.writerTitle")} onPress={() => router.push("/role")} />
-            </View>
-          ) : null}
-          <Button label={t("nav.settings")} variant="secondary" onPress={() => router.push("/settings")} />
-        </View>
+        canAddWriter ? (
+          <View style={styles.section}>
+            <Text style={styles.body}>{t("roles.writerBody")}</Text>
+            <Button label={t("roles.writerTitle")} onPress={() => router.push("/role")} />
+          </View>
+        ) : null
       }
     />
   );
 }
 
 const styles = StyleSheet.create({
-  extra: { gap: space.md },
   body: { fontFamily: fonts.ui, fontSize: 17, lineHeight: 25, color: colors.ink },
-  section: { gap: space.md, paddingVertical: space.md, borderTopWidth: 1, borderTopColor: colors.line },
+  section: { gap: space.md, marginTop: space.lg },
 });

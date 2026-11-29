@@ -12,8 +12,9 @@ type Props = {
   children?: ReactNode;
 };
 
-// One section inside a long page. No card: a rule across the column, generous space above it, then the
-// title, so a reader can tell where one section ends and the next starts without the page feeling boxed in.
+// One section inside a long page, set apart by space and type rather than lines or cards: a wide gap above,
+// a small burgundy label as its title, then the content. The page keeps a clear order (name, then section
+// labels, then the items) without being boxed in.
 export function PageSection({ title, hint, action, children }: Props) {
   return (
     <View style={styles.section}>
@@ -30,16 +31,10 @@ export function PageSection({ title, hint, action, children }: Props) {
 }
 
 const styles = StyleSheet.create({
-  section: {
-    marginTop: space.md,
-    paddingTop: space.lg,
-    borderTopWidth: 1,
-    borderTopColor: colors.line,
-    gap: space.md,
-  },
-  head: { flexDirection: "row", alignItems: "center", gap: space.md },
+  section: { marginTop: space.xl, gap: space.sm },
+  head: { flexDirection: "row", alignItems: "center", gap: space.md, minHeight: 32 },
   titles: { flex: 1, gap: space.xs },
-  title: { fontFamily: fonts.heading, fontSize: 22, color: colors.ink },
+  title: { fontFamily: fonts.uiSemiBold, fontSize: 13, lineHeight: 18, letterSpacing: 1.2, textTransform: "uppercase", color: colors.burgundy },
   hint: { fontFamily: fonts.ui, fontSize: 14, lineHeight: 20, color: colors.inkMuted },
-  body: { gap: space.sm },
+  body: { gap: space.xs },
 });

@@ -14,6 +14,7 @@ import {
   type ReactionKind,
 } from "@/features/community/api";
 import { FeedCard } from "@/features/community/post-card";
+import { plainText } from "@/features/sharing/rich-text";
 import { formatDate } from "@/i18n/format";
 import { Avatar } from "@/ui/avatar";
 import { Button } from "@/ui/button";
@@ -52,11 +53,14 @@ export function ProfileView({
   accountId,
   backLabel,
   extra,
+  ownActions,
   own = false,
 }: {
   accountId: string;
   backLabel?: string;
   extra?: ReactNode;
+  // Small buttons beside "Edit profile" on one's own profile, such as Settings.
+  ownActions?: ReactNode;
   own?: boolean;
 }) {
   const { t } = useTranslation();
@@ -157,6 +161,7 @@ export function ProfileView({
           <Text style={styles.muted}>{profile === null ? t("profile.unavailable") : t("common.loading")}</Text>
         )}
         {/* Settings (and signing out) must not depend on the profile loading. */}
+        {ownActions ? <View style={styles.row}>{ownActions}</View> : null}
         {extra}
       </Screen>
     );
@@ -213,25 +218,33 @@ export function ProfileView({
 
       {profile.isMe ? (
         <View style={styles.actions}>
-          {profile.kind === "person" ? (
-            <Button label={t("profile.editProfile")} variant="secondary" onPress={() => router.push("/profile-edit")} />
-          ) : null}
+          {/* Small and side by side, so the page leads with the profile, not with buttons. */}
+          <View style={styles.row}>
+            {profile.kind === "person" ? (
+              <Button label={t("profile.editProfile")} variant="secondary" size="compact" onPress={() => router.push("/profile-edit")} />
+            ) : null}
+            {ownActions}
+          </View>
           <View style={styles.notice}>
-            <Icon name="lock" color={colors.inkMuted} size={20} />
+            <Icon name="lock" color={colors.inkMuted} size={16} />
             <Text style={styles.noticeText}>{t("profile.privacyNote")}</Text>
           </View>
         </View>
       ) : (
-        <View style={styles.row}>
-          <Button
-            label={profile.following ? t("common.following") : t("common.follow")}
-            // On a publication, submitting a manuscript is the primary action.
-            variant={profile.following || profile.kind === "publisher" ? "secondary" : "primary"}
-            size="compact"
-            busy={busy}
-            onPress={() => void run(() => setFollow(profile.id, !profile.following))}
-          />
-          <Button label={t("profile.block")} variant="link" size="compact" onPress={() => setConfirmBlock(true)} />
+        <View style={styles.actions}>
+          <View style={styles.row}>
+            <Button
+              // Following reads as a state with a tick; pressing it again stops following.
+              label={profile.following ? `✓ ${t("common.following")}` : t("common.follow")}
+              // On a publication, submitting a manuscript is the primary action.
+              variant={profile.following || profile.kind === "publisher" ? "secondary" : "primary"}
+              size="compact"
+              busy={busy}
+              onPress={() => void run(() => setFollow(profile.id, !profile.following))}
+            />
+            <Button label={t("profile.block")} variant="link" size="compact" onPress={() => setConfirmBlock(true)} />
+          </View>
+          {profile.following ? <Text style={styles.muted}>{t("profile.followingNote")}</Text> : null}
         </View>
       )}
 
@@ -300,7 +313,7 @@ function PersonSections({ profile, cards }: { profile: PersonProfile; cards: (li
     <>
       {profile.workInProgress?.length ? (
         <PageSection title={t("profile.workInProgress")}>
-          {profile.workInProgress.map((group) => <Group key={group.workId} group={group} cards={cards} />)}
+          {profile.workInProgress.map((group) => <Group key={group.workId} group={group} />)}
         </PageSection>
       ) : null}
       {showPortfolio ? (
@@ -322,7 +335,7 @@ function PersonSections({ profile, cards }: { profile: PersonProfile; cards: (li
       ) : null}
       {profile.excerptGroups?.length ? (
         <PageSection title={t("profile.excerpts")}>
-          {profile.excerptGroups.map((group) => <Group key={group.workId} group={group} cards={cards} />)}
+          {profile.excerptGroups.map((group) => <Group key={group.workId} group={group} />)}
         </PageSection>
       ) : null}
       {portfolio.length > RECENT ? (
@@ -390,13 +403,31 @@ function PublisherSections({ profile, canSend }: { profile: PublisherProfile; ca
   );
 }
 
-function Group({ group, cards }: { group: ExcerptGroup; cards: (list: PostCard[]) => ReactNode }) {
+function Group({ group }: { group: ExcerptGroup }) {
   return (
     <View style={styles.group}>
       <Text style={styles.workTitle}>{group.title}</Text>
       {group.description ? <Text style={styles.bio}>{group.description}</Text> : null}
-      {cards(group.excerpts)}
+      {group.excerpts.map((excerpt) => <ExcerptPreview key={excerpt.id} excerpt={excerpt} />)}
     </View>
+  );
+}
+
+// On a profile an excerpt shows only its opening lines; tapping it opens the whole excerpt on its own page,
+// where it can also be read, reacted to and commented on.
+function ExcerptPreview({ excerpt }: { excerpt: PostCard }) {
+  const { t } = useTranslation();
+  const text = excerpt.body ? plainText(excerpt.body) : "";
+  return (
+    <Pressable
+      accessibilityRole="link"
+      accessibilityLabel={t("profile.readExcerpt", { title: excerpt.workTitle ?? "" })}
+      onPress={() => router.push(`/post/${excerpt.id}`)}
+      style={({ pressed }) => [styles.preview, pressed && styles.previewPressed]}
+    >
+      <Text style={styles.previewText} numberOfLines={4}>{text}</Text>
+      <Text style={styles.readMore}>{t("profile.readAll")} ›</Text>
+    </Pressable>
   );
 }
 
@@ -436,8 +467,12 @@ const styles = StyleSheet.create({
   actions: { gap: space.sm },
   notice: { flexDirection: "row", alignItems: "flex-start", gap: space.sm },
   noticeText: { flex: 1, fontFamily: fonts.ui, fontSize: 14, lineHeight: 20, color: colors.inkMuted },
-  group: { gap: space.sm },
-  workTitle: { fontFamily: fonts.headingItalic, fontSize: 18, color: colors.ink },
+  group: { gap: space.sm, paddingVertical: space.xs },
+  workTitle: { fontFamily: fonts.headingItalic, fontSize: 19, lineHeight: 24, color: colors.ink },
+  preview: { gap: space.xs, paddingVertical: space.xs, borderRadius: 8 },
+  previewPressed: { backgroundColor: colors.pressed },
+  previewText: { fontFamily: fonts.reading, fontSize: 16, lineHeight: 25, color: colors.ink },
+  readMore: { fontFamily: fonts.uiMedium, fontSize: 15, color: colors.burgundy },
   request: { gap: space.sm, paddingVertical: space.sm },
   link: { minHeight: 48, flexDirection: "row", alignItems: "center", gap: space.sm },
   linkLabel: { fontFamily: fonts.uiMedium, fontSize: 15, color: colors.burgundy },
