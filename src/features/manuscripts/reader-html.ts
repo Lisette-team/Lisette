@@ -11,6 +11,24 @@ export const PDFJS = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/6.4.299";
 export const PDFJS_SRI = "sha384-QCvhu/UPp22U/TNLVbQNONL82ES2yY717GAiqP9VVu37Y7+m9VPKvadGx9XlFvcp";
 export const WORKER_SRI = "sha384-NfW/OTMWezITv4oaALvfH7MFLwzPxEvpySmDpoALa1mtTY8MC200l0ZNFD+SOlrM";
 
+// PDF.js reads a page's text with `for await` over a ReadableStream; older WebKit (the iOS WebView)
+// has streams without async iteration, so getTextContent() throws there. Both reader pages add it
+// before loading PDF.js. Kept as source so the WebView runs it.
+export const STREAM_ITERATION_JS = `if (typeof ReadableStream !== "undefined" && !ReadableStream.prototype[Symbol.asyncIterator]) {
+  ReadableStream.prototype[Symbol.asyncIterator] = async function* () {
+    const reader = this.getReader();
+    try {
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) return;
+        yield value;
+      }
+    } finally {
+      reader.releaseLock();
+    }
+  };
+}`;
+
 export type ReaderMessage = { type: "loaded"; pages: number } | { type: "aspect"; ratio: number } | { type: "rendered" } | { type: "error"; status: number } | { type: "selection"; text: string; page: number } | { type: "pageSelection"; start: number; end: number } | { type: "prefs"; mode: "pages" | "text"; fontSize: number } | { type: "chrome"; visible: boolean } | { type: "textFailed"; detail: string };
 
 // Page picking keeps one contiguous range: a tap outside extends it, an end tap shrinks it (the
@@ -51,6 +69,7 @@ export function readerHtml(request: { url: string; token: string; apikey: string
 </style>
 </head><body oncontextmenu="${selection ? "" : "return false"}">
 <script type="module">
+  ${STREAM_ITERATION_JS}
   const config = ${config};
   const selectionMode = ${selection};
   const pageSelectionMode = ${pageSelection};
