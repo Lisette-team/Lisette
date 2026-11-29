@@ -2,6 +2,7 @@ import { router, useFocusEffect } from "expo-router";
 import { useCallback, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Linking, Pressable, StyleSheet, Text, View } from "react-native";
+import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
 
 import { useSession } from "@/features/account/session";
 import {
@@ -13,8 +14,7 @@ import {
   type PostCard,
   type ReactionKind,
 } from "@/features/community/api";
-import { FeedCard } from "@/features/community/post-card";
-import { plainText } from "@/features/sharing/rich-text";
+import { FeedCard, PostContent } from "@/features/community/post-card";
 import { formatDate } from "@/i18n/format";
 import { Avatar } from "@/ui/avatar";
 import { Button } from "@/ui/button";
@@ -244,7 +244,6 @@ export function ProfileView({
             />
             <Button label={t("profile.block")} variant="link" size="compact" onPress={() => setConfirmBlock(true)} />
           </View>
-          {profile.following ? <Text style={styles.muted}>{t("profile.followingNote")}</Text> : null}
         </View>
       )}
 
@@ -413,20 +412,37 @@ function Group({ group }: { group: ExcerptGroup }) {
   );
 }
 
-// On a profile an excerpt shows only its opening lines; tapping it opens the whole excerpt on its own page,
-// where it can also be read, reacted to and commented on.
+// Height of an excerpt's decorated reading frame before it is opened: the opening lines, then a fade.
+const PREVIEW_HEIGHT = 230;
+
+// On a profile, for the author and for readers alike, an excerpt keeps its decorated reading frame but shows
+// only its opening; tapping it unfolds the whole excerpt in place, and tapping again folds it back.
 function ExcerptPreview({ excerpt }: { excerpt: PostCard }) {
   const { t } = useTranslation();
-  const text = excerpt.body ? plainText(excerpt.body) : "";
+  const [open, setOpen] = useState(false);
   return (
     <Pressable
-      accessibilityRole="link"
-      accessibilityLabel={t("profile.readExcerpt", { title: excerpt.workTitle ?? "" })}
-      onPress={() => router.push(`/post/${excerpt.id}`)}
-      style={({ pressed }) => [styles.preview, pressed && styles.previewPressed]}
+      accessibilityRole="button"
+      accessibilityState={{ expanded: open }}
+      accessibilityLabel={open ? t("profile.showLess") : t("profile.readExcerpt", { title: excerpt.workTitle ?? "" })}
+      onPress={() => setOpen((value) => !value)}
+      style={styles.preview}
     >
-      <Text style={styles.previewText} numberOfLines={4}>{text}</Text>
-      <Text style={styles.readMore}>{t("profile.readAll")} ›</Text>
+      <View style={open ? undefined : styles.folded}>
+        <PostContent post={excerpt} />
+        {open ? null : (
+          <Svg style={styles.fade} width="100%" height={56} pointerEvents="none">
+            <Defs>
+              <LinearGradient id="fade" x1="0" y1="0" x2="0" y2="1">
+                <Stop offset="0" stopColor={colors.paper} stopOpacity={0} />
+                <Stop offset="1" stopColor={colors.paper} stopOpacity={1} />
+              </LinearGradient>
+            </Defs>
+            <Rect width="100%" height="100%" fill="url(#fade)" />
+          </Svg>
+        )}
+      </View>
+      <Text style={styles.readMore}>{open ? `${t("profile.showLess")} ⌃` : `${t("profile.readAll")} ⌄`}</Text>
     </Pressable>
   );
 }
@@ -469,10 +485,10 @@ const styles = StyleSheet.create({
   noticeText: { flex: 1, fontFamily: fonts.ui, fontSize: 14, lineHeight: 20, color: colors.inkMuted },
   group: { gap: space.sm, paddingVertical: space.xs },
   workTitle: { fontFamily: fonts.headingItalic, fontSize: 19, lineHeight: 24, color: colors.ink },
-  preview: { gap: space.xs, paddingVertical: space.xs, borderRadius: 8 },
-  previewPressed: { backgroundColor: colors.pressed },
-  previewText: { fontFamily: fonts.reading, fontSize: 16, lineHeight: 25, color: colors.ink },
-  readMore: { fontFamily: fonts.uiMedium, fontSize: 15, color: colors.burgundy },
+  preview: { gap: space.sm },
+  folded: { maxHeight: PREVIEW_HEIGHT, overflow: "hidden" },
+  fade: { position: "absolute", left: 0, right: 0, bottom: 0 },
+  readMore: { minHeight: 44, textAlignVertical: "center", fontFamily: fonts.uiMedium, fontSize: 15, color: colors.burgundy },
   request: { gap: space.sm, paddingVertical: space.sm },
   link: { minHeight: 48, flexDirection: "row", alignItems: "center", gap: space.sm },
   linkLabel: { fontFamily: fonts.uiMedium, fontSize: 15, color: colors.burgundy },

@@ -153,15 +153,17 @@ test("following from the profile", async () => {
   await render(<AccountProfile />);
   await fireEvent.press(await screen.findByRole("button", { name: "Follow" }));
   await waitFor(() => expect(mockCommunity.setFollow).toHaveBeenCalledWith("ana", true));
-  // Following reads as a state: a tick on the button and a line saying what it means.
+  // Following reads as a state: a tick on the button.
   expect(await screen.findByRole("button", { name: "✓ Following" })).toBeOnTheScreen();
-  expect(screen.getByText(/You see their posts and excerpts in your feed/)).toBeOnTheScreen();
 });
 
-test("on a profile an excerpt shows its opening lines and opens in full on tap", async () => {
+test("on a profile an excerpt starts folded in its frame and unfolds in place on tap", async () => {
   await render(<AccountProfile />);
-  await fireEvent.press(await screen.findByRole("link", { name: 'Read the whole excerpt from "Proiect public"' }));
-  expect(mockPush).toHaveBeenCalledWith("/post/excerpt1");
+  const excerpt = await screen.findByRole("button", { name: 'Read the whole excerpt from "Proiect public"' });
+  expect(excerpt).not.toBeExpanded();
+  await fireEvent.press(excerpt);
+  expect(screen.getByRole("button", { name: "Show less" })).toBeExpanded();
+  expect(mockPush).not.toHaveBeenCalled();
 });
 
 test("blocking asks first and explains what changes", async () => {
