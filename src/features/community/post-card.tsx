@@ -354,11 +354,8 @@ export function ExcerptTeaser({ post }: { post: PostCard }) {
         onPress={() => setOpen(true)}
         style={({ pressed }) => pressed && styles.teaserPressed}
       >
-        <PostContent
-          post={post}
-          clamp={TEASER_TEXT_HEIGHT}
-          footer={<Text style={styles.readMore}>{t("profile.readAll")} ›</Text>}
-        />
+        {/* The fade at the bottom of the frame already says there is more: no "Read it all" cue. */}
+        <PostContent post={post} clamp={TEASER_TEXT_HEIGHT} />
       </Pressable>
       {/* A Modal is its own Android window, where SafeAreaView reads zero insets; pad with the app's insets. */}
       <Modal visible={open} animationType="slide" statusBarTranslucent onRequestClose={() => setOpen(false)}>
