@@ -1,8 +1,8 @@
 import { router, useFocusEffect } from "expo-router";
 import { useCallback, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { Linking, Pressable, StyleSheet, Text, View } from "react-native";
-import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
+import { Linking, Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useSession } from "@/features/account/session";
 import {
@@ -23,7 +23,7 @@ import { Icon } from "@/ui/icon";
 import { ListRow } from "@/ui/list-row";
 import { PageSection } from "@/ui/page-section";
 import { ErrorText, Screen } from "@/ui/screen";
-import { colors, fonts, space } from "@/ui/theme";
+import { colors, contentMaxWidth, fonts, space } from "@/ui/theme";
 
 import {
   answerAssociation,
@@ -412,38 +412,53 @@ function Group({ group }: { group: ExcerptGroup }) {
   );
 }
 
-// Height of an excerpt's decorated reading frame before it is opened: the opening lines, then a fade.
-const PREVIEW_HEIGHT = 230;
+// How much of an excerpt's text shows inside its decorated frame on a profile, before it is opened.
+const PREVIEW_TEXT_HEIGHT = 150;
 
-// On a profile, for the author and for readers alike, an excerpt keeps its decorated reading frame but shows
-// only its opening; tapping it unfolds the whole excerpt in place, and tapping again folds it back.
+// On a profile, for the author and for readers alike, an excerpt sits whole in its decorated frame with only
+// its opening lines, so a long excerpt does not have to be scrolled past. Tapping it opens the whole text in a
+// reading window over the profile; from there the excerpt's own page has reactions and comments.
 function ExcerptPreview({ excerpt }: { excerpt: PostCard }) {
   const { t } = useTranslation();
+  const insets = useSafeAreaInsets();
   const [open, setOpen] = useState(false);
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityState={{ expanded: open }}
-      accessibilityLabel={open ? t("profile.showLess") : t("profile.readExcerpt", { title: excerpt.workTitle ?? "" })}
-      onPress={() => setOpen((value) => !value)}
-      style={styles.preview}
-    >
-      <View style={open ? undefined : styles.folded}>
-        <PostContent post={excerpt} />
-        {open ? null : (
-          <Svg style={styles.fade} width="100%" height={56} pointerEvents="none">
-            <Defs>
-              <LinearGradient id="fade" x1="0" y1="0" x2="0" y2="1">
-                <Stop offset="0" stopColor={colors.paper} stopOpacity={0} />
-                <Stop offset="1" stopColor={colors.paper} stopOpacity={1} />
-              </LinearGradient>
-            </Defs>
-            <Rect width="100%" height="100%" fill="url(#fade)" />
-          </Svg>
-        )}
-      </View>
-      <Text style={styles.readMore}>{open ? `${t("profile.showLess")} ⌃` : `${t("profile.readAll")} ⌄`}</Text>
-    </Pressable>
+    <>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={t("profile.readExcerpt", { title: excerpt.workTitle ?? "" })}
+        onPress={() => setOpen(true)}
+        style={({ pressed }) => pressed && styles.pressed}
+      >
+        <PostContent
+          post={excerpt}
+          clamp={PREVIEW_TEXT_HEIGHT}
+          footer={<Text style={styles.readMore}>{t("profile.readAll")} ›</Text>}
+        />
+      </Pressable>
+      {/* A Modal is its own Android window, where SafeAreaView reads zero insets; pad with the app's insets. */}
+      <Modal visible={open} animationType="slide" statusBarTranslucent onRequestClose={() => setOpen(false)}>
+        <View style={[styles.reader, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
+          <View style={styles.readerBar}>
+            <Text style={styles.readerTitle} numberOfLines={1}>{excerpt.workTitle ?? t("sharing.excerpt")}</Text>
+            <Pressable accessibilityRole="button" accessibilityLabel={t("common.close")} hitSlop={12} onPress={() => setOpen(false)}>
+              <Icon name="close" color={colors.ink} size={26} />
+            </Pressable>
+          </View>
+          <ScrollView contentContainerStyle={styles.readerBody}>
+            <PostContent post={excerpt} />
+            <Button
+              label={t("profile.openExcerptPage")}
+              variant="link"
+              onPress={() => {
+                setOpen(false);
+                router.push(`/post/${excerpt.id}`);
+              }}
+            />
+          </ScrollView>
+        </View>
+      </Modal>
+    </>
   );
 }
 
@@ -485,10 +500,12 @@ const styles = StyleSheet.create({
   noticeText: { flex: 1, fontFamily: fonts.ui, fontSize: 14, lineHeight: 20, color: colors.inkMuted },
   group: { gap: space.sm, paddingVertical: space.xs },
   workTitle: { fontFamily: fonts.headingItalic, fontSize: 19, lineHeight: 24, color: colors.ink },
-  preview: { gap: space.sm },
-  folded: { maxHeight: PREVIEW_HEIGHT, overflow: "hidden" },
-  fade: { position: "absolute", left: 0, right: 0, bottom: 0 },
-  readMore: { minHeight: 44, textAlignVertical: "center", fontFamily: fonts.uiMedium, fontSize: 15, color: colors.burgundy },
+  pressed: { opacity: 0.85 },
+  readMore: { fontFamily: fonts.uiSemiBold, fontSize: 14, color: colors.burgundy },
+  reader: { flex: 1, backgroundColor: colors.paper },
+  readerBar: { flexDirection: "row", alignItems: "center", gap: space.md, minHeight: 56, paddingHorizontal: space.md, borderBottomWidth: 1, borderBottomColor: colors.lineSoft },
+  readerTitle: { flex: 1, fontFamily: fonts.headingItalic, fontSize: 20, color: colors.ink },
+  readerBody: { padding: space.md, gap: space.md, width: "100%", maxWidth: contentMaxWidth, alignSelf: "center" },
   request: { gap: space.sm, paddingVertical: space.sm },
   link: { minHeight: 48, flexDirection: "row", alignItems: "center", gap: space.sm },
   linkLabel: { fontFamily: fonts.uiMedium, fontSize: 15, color: colors.burgundy },

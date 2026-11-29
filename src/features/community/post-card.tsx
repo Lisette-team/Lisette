@@ -64,7 +64,9 @@ export function AuthorRow({
   );
 }
 
-export function PostContent({ post }: { post: PostCard }) {
+// `clamp` shows an excerpt's frame whole but only that much of its text (see ExcerptFrame); `footer` goes
+// inside the frame, such as a "Read it all" cue.
+export function PostContent({ post, clamp, footer }: { post: PostCard; clamp?: number; footer?: ReactNode }) {
   const { t } = useTranslation();
   const [reading, setReading] = useState(false);
   const pages = post.shareKind === "beta_pages";
@@ -73,7 +75,7 @@ export function PostContent({ post }: { post: PostCard }) {
   return (
     <>
       {/* Page shares are a page range, not a quoted excerpt. */}
-      {body ? <PostBody body={body} title={post.workTitle} pageStart={pages ? null : post.pageStart} pageEnd={post.pageEnd} verified={(post.provenanceScore ?? 0) >= 0.9} reading={post.shareKind === "synopsis" || post.shareKind === "excerpt"} synopsis={post.shareKind === "synopsis"} /> : null}
+      {body ? <PostBody body={body} title={post.workTitle} pageStart={pages ? null : post.pageStart} pageEnd={post.pageEnd} verified={(post.provenanceScore ?? 0) >= 0.9} reading={post.shareKind === "synopsis" || post.shareKind === "excerpt"} synopsis={post.shareKind === "synopsis"} clamp={clamp} footer={footer} /> : null}
       {pages && post.shareVersionId && post.pageStart && post.pageEnd ? (
         <>
           <PageShareCover title={post.workTitle ?? ""} pageStart={post.pageStart} pageEnd={post.pageEnd} onPress={() => setReading(true)} />

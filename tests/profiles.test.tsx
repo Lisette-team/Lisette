@@ -46,6 +46,12 @@ jest.mock("@/features/community/api", () => ({
 }));
 
 // The app layout provides the reaction picker the post cards use.
+// The app root provides the safe-area insets the excerpt reading window pads with.
+jest.mock("react-native-safe-area-context", () => ({
+  ...jest.requireActual("react-native-safe-area-context"),
+  useSafeAreaInsets: () => ({ top: 0, right: 0, bottom: 0, left: 0 }),
+}));
+
 const AccountProfile = () => (
   <ReactionPickerProvider>
     <Account />
@@ -157,13 +163,12 @@ test("following from the profile", async () => {
   expect(await screen.findByRole("button", { name: "✓ Following" })).toBeOnTheScreen();
 });
 
-test("on a profile an excerpt starts folded in its frame and unfolds in place on tap", async () => {
+test("on a profile an excerpt sits short in its frame and opens whole in a reading window", async () => {
   await render(<AccountProfile />);
-  const excerpt = await screen.findByRole("button", { name: 'Read the whole excerpt from "Proiect public"' });
-  expect(excerpt).not.toBeExpanded();
-  await fireEvent.press(excerpt);
-  expect(screen.getByRole("button", { name: "Show less" })).toBeExpanded();
-  expect(mockPush).not.toHaveBeenCalled();
+  await fireEvent.press(await screen.findByRole("button", { name: 'Read the whole excerpt from "Proiect public"' }));
+  expect(await screen.findByRole("button", { name: "Close" })).toBeOnTheScreen();
+  await fireEvent.press(screen.getByRole("button", { name: "Open the excerpt page (reactions and comments)" }));
+  expect(mockPush).toHaveBeenCalledWith("/post/excerpt1");
 });
 
 test("blocking asks first and explains what changes", async () => {
