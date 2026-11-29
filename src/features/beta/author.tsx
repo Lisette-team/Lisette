@@ -225,7 +225,8 @@ const styles = StyleSheet.create({
   notice: { gap: space.xs, padding: space.md, borderRadius: radius.field, backgroundColor: colors.goldSoft },
   noticeText: { fontFamily: fonts.ui, fontSize: 14, lineHeight: 20, color: colors.ink },
   noticeName: { fontFamily: fonts.uiSemiBold, fontSize: 14, color: colors.ink },
-  card: { gap: space.xs, paddingVertical: space.md, borderBottomWidth: 1, borderColor: colors.lineSoft },
+  // Shares are set apart by space, not lines, as the list rows elsewhere; no rule trails the last one.
+  card: { gap: space.xs, paddingVertical: space.md },
   pages: { fontFamily: fonts.heading, fontSize: 18, color: colors.ink },
   state: { fontFamily: fonts.uiSemiBold, fontSize: 14, color: colors.burgundy },
   readerRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: space.md, minHeight: 48 },

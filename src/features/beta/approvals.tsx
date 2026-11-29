@@ -71,7 +71,8 @@ export function BetaApprovals({ submissionId }: { submissionId: string }) {
 }
 
 const styles = StyleSheet.create({
-  card: { gap: space.sm, paddingVertical: space.md, borderBottomWidth: 1, borderColor: colors.lineSoft },
+  // Requests are set apart by space, not lines; no rule trails the last one.
+  card: { gap: space.sm, paddingVertical: space.md },
   body: { fontFamily: fonts.ui, fontSize: 15, lineHeight: 22, color: colors.ink },
   meta: { fontFamily: fonts.ui, fontSize: 14, color: colors.inkMuted },
   reader: { flex: 1, backgroundColor: colors.paper },
