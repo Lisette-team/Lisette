@@ -1,0 +1,75 @@
+// The reader's reading thread (03.5): how full the Gold line beside each paragraph part is, from the
+// paged attribution tracker.
+import { threadFills } from "@/features/patterns/reader-thread";
+import { expectedMs, openPage, startTracker, tick, touch, type Signals, type TrackerPage } from "@/features/patterns/tracker";
+
+const reading: Signals = { foreground: true, orientation: "other", noise: null, motion: null };
+const faceDown: Signals = { ...reading, orientation: "faceDown" };
+const part = (segment: number, words: number) => ({ segment, words, hash: `h${segment}` });
+
+// Reads for the given seconds, one tick a second.
+function read(t: ReturnType<typeof startTracker>, from: number, seconds: number, signals: Signals = reading) {
+  for (let s = 1; s <= seconds; s += 1) t = tick(t, from + s * 1000, signals);
+  return t;
+}
+
+describe("threadFills", () => {
+  test("fresh page has empty fills", () => {
+    const page: TrackerPage = { index: 0, parts: [part(0, 30), part(1, 10)] };
+    const t = openPage(startTracker(0), page, 0);
+    expect(threadFills(t, page)).toEqual({ fills: [0, 0], paused: false });
+  });
+
+  test("fills grow with active time at the reader's pace", () => {
+    const page: TrackerPage = { index: 0, parts: [part(0, 230)] };
+    const t = read(openPage(startTracker(0), page, 0), 0, 30);
+    expect(threadFills(t, page).fills[0]).toBeCloseTo(0.5, 2);
+  });
+
+  test("split by words", () => {
+    const page: TrackerPage = { index: 0, parts: [part(0, 100), part(1, 300)] };
+    let t = openPage(startTracker(0), page, 0);
+    for (let s = 1; s <= 60; s += 1) t = touch(tick(t, s * 1000, reading), s * 1000);
+    const { fills } = threadFills(t, page);
+    expect(fills[0]).toBeCloseTo((60000 * 0.25) / expectedMs(t, 100), 5);
+    expect(fills[1]).toBeCloseTo((60000 * 0.75) / expectedMs(t, 300), 5);
+    expect(fills[0]).toBeCloseTo(fills[1], 5);
+  });
+
+  test("capped at one", () => {
+    const page: TrackerPage = { index: 0, parts: [part(0, 50)] };
+    const t = read(openPage(startTracker(0), page, 0), 0, 600);
+    expect(threadFills(t, page).fills).toEqual([1]);
+  });
+
+  test("earlier time on the same page counts", () => {
+    const page0: TrackerPage = { index: 0, parts: [part(0, 400)] };
+    const page1: TrackerPage = { index: 1, parts: [part(1, 400)] };
+    let t = read(openPage(startTracker(0), page0, 0), 0, 20);
+    t = openPage(t, page1, 20000);
+    t = read(t, 20000, 40);
+    t = openPage(t, page0, 60000);
+    t = read(t, 60000, 4);
+    const fill = threadFills(t, page0).fills[0];
+    expect(fill).toBeLessThan(1);
+    expect(fill).toBeCloseTo(24000 / expectedMs(t, 400), 5);
+  });
+
+  test("split paragraph uses this page's part only", () => {
+    const page0: TrackerPage = { index: 0, parts: [part(0, 100), part(1, 100)] };
+    const page1: TrackerPage = { index: 1, parts: [part(1, 100), part(2, 100)] };
+    const t = read(openPage(startTracker(0), page0, 0), 0, 20);
+    expect(threadFills(t, page0).fills[1]).toBeGreaterThan(0);
+    expect(threadFills(t, page1).fills).toEqual([0, 0]);
+  });
+
+  test("paused when face down", () => {
+    const page: TrackerPage = { index: 0, parts: [part(0, 400)] };
+    let t = read(openPage(startTracker(0), page, 0), 0, 10);
+    t = tick(t, 11000, faceDown);
+    const before = threadFills(t, page);
+    expect(before.paused).toBe(true);
+    t = read(t, 11000, 5, faceDown);
+    expect(threadFills(t, page)).toEqual(before);
+  });
+});
