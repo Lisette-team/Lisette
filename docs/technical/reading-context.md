@@ -61,3 +61,115 @@ On a real Android phone, with the noise level allowed:
 6. Refuse the microphone: the session is still recorded, with noise empty.
 
 Record the outcome in `docs/testing/devices.md` (created by 05.3).
+
+## Front camera gaze: verification before building
+
+Requirements: "Front camera gaze (confirmed 2026-11-23, optional)". Separate, explicit, revocable consent, readers aged 16 or over; frames, gaze points and calibration stay on the phone and are discarded; only the per-paragraph totals are stored, with a marker that the session used the camera; no face detected pauses timing. It refines reading patterns; it does not measure anything else. **Nothing is built.** The rule is: build it only after a prototype shows that the estimate reliably tells text zones apart on the test devices; a DPIA comes before public release.
+
+Findings (2026-11-30), from package registries, READMEs, the VisionCamera docs and the model cards. "Checked" means read in a source or in the model file itself; "inferred" means reasoned from the sources and still to be confirmed on a phone.
+
+### Camera frames
+
+| Option | Live frames to JS / ML? | Expo Go? | Usable here? |
+|---|---|---|---|
+| `expo-camera` ~58.0.14 (installed, ISBN scanning) | No. VisionCamera's own comparison lists realtime frame processing as missing in Expo Camera (checked). | Yes | Not for gaze. Stays for barcodes. |
+| `react-native-vision-camera` 5.2.5 (latest, 2026-11-25, MIT) | Yes: `useFrameOutput({ onFrame(frame) { 'worklet' … } })` (the v5 name for frame processors), with `react-native-vision-camera-worklets` and `react-native-worklets` (checked). | **No.** "VisionCamera is a third-party native package and runs in an Expo Development Build" (checked). | Chosen. Built on Nitro Modules (New Architecture). |
+
+- VisionCamera v5 needs `react-native-nitro-modules` (>= 0.37.2; latest 0.37.2) and `react-native-nitro-image` (0.15.2) (checked on npm). It has **no Expo config plugin**; the docs add permissions in `app.json` and run prebuild (checked). The app already gets `CAMERA` on Android from the `expo-camera` plugin.
+- `react-native-worklets` 0.13.0 is already in `node_modules` (pulled in by Reanimated and Expo Router) and is the version Expo SDK 58 pins in `bundledNativeModules.json` (checked). `react-native-vision-camera-worklets` accepts any version (`*`) but is developed against 0.9.1, and VisionCamera against React Native 0.85.3; this app runs 0.88.0. Compatibility with 0.88 is **inferred, not proven**.
+- Frames arrive in the sensor's orientation with `orientation` and `isMirrored` metadata; the camera does not rotate them unless `enablePhysicalBufferRotation` is set (checked). Front camera frames must be un-mirrored consistently before cropping an eye.
+- `react-native-vision-camera-resizer` 5.2.5 converts a frame to RGB at a set size on the GPU (Vulkan on Android, needs Android 8+; `isResizerAvailable()` for a fallback), with `float32` values 0 to 1 and `interleaved` (NHWC) layout (checked). It resizes **the whole frame only**: `resize(frame)` takes no crop region (checked in `Resizer.nitro.ts`). Face and eye crops must be cut on the CPU from a small resized frame (inferred).
+
+### Running `.tflite`
+
+- `react-native-fast-tflite` 3.0.1 (2026-04-21, MIT) is a Nitro rewrite: `loadTensorflowModel(require('…tflite'), delegates)`, `model.inputs` / `model.outputs` (name, dtype, shape), `runSync(ArrayBuffer[])` and `run(…)`; inputs and outputs are raw `ArrayBuffer`s (checked). On Android it bundles LiteRT 1.4.0 and `litert-gpu` (checked in `android/build.gradle`).
+- Expo: config plugin `react-native-fast-tflite` with `enableAndroidGpuLibraries: true` adds `libOpenCL.so` as an optional native library; delegate `['android-gpu']`, or `[]` for CPU. NNAPI is deprecated on Android 15 (checked). `.tflite` must be added to Metro's `assetExts` (checked), so the app needs a `metro.config.js` (it has none).
+- Inside a frame worklet: the README's example is for VisionCamera **v4** (box the model with `NitroModules.box`), says v5 "can access HybridObjects directly", and that its v5 integration example is private (checked). So calling `model.runSync` in a v5 `onFrame` worklet is **inferred to work, not documented**. First thing to check on a phone.
+- fast-tflite's devDependencies are React Native 0.73; working on 0.88 with Nitro 0.37 is **inferred**.
+- Alternative (not chosen): a custom Expo module in Kotlin calling LiteRT directly. More native code, and an iPhone counterpart in Swift, against the rule that iPhone runs the same code without special handling.
+
+### Face and iris landmarks
+
+`face_landmarker.task` (3,758,596 bytes, Apache 2.0 per the Hugging Face model card `litert-community/MediaPipe-FaceLandmarker`) is a zip of three plain TFLite models. Read from the file itself (checked): no custom operators, so any TFLite runtime can run them.
+
+| Model in the bundle | Input | Output |
+|---|---|---|
+| `face_detector.tflite` (BlazeFace short range, 230 KB) | `[1,128,128,3]` float32 | `regressors [1,896,16]`, `classificators [1,896,1]` (anchors to decode) |
+| `face_landmarks_detector.tflite` (Face Mesh V2, 2.55 MB) | `[1,256,256,3]` float32 | `[1,1,1,1434]` = 478 x (x,y,z), including 10 iris points; face presence `[1,1,1,1]` |
+| `face_blendshapes.tflite` (955 KB) | `[1,146,2]` | 52 expression scores (not needed) |
+
+| Option | Iris? | Status | Usable here? |
+|---|---|---|---|
+| A. Run the two TFLite files above through fast-tflite in the frame worklet | Yes (10 iris points) | Packages current (checked). We write BlazeFace anchor decoding, the face crop to 256x256 and tracking from the previous frame's landmarks in TypeScript (inferred work). | **Proposed.** No own native code; same code on iPhone. Speed of the CPU crop in a worklet unknown. |
+| B. Custom Expo module (Kotlin) wrapping MediaPipe Tasks `FaceLandmarker` (`com.google.mediapipe:tasks-vision` 1.2.3, `LIVE_STREAM` mode) | Yes | Official; does detection, cropping and tracking itself (checked: running modes on the MediaPipe page). | Fallback if A is too slow. Needs Swift for iPhone too. |
+| C. `react-native-vision-camera-face-detector` 2.1.0 (ML Kit, MIT, peer VisionCamera >= 5.0.10) | **No.** ML Kit gives 16 contour points per eye and an eye landmark; its docs do not mention iris or pupil (checked). | Current, v5 compatible (checked). | Enough to cut an eye box for the gaze model, not for an iris baseline. Second fallback. |
+| D. `react-native-mediapipe` 0.6.0 (last release 2024-12) | Face landmarks | Built on VisionCamera v4 and `react-native-worklets-core` (checked in its `package.json`). | No: not compatible with VisionCamera v5 (inferred). |
+
+### GazeInceptionLite
+
+Hugging Face `BcantCode/GazeInceptionLite` (MIT, uploaded 2026-04-26). Files: `gaze_inception_lite_single_f16.tflite` (165,152 bytes), `…single_int8`, `…dual_f16`, `…dual_int8`, Keras models and the training code (checked). Tensors read from the files (checked):
+
+- Single eye: input `eye_image [1,64,64,3]` **float32** (f16 is the weights only), RGB, values divided by 255 (0 to 1, from `data_generator.py`); output `[1,2]` float32.
+- Dual eye: three inputs `left_eye`, `face`, `right_eye`, each `[1,64,64,3]` float32 (in that stored order; match by name), output `[1,2]`.
+- The output layer is a sigmoid: `(x, y)` in 0 to 1, where (0,0) is the screen's top left and (1,1) its bottom right; the card multiplies by screen width and height. It "assumes front-facing phone camera centered above screen" (checked).
+
+Limits that matter (checked in the card and the training code):
+
+- **Trained only on synthetic data** (card: 50,000 samples; `metadata.json`: 20,000 train). The eyes are drawn with PIL ellipses: an eye 75% of the crop wide, centred, the iris moved in proportion to the gaze label. No real faces, no head pose. The reported 4.2 mm error is on the same kind of synthetic images, not on people.
+- Vertical iris movement in the drawings is at most 20% of the eye's height. Paragraph zones are mostly vertical, so the vertical signal is the weakest part.
+- The eye crop must match the drawings: eye centred, about 75% of the crop's width. Which way "left" goes with a mirrored front camera is not stated.
+
+Conclusion (inferred): on real eyes the raw output will not be a screen position. At best it moves with the iris and calibration maps it to the screen. The prototype should therefore compare it with a plain geometric baseline from the iris landmarks (iris centre relative to the eye corners and lids, mapped by the same calibration). Whichever separates zones better wins; if neither does, the feature is not built.
+
+### How gaze feeds the tracker
+
+`tracker.ts` splits a page view's active time by `part.weight ?? part.words` when the view closes (checked). Proposal (not built):
+
+- The gaze layer keeps, for the open page view only, a dwell time per paragraph part: each smoothed gaze point is matched to the part whose on-screen lines contain it (the pager already knows each part's lines), and the time since the previous point is added to that part. Points outside the text, or low-confidence points, add nothing.
+- Before the page closes, it passes `updatePage` the same parts with `weight` = that part's dwell time. Set weights on **all** parts of the page or on none: a part without a weight falls back to its word count, which is a different unit. If all weights are 0 the tracker splits evenly, not by words, so in that case leave weights unset.
+- Gaze points, dwell times and calibration are dropped when the view closes; only the tracker's per-paragraph milliseconds are sent.
+- "No face detected pauses timing" needs a new `face` value in `Signals` that `tick` treats as a pause. The "session used the camera" marker is not in the payload or the database yet; it must be added to the database design doc and `lisette-schema.html` first.
+
+### Smallest prototype (step 1)
+
+A developer screen in the phone app only, not released and not reachable by readers: front camera, face and iris landmarks, both gaze estimates, a visible dot, a 5-point calibration (four corners and the centre, about 1 s per point, median of the samples), then a page of real text split into zones to read.
+
+| Package | Version | Why |
+|---|---|---|
+| `react-native-vision-camera` | 5.2.5 | Front camera frames |
+| `react-native-vision-camera-worklets` | 5.2.5 | `useFrameOutput` worklets, `useAsyncRunner` |
+| `react-native-vision-camera-resizer` | 5.2.5 | Frame to small RGB float32 on the GPU |
+| `react-native-nitro-modules` | 0.37.2 | Required by VisionCamera and fast-tflite |
+| `react-native-nitro-image` | 0.15.2 | Required by VisionCamera |
+| `react-native-fast-tflite` | 3.0.1 | Runs the three models |
+| `react-native-worklets` | 0.13.0 (already present; SDK 58 pin) | Worklet runtime |
+| `expo-dev-client` | ~58.0.15 (SDK 58 pin) | EAS development build |
+| Model files in `assets/models/` | `face_detector.tflite`, `face_landmarks_detector.tflite` (unzipped from `face_landmarker.task`), `gaze_inception_lite_single_f16.tflite` | About 3 MB |
+
+Install with `npx expo install` so the SDK 58 pins apply. Configuration changes:
+
+- `app.json` plugins: add `["react-native-fast-tflite", { "enableAndroidGpuLibraries": true }]`. No plugin for VisionCamera. Android already has `CAMERA` through `expo-camera`.
+- The iPhone camera text is a single `NSCameraUsageDescription`, today set by the `expo-camera` plugin to the barcode sentence. It must cover both uses before any iPhone build; the wording needs the user's decision and `brand/voice.md` (say reading patterns, never "attention").
+- New `metro.config.js` adding `tflite` to `resolver.assetExts`.
+- New `eas.json` with a `development` profile (`developmentClient: true`, internal distribution); build with `eas build --profile development --platform android`, never a local Android SDK.
+
+Frame loop (inferred design): front camera at about 640x480, `pixelFormat: 'yuv'`, frames dropped while busy; the resizer makes a small RGB frame; every few frames BlazeFace finds the face, otherwise the face box comes from the last landmarks; cut and resize the face to 256x256; landmarks; cut each eye to 64x64 around the iris and eye-corner points; run the gaze model on both eyes and average; smooth (a short moving median or a One Euro filter); map through calibration; draw the dot on the JS thread. 10 to 15 estimates a second is enough for reading.
+
+### Must be checked on a phone
+
+1. `model.runSync` from fast-tflite works inside a VisionCamera v5 `onFrame` worklet (not documented for v5).
+2. VisionCamera 5.2.5, worklets 0.13.0 and fast-tflite 3.0.1 build and run together on React Native 0.88 in the EAS development build; `expo-camera` and VisionCamera coexist (one camera open at a time).
+3. Time per frame of the CPU face and eye crops in the worklet; GPU delegate versus CPU for the landmark model; phone temperature over ten minutes.
+4. Mirroring and rotation of front frames, in portrait and landscape (`orientation` is `default`).
+5. The pass test: after calibration, how often the estimate lands in the right zone for 2, 3 and 4 zones a page, for the geometric baseline and for GazeInceptionLite, with and without glasses, in good and dim light, on each test device. Record it in `docs/testing/devices.md`.
+
+### Licences to keep in the project
+
+- VisionCamera and its worklets and resizer packages, Nitro Modules, Nitro Image, fast-tflite, and the ML Kit face detector wrapper if used: MIT (npm metadata, checked). They arrive through `node_modules`; list them in the app's open-source notices.
+- LiteRT (bundled by fast-tflite): Apache 2.0.
+- `face_landmarker.task` and its models: Apache 2.0 (model card, checked). Keep the licence text and the three Google model card PDFs (BlazeFace short range, Face Mesh V2, Blendshape V2) next to the files, for example in `assets/models/LICENSES/`.
+- GazeInceptionLite: MIT (card, checked). Keep the licence and a link to the card, with the note that it is trained on synthetic data.
+
+Decision proposal (2026-11-30): build step 1 on VisionCamera 5.2.5 + fast-tflite 3.0.1, with landmarks from the MediaPipe models run through fast-tflite (option A), comparing two estimators (the geometric iris baseline and GazeInceptionLite single eye). If check 1 or 3 fails, move landmarks to a Kotlin module around MediaPipe Tasks (option B). Not yet decided by the product owner.
+
+Sources: npm registry entries for each package (versions, licences, peers); VisionCamera docs in `margelo/react-native-vision-camera` (`docs/content/docs/index.mdx`, `frame-output.mdx`, `resizer.mdx`, `a-frame.mdx`, `async-frame-processing.mdx`, `visioncamera-vs-expo-camera.mdx`) and `react-native-vision-camera-resizer/src/specs`; `mrousavy/react-native-fast-tflite` README, `MIGRATION_V2_TO_V3.md`, `src/specs/Tflite.nitro.ts`, `android/build.gradle`; `expo` 58.0.19 `bundledNativeModules.json`; developers.google.com MediaPipe Face Landmarker and ML Kit face detection concepts; Hugging Face `litert-community/MediaPipe-FaceLandmarker` and `BcantCode/GazeInceptionLite` (README, `metadata.json`, `src/model.py`, `src/data_generator.py`); Google Maven index for `tasks-vision`; tensor shapes read from the downloaded model files.
