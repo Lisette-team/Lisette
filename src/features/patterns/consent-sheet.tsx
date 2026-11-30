@@ -54,6 +54,7 @@ export function ConsentSheet({
                 <Text style={styles.note}>{t("patterns.noiseBody")}</Text>
               </View>
             ) : null}
+            <Text style={styles.note}>{t("patterns.threadNote")}</Text>
           </ScrollView>
           <Button label={t("patterns.agree")} busy={busy || asking} onPress={() => void agree()} />
           <Button label={t("patterns.decline")} variant="secondary" disabled={busy || asking} onPress={() => onChoose("off", false)} />

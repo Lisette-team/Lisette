@@ -70,6 +70,7 @@
   },
   "jest": {
     "preset": "jest-expo",
+    "resolver": "react-native-reanimated/jest/resolver",
     "testMatch": [
       "<rootDir>/tests/**/*.test.ts?(x)"
     ],

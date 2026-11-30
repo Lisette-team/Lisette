@@ -27,6 +27,8 @@ import { createNoiseReducer } from "./noise";
 import { microphoneGranted, startNoiseBuffers } from "./noise-source";
 import { estimateLines, linesFromLayout, paginate, sliceRuns, type Line, type Page } from "./pager";
 import { recordsReading } from "./platform";
+import { threadFills } from "./reader-thread";
+import { ReaderThread } from "./reader-thread-view";
 import { textParagraphs, type Paragraph } from "./segments";
 import {
   finishSession,
@@ -194,6 +196,12 @@ function PagedExcerpt({
   });
   const tracker = useRef<Tracker | null>(null);
   const openIndex = useRef<number | null>(null);
+  // The reading thread of the open page, drawn again from the tracker on every tick and page change.
+  const [thread, setThread] = useState<{ page: number; fills: number[]; paused: boolean } | null>(null);
+  const refreshThread = useCallback(() => {
+    const page = live.current.trackerPages[live.current.current];
+    setThread(tracker.current && page ? { page: page.index, ...threadFills(tracker.current, page) } : null);
+  }, []);
 
   useEffect(() => {
     const page = trackerPages[current];
@@ -202,7 +210,8 @@ function PagedExcerpt({
     if (openIndex.current === current) tracker.current = updatePage(tracker.current, page);
     else tracker.current = openPage(tracker.current, page, now);
     openIndex.current = current;
-  }, [trackerPages, current]);
+    refreshThread();
+  }, [trackerPages, current, refreshThread]);
 
   useFocusEffect(
     useCallback(() => {
@@ -253,6 +262,7 @@ function PagedExcerpt({
         if (foreground) startSensors();
         timer = setInterval(() => {
           if (tracker.current) tracker.current = tick(tracker.current, Date.now(), signals());
+          refreshThread();
         }, READING_TICK_MS);
       };
 
@@ -290,10 +300,12 @@ function PagedExcerpt({
         // The test environment's AppState returns no subscription.
         subscription?.remove();
       };
-    }, [recording, noise, paragraphs.length]),
+    }, [recording, noise, paragraphs.length, refreshThread]),
   );
 
   const page = pages[current];
+  // Only while the session is recorded: how much of each part's time has been counted on this page.
+  const shown = thread?.page === current ? thread : null;
   const quotedAny = paragraphs.some((paragraph) => paragraph.quoted);
   const pagesLabel =
     post.pageStart == null ? null : post.pageStart === post.pageEnd || post.pageEnd == null ? String(post.pageStart) : `${post.pageStart}–${post.pageEnd}`;
@@ -320,6 +332,7 @@ function PagedExcerpt({
             return (
               <View key={`${part.segment}-${part.start}`} style={i > 0 ? styles.gap : undefined} testID={`segment-${part.segment}`}>
                 <PartText paragraph={paragraph} start={part.start} end={part.end} muted={quotedAny && !paragraph.quoted} />
+                {recording ? <ReaderThread fill={shown?.fills[i] ?? 0} paused={shown?.paused ?? false} /> : null}
               </View>
             );
           })}

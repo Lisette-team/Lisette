@@ -96,6 +96,7 @@ export default function ReadingPatternsSettings() {
           action={<Toggle accessibilityLabel={t("patterns.noiseSwitch")} value={noise} onValueChange={(on) => void toggleNoise(on)} />}
         />
       ) : null}
+      {level && level !== "off" ? <Text style={styles.note}>{t("patterns.threadNote")}</Text> : null}
       {level === "off" ? (
         <PageSection title={t("patterns.historyTitle")} hint={deleted ? t("patterns.historyDeleted") : t("patterns.deleteHistoryHint")}>
           {deleted ? null : <Button label={t("patterns.deleteHistory")} variant="secondary" busy={busy} onPress={() => void deleteHistory()} />}
@@ -108,4 +109,5 @@ export default function ReadingPatternsSettings() {
 
 const styles = StyleSheet.create({
   body: { fontFamily: fonts.ui, fontSize: 16, lineHeight: 23, color: colors.ink },
+  note: { fontFamily: fonts.ui, fontSize: 14, lineHeight: 20, color: colors.inkMuted },
 });

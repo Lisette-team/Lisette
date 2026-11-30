@@ -400,6 +400,47 @@ describe("S-53 excerpt reader", () => {
     }
   });
 
+  // The thread is hidden from screen readers, so the queries include hidden elements.
+  test("the reading thread shows only while recording", async () => {
+    const app = await signedIn("/post/ex1");
+    expect(await screen.findByText(/First paragraph/)).toBeOnTheScreen();
+    const parts = screen.getAllByTestId(/^segment-\d+$/).length;
+    expect(parts).toBeGreaterThan(0);
+    expect(screen.getAllByTestId("reader-thread", { includeHiddenElements: true })).toHaveLength(parts);
+    await act(async () => {
+      app.unmount();
+    });
+
+    mockPhoneApp = false;
+    const web = await signedIn("/post/ex1");
+    expect(await screen.findByText(/First paragraph/)).toBeOnTheScreen();
+    expect(screen.queryAllByTestId("reader-thread", { includeHiddenElements: true })).toHaveLength(0);
+    await act(async () => {
+      web.unmount();
+    });
+
+    mockPhoneApp = true;
+    patterns.getReadingContext.mockResolvedValue(context({ consent: "off" }));
+    await signedIn("/post/ex1");
+    expect(await screen.findByText(/First paragraph/)).toBeOnTheScreen();
+    expect(screen.queryAllByTestId("reader-thread", { includeHiddenElements: true })).toHaveLength(0);
+  });
+
+  test("the thread note is in the consent sheet and settings", async () => {
+    const note = "A thin gold line at the edge of the page shows the reading time being counted.";
+    patterns.getReadingContext.mockResolvedValue(context({ consent: null }));
+    const app = await signedIn("/post/ex1");
+    expect(await screen.findByText("Share your reading patterns with authors?")).toBeOnTheScreen();
+    expect(screen.getByText(note)).toBeOnTheScreen();
+    await act(async () => {
+      app.unmount();
+    });
+
+    patterns.getConsent.mockResolvedValue({ level: "standard", noiseAllowed: false });
+    await signedIn("/reading-patterns");
+    expect(await screen.findByText(note)).toBeOnTheScreen();
+  });
+
   test("the author opens the patterns from the excerpt", async () => {
     patterns.getReadingContext.mockResolvedValue(context({ recordable: false, canSeePatterns: true }));
     const app = await signedIn("/post/ex1");
