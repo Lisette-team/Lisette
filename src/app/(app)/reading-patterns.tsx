@@ -13,7 +13,7 @@ import { Toggle } from "@/ui/toggle";
 
 // Settings: the reader's reading-pattern consent (off, standard, no threshold). Off by default; turning
 // it off stops future collection at once; the reader may also delete what they read before. Sessions are kept 12 months.
-// The noise level has its own switch; Android asks for the microphone separately, and a refusal keeps
+// The noise level has its own switch; the phone asks for the microphone separately, and a refusal keeps
 // sharing the reading position without noise (docs/technical/reading-context.md).
 export default function ReadingPatternsSettings() {
   const { t } = useTranslation();
@@ -65,7 +65,7 @@ export default function ReadingPatternsSettings() {
 
   async function toggleNoise(on: boolean) {
     if (!level) return;
-    // Android asks for the microphone; a refusal leaves the switch off.
+    // The phone asks for the microphone; a refusal leaves the switch off.
     const granted = on ? await requestMicrophone().catch(() => false) : false;
     await save(level, granted);
   }

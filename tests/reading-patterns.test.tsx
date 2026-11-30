@@ -50,10 +50,10 @@ jest.mock("@/features/patterns/noise-source", () => ({
   microphoneGranted: jest.fn(),
   startNoiseBuffers: jest.fn(),
 }));
-// The platform decides whether reading is recorded: the Android app only.
-let mockAndroid = true;
+// The platform decides whether reading is recorded: the phone app, never the web.
+let mockPhoneApp = true;
 jest.mock("@/features/patterns/platform", () => ({
-  recordsReading: () => mockAndroid,
+  recordsReading: () => mockPhoneApp,
 }));
 // The motion source (expo-sensors on the phone) is replaced here.
 jest.mock("@/features/patterns/motion-source", () => ({ startMotionSamples: jest.fn() }));
@@ -140,7 +140,7 @@ beforeEach(() => {
   mic.requestMicrophone.mockResolvedValue(true);
   mic.microphoneGranted.mockResolvedValue(true);
   mic.startNoiseBuffers.mockReturnValue(null);
-  mockAndroid = true;
+  mockPhoneApp = true;
   motionSource.startMotionSamples.mockReturnValue(null);
 });
 
@@ -221,7 +221,7 @@ describe("S-53 excerpt reader", () => {
   });
 
   test("on the web the same reader shows, with no question and no recording", async () => {
-    mockAndroid = false;
+    mockPhoneApp = false;
     patterns.getReadingContext.mockResolvedValue(context({ consent: null }));
     jest.useFakeTimers();
     try {

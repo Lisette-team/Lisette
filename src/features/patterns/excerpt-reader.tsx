@@ -48,7 +48,7 @@ const PARAGRAPH_GAP = 8;
 const SWIPE_DISTANCE = 40;
 
 // S-53 inside the post page: an excerpt read page by page. Pages turn by swipe or by the buttons. Only in
-// the Android app, with the reader's opt-in and while the excerpt is open in the foreground, the time on
+// the phone app, with the reader's opt-in and while the excerpt is open in the foreground, the time on
 // each paragraph, rereads, the stopping point and the reading context are kept on the phone and sent as one
 // session when the reader leaves. On the web the same reader shows, with no question and no recording.
 export function ExcerptReader({ post }: { post: PostCard }) {
@@ -56,7 +56,7 @@ export function ExcerptReader({ post }: { post: PostCard }) {
   const [context, setContext] = useState<ReadingContext | null>(null);
   const [saving, setSaving] = useState(false);
   const isExcerpt = post.shareKind === "excerpt";
-  const android = recordsReading();
+  const phoneApp = recordsReading();
 
   useEffect(() => {
     if (!isExcerpt) return;
@@ -103,7 +103,7 @@ export function ExcerptReader({ post }: { post: PostCard }) {
     );
   }
 
-  const recording = android && context.recordable && (context.consent === "standard" || context.consent === "no_threshold");
+  const recording = phoneApp && context.recordable && (context.consent === "standard" || context.consent === "no_threshold");
   return (
     <>
       <PagedExcerpt
@@ -115,7 +115,7 @@ export function ExcerptReader({ post }: { post: PostCard }) {
       />
       {patternsLink}
       <ConsentSheet
-        visible={android && context.recordable && context.consent === null}
+        visible={phoneApp && context.recordable && context.consent === null}
         busy={saving}
         onChoose={(level, noise) => void choose(level, noise)}
       />
@@ -136,7 +136,7 @@ function PagedExcerpt({
   post: PostCard;
   body: string;
   recording: boolean;
-  // The reader allowed the noise level; the Android permission is checked again before listening.
+  // The reader allowed the noise level; the microphone permission is checked again before listening.
   noise: boolean;
   onSession: (payload: NonNullable<ReturnType<typeof finishSession>>) => Promise<boolean>;
 }) {

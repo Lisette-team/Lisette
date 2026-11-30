@@ -31,6 +31,7 @@ import { Accelerometer } from "expo-sensors";
 import { MOTION_INTERVAL_MS } from "@/features/patterns/motion";
 import { startMotionSamples } from "@/features/patterns/motion-source";
 import { microphoneGranted, noiseSupported, requestMicrophone, startNoiseBuffers } from "@/features/patterns/noise-source";
+import { recordsReading } from "@/features/patterns/platform";
 
 beforeEach(() => {
   jest.clearAllMocks();
@@ -48,8 +49,11 @@ test("motion samples come from the accelerometer and stop cleanly", () => {
   expect(mockAccelRemove).toHaveBeenCalled();
 });
 
-test("noise is supported on Android only", () => {
-  expect(noiseSupported).toBe(Platform.OS === "android");
+// The phone app records on Android and iPhone alike (tested on Android); the web never records.
+test("reading and noise are recorded in the phone app, never on the web", () => {
+  expect(Platform.OS).not.toBe("web");
+  expect(recordsReading()).toBe(true);
+  expect(noiseSupported).toBe(true);
 });
 
 test("microphone permission is asked and read through expo-audio", async () => {

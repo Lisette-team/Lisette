@@ -7,8 +7,8 @@ import type { PcmBuffer } from "./noise";
 // start() delivers PCM buffers to the "audioStreamBuffer" listener. A file is written only by
 // startRecordingToFile, which this app never calls, nor any recorder API. Buffers go only into
 // createNoiseReducer() on the phone and are dropped there; they are never stored or sent.
-// Reading patterns are recorded on Android only.
-export const noiseSupported = Platform.OS === "android";
+// Reading patterns are recorded in the phone app only, never on the web.
+export const noiseSupported = Platform.OS !== "web";
 
 export async function requestMicrophone(): Promise<boolean> {
   return (await requestRecordingPermissionsAsync()).granted;

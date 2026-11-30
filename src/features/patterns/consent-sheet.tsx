@@ -19,7 +19,7 @@ export function ConsentSheet({
 }: {
   visible: boolean;
   busy: boolean;
-  // noise: the reader ticked the noise level and Android granted the microphone.
+  // noise: the reader ticked the noise level and the phone granted the microphone.
   onChoose: (level: ConsentLevel, noise: boolean) => void;
 }) {
   const { t } = useTranslation();
@@ -30,7 +30,7 @@ export function ConsentSheet({
   async function agree() {
     if (!noise) return onChoose(level, false);
     setAsking(true);
-    // Android asks separately; a refusal still shares the reading position, without noise.
+    // The phone asks separately; a refusal still shares the reading position, without noise.
     const granted = await requestMicrophone().catch(() => false);
     setAsking(false);
     onChoose(level, granted);

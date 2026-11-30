@@ -4,8 +4,8 @@ Excerpts open in a paged reader (S-53). Reading patterns are built from per-page
 
 ## Platforms
 
-- Sessions are recorded **only in the Android app** (`recordsReading()` in `src/features/patterns/platform.ts`, `Platform.OS === "android"`). On the web the same paged reader shows, with no consent question, no sensors and no recording.
-- Authors open their heatmap (S-57) on Android and on the web.
+- Sessions are recorded **only in the phone app** (`recordsReading()` in `src/features/patterns/platform.ts`, `Platform.OS !== "web"`). It is tested on Android only; iPhone runs the same code with no iPhone-specific handling (clarified 2026-11-30). On the web the same paged reader shows, with no consent question, no sensors and no recording.
+- Authors open their heatmap (S-57) in the app and on the web.
 
 ## Paged attribution (`pager.ts`, `tracker.ts`, `hash.ts`)
 
@@ -25,7 +25,7 @@ Excerpts open in a paged reader (S-53). Reading patterns are built from per-page
 
 - Source: the accelerometer through `expo-sensors` (`Accelerometer`, 10 Hz). It is part of Expo Go, so no development build is needed.
 - Reduction (`src/features/patterns/motion.ts`): samples are grouped in windows of 10 (about 1 s). A window whose acceleration magnitude varies by more than 0.05 g (standard deviation) is `moving`, otherwise `still`; its mean z gives the orientation. Only the latest judgement is kept; each window's samples are dropped once judged. The reader samples it once a second.
-- Status (2026-11-23): `expo-sensors` is **not installed** yet (not to be installed in this task). `src/features/patterns/motion-source.ts` returns no source, so motion and orientation are null and no pause from orientation happens. Wiring it is the three lines in that file's comment after `npx expo install expo-sensors`.
+- Status (2026-11-30): `expo-sensors` ~58.0.5 is installed and wired in `src/features/patterns/motion-source.ts`. Not yet checked on a phone (see the device check below).
 
 ## Noise: verification before building
 
@@ -41,12 +41,12 @@ The plan requires an Android API that gives the microphone input level **without
 Decision (2026-11-23, after the product owner asked for noise): build noise on `expo-audio`'s `AudioStream`. Reported for `expo-audio` 58.0.12 (SDK 58), not yet re-checked here because the package is not installed: its `AudioStream.types.d.ts` documents `start()` delivering PCM buffers in memory through `onBuffer`, and a file is written only if `startRecordingToFile` is called. Rules in the code:
 
 - Only `AudioStream` with `onBuffer`. Never `startRecordingToFile`, `useAudioRecorder` or any recorder API.
-- Listening starts with the reading session (excerpt open, screen focused, app in the foreground, Android only) and only when the reader allowed the noise level **and** Android granted the microphone. It stops and is released when the reader leaves or the app goes to the background.
+- Listening starts with the reading session (excerpt open, screen focused, app in the foreground, phone app only) and only when the reader allowed the noise level **and** the phone granted the microphone. It stops and is released when the reader leaves or the app goes to the background.
 - Reduction (`src/features/patterns/noise.ts`): each buffer's energy is added to a window and the buffer is dropped at once; a window is about one second of samples. Each window's RMS becomes dBFS and a level; the reader samples the latest level once a second and each page keeps its most frequent level, or null without a whole window.
 - Provisional bands (`NOISE_BANDS_DBFS`): below -50 dBFS quiet, -50 to -30 moderate, -30 and above loud. **Microphone gain differs by phone**, so these bands must be calibrated on the test devices (a quiet room, a café, a street) before the values are trusted.
-- Consent: the noise level has its own switch in the first-open sheet and in Settings. Turning it on asks Android for the microphone; a refusal keeps sharing the reading position with noise empty. The server also ignores any noise level unless the reader allowed it.
+- Consent: the noise level has its own switch in the first-open sheet and in Settings. Turning it on asks the phone for the microphone; a refusal keeps sharing the reading position with noise empty. The server also ignores any noise level unless the reader allowed it.
 
-Status (2026-11-23): **not installed.** Running `npx expo install expo-audio expo-sensors` was refused by this session's permission settings, so `src/features/patterns/noise-source.ts` and `motion-source.ts` are still stubs (`noiseSupported = false`, so the switch is hidden, and no source). Everything else is built and tested with mocked sources. After installing, only those two files change, as their comments describe. If the expo-audio config plugin is needed for the Android `RECORD_AUDIO` permission text, add it to `app.json` then.
+Status (2026-11-30): `expo-audio` ~58.0.12 is installed, with its config plugin in `app.json` (microphone permission text). `src/features/patterns/noise-source.ts` streams buffers through `AudioModule.AudioStream` only; `noiseSupported` is true in the phone app. Not yet checked on a phone.
 
 Expo Go or development build: **not verified.** Whether `AudioStream` is part of the Expo Go build for SDK 58 has not been checked on a phone. If it is missing there, it needs an EAS development build (`eas build --profile development --platform android`), never a local Android SDK.
 

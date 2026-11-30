@@ -1,6 +1,6 @@
 -- Task 03.5: opt-in reading patterns (heatmap). Database design §7, "Heatmap de citire"; requirements
 -- "Confirmed Reading Patterns for Authors (heatmap)" (design of 2026-11-23).
--- Readers opt in; sessions are recorded only on the author's public excerpts, from the Android app; nobody
+-- Readers opt in; sessions are recorded only on the author's public excerpts, from the phone app; nobody
 -- reads sessions directly, only the aggregate function, which applies the 10-reader threshold and never
 -- returns reader IDs. No audio is stored anywhere: noise is a coarse level computed on the phone.
 -- Sessions are kept 12 months (purge_old_reading_sessions, scheduled daily with pg_cron).

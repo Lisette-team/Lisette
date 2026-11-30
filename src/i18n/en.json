@@ -592,7 +592,7 @@
     "optInTitle": "Share your reading patterns with authors?",
     "optInBody": "If you agree, authors see where readers linger in their excerpts, never your name. Pick how you’re included below. “No, thanks” collects nothing and you won’t be asked again. You can change this anytime in Settings.",
     "noiseSwitch": "Include the noise level around me",
-    "noiseBody": "Only on Android, and only if you allow the microphone. Loudness is measured on your phone and only a level (quiet, some noise, loud) is kept. Lisette never records, keeps or sends sound. If you refuse the microphone, you still share where you read.",
+    "noiseBody": "Only in the app, and only if you allow the microphone. Loudness is measured on your phone and only a level (quiet, some noise, loud) is kept. Lisette never records, keeps or sends sound. If you refuse the microphone, you still share where you read.",
     "agree": "Yes, share",
     "decline": "No, thanks",
     "levelStandard": "Only together with at least 10 readers",
