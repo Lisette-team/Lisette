@@ -70,6 +70,7 @@
   },
   "jest": {
     "preset": "jest-expo",
+    "resolver": "react-native-reanimated/jest/resolver",
     "testMatch": [
       "<rootDir>/tests/**/*.test.ts?(x)"
     ],
@@ -82,7 +83,8 @@
     ],
     "setupFilesAfterEnv": [
       "<rootDir>/tests/helpers/rich-editor-mock.js",
-      "<rootDir>/tests/helpers/sensors-mock.js"
+      "<rootDir>/tests/helpers/sensors-mock.js",
+      "<rootDir>/tests/helpers/reanimated-mock.js"
     ]
   }
 }
