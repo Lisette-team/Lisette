@@ -607,6 +607,7 @@
     "optInBody": "Dacă accepți, autorii văd unde zăbovesc cititorii în fragmentele lor, niciodată numele tău. Alege mai jos cum vrei să fii inclus. „Nu, mulțumesc” nu adună nimic și nu vei mai fi întrebat. Poți schimba oricând din Setări.",
     "noiseSwitch": "Include nivelul de zgomot din jurul meu",
     "noiseBody": "Doar în aplicație și doar dacă permiți microfonul. Zgomotul se măsoară pe telefonul tău și se păstrează doar un nivel (liniște, puțin zgomot, zgomot). Lisette nu înregistrează, nu păstrează și nu trimite sunet. Dacă refuzi microfonul, tot împărtășești unde ai citit.",
+    "threadNote": "O linie subțire aurie pe marginea paginii arată timpul de citire care se numără.",
     "agree": "Da, împărtășesc",
     "decline": "Nu, mulțumesc",
     "levelStandard": "Doar împreună cu cel puțin 10 cititori",
