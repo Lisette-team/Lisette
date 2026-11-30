@@ -6,8 +6,8 @@ import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, Text, View
 import { getPost } from "@/features/community/api";
 import { getPatterns, sharePatterns, type ContextFilter, type ExcerptPatterns, type Proportions } from "@/features/patterns/api";
 import { barWidth, LAYERS, shadeColor, stepLabelKey, type Layer } from "@/features/patterns/heatmap";
-import { textSegments } from "@/features/patterns/segments";
-import { RichHtml } from "@/features/sharing/rich-text";
+import { PatternParagraph, ReplayView } from "@/features/patterns/replay-view";
+import { countWords, textSegments } from "@/features/patterns/segments";
 import { listPublications, NO_FILTERS, type CataloguePublisher } from "@/features/submissions/catalogue-api";
 import { Button } from "@/ui/button";
 import { ListRow } from "@/ui/list-row";
@@ -95,6 +95,7 @@ export default function ReadingPatterns() {
   }
 
   const bySegment = new Map(patterns.segments.map((segment) => [segment.segment, segment]));
+  const segments = textSegments(patterns.body).map((segment) => ({ ...segment, words: countWords(segment.html.replace(/<[^>]*>/g, " ")) }));
   const shown = patterns.readers > 0;
   const filters = patterns.filters ?? ["all"];
   return (
@@ -142,24 +143,11 @@ export default function ReadingPatterns() {
             onChange={setLayer}
           />
         ) : null}
-        {textSegments(patterns.body).map((segment) => {
-          const pattern = shown ? bySegment.get(segment.index) : undefined;
-          const step = pattern ? pattern[layer] : null;
-          return (
-            <View key={segment.index} style={styles.segment}>
-              <View style={[styles.bar, { width: barWidth(step) }]} />
-              <View style={[styles.segmentText, { backgroundColor: shadeColor(step) }]}>
-                <RichHtml value={segment.html} reading />
-              </View>
-              {step !== null ? (
-                <Text style={styles.labelText}>
-                  {t(stepLabelKey(layer, step))}
-                  {pattern?.uncertain ? ` · ${t("patterns.uncertain")}` : ""}
-                </Text>
-              ) : null}
-            </View>
-          );
-        })}
+        {shown ? (
+          <ReplayView key={filter} segments={segments} patterns={bySegment} layer={layer} />
+        ) : (
+          segments.map((segment) => <PatternParagraph key={segment.index} segment={segment} pattern={undefined} layer={layer} />)
+        )}
         <Text style={styles.quiet}>{t("patterns.notQuality")}</Text>
       </PageSection>
 
@@ -298,11 +286,6 @@ const styles = StyleSheet.create({
   quiet: { fontFamily: fonts.ui, fontSize: 13, lineHeight: 18, color: colors.inkMuted, textAlign: "center" },
   heading: { fontFamily: fonts.heading, fontSize: 24, color: colors.ink, paddingTop: space.sm },
   group: { gap: space.sm },
-  segment: { gap: 2, paddingLeft: space.md },
-  // A solid Burgundy bar that grows with the step, beside the shade, so colour is never the only signal.
-  bar: { position: "absolute", left: 0, top: 0, bottom: 0, borderRadius: 2, backgroundColor: colors.burgundy },
-  segmentText: { borderRadius: radius.field / 2, paddingHorizontal: space.xs },
-  labelText: { fontFamily: fonts.headingItalic, fontSize: 15, color: colors.inkMuted, paddingLeft: space.xs },
   legend: {
     gap: space.xs,
   },

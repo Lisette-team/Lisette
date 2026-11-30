@@ -83,7 +83,8 @@
     ],
     "setupFilesAfterEnv": [
       "<rootDir>/tests/helpers/rich-editor-mock.js",
-      "<rootDir>/tests/helpers/sensors-mock.js"
+      "<rootDir>/tests/helpers/sensors-mock.js",
+      "<rootDir>/tests/helpers/reanimated-mock.js"
     ]
   }
 }

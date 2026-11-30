@@ -450,6 +450,12 @@ describe("S-53 excerpt reader", () => {
 });
 
 describe("S-57 reading patterns", () => {
+  // The replay tests run on fake timers so the animation clock never outlives a test.
+  afterEach(() => {
+    jest.useRealTimers();
+    jest.restoreAllMocks();
+  });
+
   test("shows the layers with a label per step, the reader count and coarse context, never readers", async () => {
     await signedIn("/patterns/ex1");
 
@@ -537,6 +543,56 @@ describe("S-57 reading patterns", () => {
     await fireEvent.press(screen.getByRole("button", { name: "Share with a publisher" }));
     await fireEvent.press(await screen.findByRole("button", { name: "Revista Vatra" }));
     await waitFor(() => expect(patterns.sharePatterns).toHaveBeenCalledWith("ex1", "pub2", true));
+  });
+
+  test("replay plays and pauses", async () => {
+    jest.useFakeTimers();
+    await signedIn("/patterns/ex1");
+    await fireEvent.press(await screen.findByRole("button", { name: "Replay" }));
+    expect(screen.getByRole("button", { name: "Pause" })).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole("button", { name: "Pause" }));
+    expect(screen.getByRole("button", { name: "Replay" })).toBeOnTheScreen();
+    expect(
+      screen.getByText("A replay of how readers moved through the excerpt, put together from everyone who shared. Not a real reader."),
+    ).toBeOnTheScreen();
+  });
+
+  test("no replay below the threshold", async () => {
+    patterns.getPatterns.mockResolvedValue(aggregate({ belowThreshold: true, readers: 0, segments: [], filters: ["all"], context: { motion: null, noise: null } }));
+    await signedIn("/patterns/ex1");
+    expect(await screen.findByText("Patterns appear once enough readers have chosen to share them.")).toBeOnTheScreen();
+    expect(screen.queryByRole("button", { name: "Replay" })).toBeNull();
+    expect(screen.queryByTestId("replay-bookmark")).toBeNull();
+  });
+
+  test("no replay with reduced motion", async () => {
+    // Reanimated's Jest mock (tests/helpers/reanimated-mock.js) answers "no reduced motion" by default.
+    jest.spyOn(jest.requireMock<typeof import("react-native-reanimated")>("react-native-reanimated"), "useReducedMotion").mockReturnValue(true);
+    await signedIn("/patterns/ex1");
+    expect(await screen.findByText("Based on 34 readers who chose to share reading patterns")).toBeOnTheScreen();
+    expect(screen.queryByRole("button", { name: "Replay" })).toBeNull();
+    expect(screen.queryByTestId("replay-bookmark")).toBeNull();
+    expect(screen.getAllByText("Most time")).toHaveLength(2);
+  });
+
+  test("tapping a paragraph moves the bookmark there", async () => {
+    jest.useFakeTimers();
+    await signedIn("/patterns/ex1");
+    await fireEvent.press(await screen.findByTestId("segment-2"));
+    expect(screen.getByTestId("replay-bookmark")).toHaveProp("accessibilityValue", expect.objectContaining({ now: 2 }));
+    // Step labels stay beside the paragraphs during the replay.
+    expect(screen.getAllByText("Most time")).toHaveLength(2);
+  });
+
+  test("changing the filter restarts", async () => {
+    jest.useFakeTimers();
+    await signedIn("/patterns/ex1");
+    await fireEvent.press(await screen.findByRole("button", { name: "Replay" }));
+    expect(screen.getByRole("button", { name: "Pause" })).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole("tab", { name: "Quiet" }));
+    await waitFor(() => expect(patterns.getPatterns).toHaveBeenLastCalledWith("ex1", "quiet"));
+    expect(await screen.findByRole("button", { name: "Replay" })).toBeOnTheScreen();
+    expect(screen.queryByRole("button", { name: "Pause" })).toBeNull();
   });
 
   test("a publication without a share sees that the patterns are unavailable", async () => {
