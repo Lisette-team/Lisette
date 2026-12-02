@@ -26,14 +26,31 @@ describe("threadFills", () => {
     expect(threadFills(t, page).fills[0]).toBeCloseTo(0.5, 2);
   });
 
-  test("split by words", () => {
+  test("fills in reading order, one paragraph after another", () => {
     const page: TrackerPage = { index: 0, parts: [part(0, 100), part(1, 300)] };
     let t = openPage(startTracker(0), page, 0);
-    for (let s = 1; s <= 60; s += 1) t = touch(tick(t, s * 1000, reading), s * 1000);
+    // Exactly the first paragraph's expected time plus half of the second's.
+    const seconds = Math.round((expectedMs(t, 100) + expectedMs(t, 300) / 2) / 1000);
+    for (let s = 1; s <= seconds; s += 1) t = touch(tick(t, s * 1000, reading), s * 1000);
     const { fills } = threadFills(t, page);
-    expect(fills[0]).toBeCloseTo((60000 * 0.25) / expectedMs(t, 100), 5);
-    expect(fills[1]).toBeCloseTo((60000 * 0.75) / expectedMs(t, 300), 5);
-    expect(fills[0]).toBeCloseTo(fills[1], 5);
+    expect(fills[0]).toBe(1);
+    expect(fills[1]).toBeCloseTo((seconds * 1000 - expectedMs(t, 100)) / expectedMs(t, 300), 5);
+  });
+
+  test("a later paragraph stays empty until the one above is full", () => {
+    const page: TrackerPage = { index: 0, parts: [part(0, 230), part(1, 230)] };
+    const t = read(openPage(startTracker(0), page, 0), 0, 30);
+    expect(threadFills(t, page).fills).toEqual([expect.closeTo(0.5, 2), 0]);
+  });
+
+  test("a faster reader's own pace from earlier pages fills the line sooner", () => {
+    const page0: TrackerPage = { index: 0, parts: [part(0, 230)] };
+    const page1: TrackerPage = { index: 1, parts: [part(1, 230)] };
+    // Page 0 read in 30 s: twice the default pace.
+    let t = read(openPage(startTracker(0), page0, 0), 0, 30);
+    t = openPage(t, page1, 30000);
+    t = read(t, 30000, 15);
+    expect(threadFills(t, page1).fills[0]).toBeCloseTo(0.5, 2);
   });
 
   test("capped at one", () => {
@@ -59,7 +76,7 @@ describe("threadFills", () => {
     const page0: TrackerPage = { index: 0, parts: [part(0, 100), part(1, 100)] };
     const page1: TrackerPage = { index: 1, parts: [part(1, 100), part(2, 100)] };
     const t = read(openPage(startTracker(0), page0, 0), 0, 20);
-    expect(threadFills(t, page0).fills[1]).toBeGreaterThan(0);
+    expect(threadFills(t, page0).fills[0]).toBeGreaterThan(0);
     expect(threadFills(t, page1).fills).toEqual([0, 0]);
   });
 

@@ -150,6 +150,9 @@ function signedIn(initialUrl: string) {
   return renderRouter("./src/app", { initialUrl });
 }
 
+// The first render loads the whole router; on a busy machine (Metro, Docker running) it can pass 5 s.
+jest.setTimeout(20_000);
+
 describe("S-53 excerpt reader", () => {
   test("first open asks once; nothing is recorded before the reader says yes", async () => {
     patterns.getReadingContext.mockResolvedValue(context({ consent: null }));

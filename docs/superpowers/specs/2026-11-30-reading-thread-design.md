@@ -43,7 +43,7 @@ The reading-pattern feature must stand out, both technically and visually. The a
 ### Reader thread (S-53, `excerpt-reader.tsx`)
 
 - Shown only when the session is recorded (phone app, reader opted in, recordable excerpt). Never on the web, never without consent.
-- A 1.5 dp Gold line in the left margin beside each visible paragraph part. Its filled height = the part's credited time / the part's expected time at the reader's pace (`expectedMs`), capped at full. Parts already read stay full.
+- A 1.5 dp Gold line in the left margin beside each visible paragraph part. The time counted on the page fills the parts **in reading order, top to bottom**: each part fills over its expected time at the reader's own pace (`expectedMs`: the median of pages read so far, 230 words a minute before the first page), and the next starts only when it is full (changed 2026-12-02 after testing: filling all parts at once by words did not match how people read). Display only; the session still splits a page's time by words. Parts already read stay full.
 - It advances once per tracker tick (1 s) and eases linearly over that second, so it creeps rather than jumps. While time is paused (background, face down, flat and untouched), it stops and dims to about 40%.
 - Decorative for screen readers (not announced). Explained in one line in the consent sheet and in Settings. Draft copy, pending review: "A thin gold line at the edge of the page shows the reading time being counted."
 - Reduced motion: no easing; it updates once a second.
