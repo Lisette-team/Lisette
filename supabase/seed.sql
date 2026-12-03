@@ -90,3 +90,12 @@ from (values
   ('d1000000-0000-4000-8000-000000000005', 'short_fiction'), ('d1000000-0000-4000-8000-000000000005', 'novella')
 ) c (call_id, code)
 join public.genres on genres.code = c.code;
+
+-- Profiles (03.2): the writer's self-reported portfolio, and a request from the publishing house
+-- that the writer can accept or decline on her profile.
+insert into public.portfolio_entries (author_id, kind, title, outlet, year) values
+  ('d0000000-0000-4000-8000-000000000012', 'magazine', 'Fereastra dinspre curte', 'Revista de Proză Scurtă', 2025),
+  ('d0000000-0000-4000-8000-000000000012', 'anthology', 'Orașul de sub zăpadă', 'Antologia debutanților', 2024);
+
+insert into public.author_publisher_associations (publisher_id, author_id) values
+  ('d0000000-0000-4000-8000-000000000001', 'd0000000-0000-4000-8000-000000000012');

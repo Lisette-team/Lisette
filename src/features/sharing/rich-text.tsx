@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Linking, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import RenderHtml from "react-native-render-html";
+import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
 
 import { WorkCover } from "@/features/manuscripts/work-cover";
 import { supabase } from "@/lib/supabase";
@@ -91,7 +92,8 @@ export function ExcerptImage({ textVersionId }: { textVersionId: string }) {
 // The PDF excerpt as a page from the book: which work and page, a large opening mark, the reading
 // face, and whether the text was found in the uploaded file. Shared by the composer and the feed.
 // A synopsis uses the same card, titled as a synopsis and without quote marks: it is not a quote.
-export function ExcerptFrame({ title, pages, verified = false, synopsis = false, children, footer }: { title?: string | null; pages?: string | null; verified?: boolean; synopsis?: boolean; children: ReactNode; footer?: ReactNode }) {
+// `clamp` keeps the whole frame but shows only that much of the text, fading out inside the frame.
+export function ExcerptFrame({ title, pages, verified = false, synopsis = false, children, footer, clamp }: { title?: string | null; pages?: string | null; verified?: boolean; synopsis?: boolean; children: ReactNode; footer?: ReactNode; clamp?: number }) {
   const { t } = useTranslation();
   return (
     <View style={frame.card}>
@@ -103,7 +105,20 @@ export function ExcerptFrame({ title, pages, verified = false, synopsis = false,
       </View>
       <FrameRule />
       {synopsis ? null : <Text style={frame.mark} accessibilityElementsHidden importantForAccessibility="no">„</Text>}
-      {children}
+      {clamp ? (
+        <View style={[frame.clamped, { maxHeight: clamp }]}>
+          {children}
+          <Svg style={frame.fade} width="100%" height={48} pointerEvents="none">
+            <Defs>
+              <LinearGradient id="excerptFade" x1="0" y1="0" x2="0" y2="1">
+                <Stop offset="0" stopColor={colors.surface} stopOpacity={0} />
+                <Stop offset="1" stopColor={colors.surface} stopOpacity={1} />
+              </LinearGradient>
+            </Defs>
+            <Rect width="100%" height="100%" fill="url(#excerptFade)" />
+          </Svg>
+        </View>
+      ) : children}
       {synopsis ? null : <Text style={frame.markEnd} accessibilityElementsHidden importantForAccessibility="no">”</Text>}
       {verified || footer ? (
         <View style={frame.footer}>
@@ -118,14 +133,14 @@ export function ExcerptFrame({ title, pages, verified = false, synopsis = false,
 // A post body in the feed or a preview: the comment as text, the excerpt in its frame. Older
 // excerpts kept their whole body as the excerpt, so a page range alone also means "excerpt".
 // A synopsis is the author's comment and the synopsis in its own card; older synopses are all synopsis.
-export function PostBody({ body, title, pageStart, pageEnd, verified, reading = false, synopsis = false }: { body: string; title?: string | null; pageStart?: number | null; pageEnd?: number | null; verified?: boolean; reading?: boolean; synopsis?: boolean }) {
+export function PostBody({ body, title, pageStart, pageEnd, verified, reading = false, synopsis = false, clamp, footer }: { body: string; title?: string | null; pageStart?: number | null; pageEnd?: number | null; verified?: boolean; reading?: boolean; synopsis?: boolean; clamp?: number; footer?: ReactNode }) {
   const split = splitExcerpt(body);
   const { comment, excerpt } = split.excerpt || (pageStart == null && !synopsis) ? split : { comment: "", excerpt: body };
   const pages = pageStart == null ? null : pageStart === pageEnd || pageEnd == null ? String(pageStart) : `${pageStart}–${pageEnd}`;
   return (
     <>
       {plainText(comment) ? <RichHtml value={comment} reading={reading && !excerpt} /> : null}
-      {plainText(excerpt) ? <ExcerptFrame title={title} pages={synopsis ? null : pages} verified={verified && !synopsis} synopsis={synopsis}><RichHtml value={excerpt} reading /></ExcerptFrame> : null}
+      {plainText(excerpt) ? <ExcerptFrame title={title} pages={synopsis ? null : pages} verified={verified && !synopsis} synopsis={synopsis} clamp={clamp} footer={footer}><RichHtml value={excerpt} reading /></ExcerptFrame> : null}
     </>
   );
 }
@@ -138,9 +153,13 @@ const frame = StyleSheet.create({
   pages: { fontFamily: fonts.uiSemiBold, fontSize: 12, color: colors.burgundy, backgroundColor: colors.primarySoft, borderRadius: radius.pill, paddingHorizontal: space.sm, paddingVertical: 2, overflow: "hidden" },
   // The Romanian opening mark sits low on a full line; negative margins pull its empty top and the
   // text below closer without clipping the glyph (a fixed height cut it into a closing mark).
-  mark: { fontFamily: fonts.heading, fontSize: 48, lineHeight: 48, color: colors.burgundy, marginTop: -space.md, marginBottom: -space.md },
-  markEnd: { alignSelf: "flex-end", fontFamily: fonts.heading, fontSize: 48, lineHeight: 48, height: 30, color: colors.burgundy },
+  // The opening mark rises towards the top of the frame and the closing mark drops towards its bottom,
+  // so both sit out at the frame's edges instead of crowding the text.
+  mark: { fontFamily: fonts.heading, fontSize: 48, lineHeight: 48, color: colors.burgundy, marginTop: -space.lg + space.xs, marginBottom: 0 },
+  markEnd: { alignSelf: "flex-end", fontFamily: fonts.heading, fontSize: 48, lineHeight: 48, height: 30, color: colors.burgundy, marginTop: space.xs, marginBottom: -space.sm },
   footer: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: space.sm, paddingTop: space.sm },
+  clamped: { overflow: "hidden" },
+  fade: { position: "absolute", left: 0, right: 0, bottom: 0 },
   verified: { flexDirection: "row", alignItems: "center", gap: 4 },
   verifiedText: { fontFamily: fonts.uiMedium, fontSize: 12, color: colors.burgundy },
 });

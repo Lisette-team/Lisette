@@ -168,7 +168,13 @@ export function Catalogue({ initialTab, selectable }: Props) {
   const languageList = (codes: string[]) => codes.map((code) => t(`submit.lang_${code}`)).join(", ");
   const chips = (...items: (Chip | false)[]) => items.filter((item): item is Chip => !!item && !!item.label);
 
+  // Browsing opens the publication's profile (S-13); while choosing calls to send to, the card
+  // narrows the list to that publication's calls instead.
   function openPublication(publication: CataloguePublisher) {
+    if (!selectable) {
+      router.push(`/account/${publication.id}`);
+      return;
+    }
     setPublisherName(publication.name);
     // No other publication's calls while this one's load.
     setCalls(null);
