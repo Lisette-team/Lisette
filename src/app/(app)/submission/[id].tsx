@@ -3,6 +3,7 @@ import { useCallback, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Modal, StyleSheet, Text, View } from "react-native";
 import { SharingRequests } from "@/features/sharing/requests";
+import { BetaApprovals } from "@/features/beta/approvals";
 import { useSession } from "@/features/account/session";
 import { downloadSubmissionFile } from "@/features/submissions/download";
 import { BookReader } from "@/features/manuscripts/book-reader";
@@ -43,7 +44,7 @@ export default function SubmissionDetail() {
  {!publisher && detail.version_label ? <Text style={styles.text}>{detail.version_label}</Text> : null}
  {!publisher ? <Text style={styles.text}>{detail.accepted_policy.sharing_policy === "author_controlled" ? t("submit.sharingAuthorControlled") : t("submit.sharingApproval", { publisher: detail.publisher_name })}</Text> : null}
  {!publisher && detail.evaluation ? <View><Text style={styles.title}>{t("publisher.saveEvaluation")}</Text>{[detail.evaluation.stood_out, detail.evaluation.could_improve, detail.evaluation.observations].filter(Boolean).map((v, i) => <Text key={i} style={styles.text}>{v}</Text>)}</View> : null}
- {detail.work_id ? <>{(!publisher || active) ? <Button label={publisher ? t("sharing.quoteManuscript") : t("sharing.shareWork")} variant="secondary" onPress={() => router.push({ pathname: "/create", params: { mode: "fragment", workId: detail.work_id, ...(publisher ? { submissionId: id } : {}) } })} /> : null}<SharingRequests workId={detail.work_id} submissionId={id} publisher={publisher} /></> : null}
+ {detail.work_id ? <>{(!publisher || active) ? <Button label={publisher ? t("sharing.quoteManuscript") : t("sharing.shareWork")} variant="secondary" onPress={() => router.push({ pathname: "/create", params: { mode: "fragment", workId: detail.work_id, ...(publisher ? { submissionId: id } : {}) } })} /> : null}<SharingRequests workId={detail.work_id} submissionId={id} publisher={publisher} />{publisher ? <BetaApprovals submissionId={id} /> : null}</> : null}
  {!publisher && active ? <Button label={t("manuscripts.withdraw")} variant="secondary" onPress={() => setConfirm(true)} /> : null}
  </> : null}
  <Dialog visible={confirm} title={t("manuscripts.withdraw")} message={t("manuscripts.withdrawConfirm")} confirmLabel={t("manuscripts.withdraw")} cancelLabel={t("common.cancel")} onCancel={() => setConfirm(false)} onConfirm={() => { setConfirm(false); void action("withdraw_submission", { submission_id: id }); }} />
