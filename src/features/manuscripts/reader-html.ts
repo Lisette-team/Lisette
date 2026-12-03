@@ -11,7 +11,25 @@ export const PDFJS = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/6.4.299";
 export const PDFJS_SRI = "sha384-QCvhu/UPp22U/TNLVbQNONL82ES2yY717GAiqP9VVu37Y7+m9VPKvadGx9XlFvcp";
 export const WORKER_SRI = "sha384-NfW/OTMWezITv4oaALvfH7MFLwzPxEvpySmDpoALa1mtTY8MC200l0ZNFD+SOlrM";
 
-export type ReaderMessage = { type: "loaded"; pages: number } | { type: "aspect"; ratio: number } | { type: "rendered" } | { type: "error"; status: number } | { type: "selection"; text: string; page: number } | { type: "pageSelection"; start: number; end: number } | { type: "prefs"; mode: "pages" | "text"; fontSize: number } | { type: "chrome"; visible: boolean };
+// PDF.js reads a page's text with `for await` over a ReadableStream; older WebKit (the iOS WebView)
+// has streams without async iteration, so getTextContent() throws there. Both reader pages add it
+// before loading PDF.js. Kept as source so the WebView runs it.
+export const STREAM_ITERATION_JS = `if (typeof ReadableStream !== "undefined" && !ReadableStream.prototype[Symbol.asyncIterator]) {
+  ReadableStream.prototype[Symbol.asyncIterator] = async function* () {
+    const reader = this.getReader();
+    try {
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) return;
+        yield value;
+      }
+    } finally {
+      reader.releaseLock();
+    }
+  };
+}`;
+
+export type ReaderMessage = { type: "loaded"; pages: number } | { type: "aspect"; ratio: number } | { type: "rendered" } | { type: "error"; status: number } | { type: "selection"; text: string; page: number } | { type: "pageSelection"; start: number; end: number } | { type: "prefs"; mode: "pages" | "text"; fontSize: number } | { type: "chrome"; visible: boolean } | { type: "textFailed"; detail: string };
 
 // Page picking keeps one contiguous range: a tap outside extends it, an end tap shrinks it (the
 // last page clears it), a middle tap ends the range there. Kept as source so the WebView runs it.
@@ -51,6 +69,7 @@ export function readerHtml(request: { url: string; token: string; apikey: string
 </style>
 </head><body oncontextmenu="${selection ? "" : "return false"}">
 <script type="module">
+  ${STREAM_ITERATION_JS}
   const config = ${config};
   const selectionMode = ${selection};
   const pageSelectionMode = ${pageSelection};
@@ -174,17 +193,18 @@ export function readerHtml(request: { url: string; token: string; apikey: string
 
 // Builds the viewer page for one version with a fresh access token. `book` (BookOptions as JSON, so
 // it stays one stable value) asks for the page-turning reader instead of the scrolling one.
-export function useReaderHtml(versionId: string, submissionId?: string, materialId?: string, selection = false, selectionLabel?: string, shareVersionId?: string, pageSelection = false, thumbnailPage?: number, book?: string): string | null {
+export function useReaderHtml(versionId: string, submissionId?: string, materialId?: string, selection = false, selectionLabel?: string, shareVersionId?: string, pageSelection = false, thumbnailPage?: number, book?: string, betaShareId?: string): string | null {
   const [html, setHtml] = useState<string | null>(null);
   useEffect(() => {
     let active = true;
     void gatewayRequest(versionId, submissionId, materialId).then((request) => {
-      const target = shareVersionId ? { ...request, body: { ...request.body, shareVersionId, versionId: "" } } : request;
+      // Beta pages: only the purpose and the share, so the gateway never sees a version to download.
+      const target = betaShareId ? { ...request, body: { purpose: "beta_read", betaShareId } } : shareVersionId ? { ...request, body: { ...request.body, shareVersionId, versionId: "" } } : request;
       if (active) setHtml(book ? bookHtml(target, JSON.parse(book) as BookOptions) : readerHtml(target, colors.paper, selection, selectionLabel, pageSelection, thumbnailPage));
     });
     return () => {
       active = false;
     };
-  }, [versionId, submissionId, materialId, selection, selectionLabel, shareVersionId, pageSelection, thumbnailPage, book]);
+  }, [versionId, submissionId, materialId, selection, selectionLabel, shareVersionId, pageSelection, thumbnailPage, book, betaShareId]);
   return html;
 }
