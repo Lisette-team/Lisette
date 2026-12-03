@@ -23,7 +23,8 @@ type Props = {
   accessibilityLabel?: string;
 };
 
-// One entry of a list, separated by a fine line, in the style of the v6 catalogue and profile screens.
+// One entry of a list, in the style of the v6 catalogue and profile screens. Rows are set apart by their
+// spacing and pressed state, not by lines, so long pages do not fill up with rules.
 export function ListRow({ title, subtitle, body, meta, onPress, selected, muted, right, ...a11y }: Props) {
   const content = (
     <>
@@ -59,9 +60,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: space.md,
-    paddingVertical: space.md,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.hairline,
+    paddingVertical: space.sm + space.xs,
   },
   pressed: { backgroundColor: colors.pressed },
   bar: { alignSelf: "stretch", width: 3, borderRadius: 2, backgroundColor: colors.burgundy },

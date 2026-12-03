@@ -4,7 +4,7 @@ import { StyleSheet, View } from "react-native";
 import { tints } from "./theme";
 
 // Default avatars from the v6 designs: the mascot with one of three accessories on a palette tint,
-// picked from the account ID so each account keeps the same one. Profile photos come with 03.2.
+// picked from the account ID so each account keeps the same one. A profile photo (03.2) replaces it.
 const VARIANTS = [
   require("../../assets/illustrations/semn-avatar-stea.svg"),
   require("../../assets/illustrations/semn-avatar-fular.svg"),
@@ -17,8 +17,19 @@ export function hash(id: string) {
   return value;
 }
 
-export function Avatar({ id, size = 44 }: { id: string; size?: number }) {
+export function Avatar({ id, size = 44, uri }: { id: string; size?: number; uri?: string | null }) {
   const value = hash(id);
+  if (uri) {
+    return (
+      <Image
+        source={{ uri }}
+        style={[styles.circle, { width: size, height: size, borderRadius: size / 2, backgroundColor: tints[value % tints.length] }]}
+        contentFit="cover"
+        accessibilityIgnoresInvertColors
+        accessible={false}
+      />
+    );
+  }
   return (
     <View
       style={[styles.circle, { width: size, height: size, borderRadius: size / 2, backgroundColor: tints[value % tints.length] }]}

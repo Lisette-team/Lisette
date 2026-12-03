@@ -9,6 +9,7 @@ import { SafeArea } from "./helpers/safe-area";
 const mockDeviceStorage = new Map<string, string>();
 let mockSupabase: FakeSupabase;
 
+jest.mock("@/features/manuscripts/pdf-reader", () => ({ PdfReader: () => null }));
 jest.mock("@/lib/storage", () => ({
   getItem: async (key: string) => mockDeviceStorage.get(key) ?? null,
   setItem: async (key: string, value: string) => void mockDeviceStorage.set(key, value),
@@ -113,19 +114,10 @@ describe("catalogue", () => {
     expect(screen.getByRole("button", { name: "Language: English" })).toBeOnTheScreen();
   });
 
-  test("a publication opens its own open calls", async () => {
+  test("a publication opens its profile", async () => {
     await fireEvent.press(await screen.findByRole("button", { name: /^Editura Pagina Albă/ }));
 
-    await waitFor(() => expect(filtersOf(api.listOpenCalls)).toMatchObject({ publisherId: "pub-1" }));
-    expect(screen.getByRole("tab", { name: "Open calls", selected: true })).toBeOnTheScreen();
-    expect(await screen.findByText("Calls from Editura Pagina Albă")).toBeOnTheScreen();
-  });
-
-  test("a publication with no open calls says so calmly", async () => {
-    api.listOpenCalls.mockResolvedValueOnce([]);
-    await fireEvent.press(await screen.findByRole("button", { name: /^Editura Pagina Albă/ }));
-
-    expect(await screen.findByText("Editura Pagina Albă isn't taking manuscripts right now.")).toBeOnTheScreen();
+    await waitFor(() => expect(screen).toHavePathname("/account/pub-1"));
   });
 
   test("a reader browses without checkboxes", async () => {
@@ -152,6 +144,29 @@ describe("catalogue in the composer", () => {
     ).toBe(true);
     await rntl.fireEvent.press(view.getByRole("checkbox", { name: /^Manuscrise de roman/ }));
     expect(onToggle).toHaveBeenCalledWith(expect.objectContaining({ id: "c2" }));
+  });
+
+  test("while choosing calls, a publication narrows the list to its own calls", async () => {
+    const view = await rntl.render(
+      <Catalogue initialTab="publications" selectable={{ selected: new Map(), onToggle: jest.fn() }} />,
+      { wrapper: SafeArea },
+    );
+
+    await rntl.fireEvent.press(await view.findByRole("button", { name: /^Editura Pagina Albă/ }));
+    await rntl.waitFor(() => expect(filtersOf(api.listOpenCalls)).toMatchObject({ publisherId: "pub-1" }));
+    expect(view.getByRole("tab", { name: "Open calls", selected: true })).toBeOnTheScreen();
+    expect(await view.findByText("Calls from Editura Pagina Albă")).toBeOnTheScreen();
+  });
+
+  test("a publication with no open calls says so calmly", async () => {
+    const view = await rntl.render(
+      <Catalogue initialTab="publications" selectable={{ selected: new Map(), onToggle: jest.fn() }} />,
+      { wrapper: SafeArea },
+    );
+    api.listOpenCalls.mockResolvedValueOnce([]);
+    await rntl.fireEvent.press(await view.findByRole("button", { name: /^Editura Pagina Albă/ }));
+
+    expect(await view.findByText("Editura Pagina Albă isn't taking manuscripts right now.")).toBeOnTheScreen();
   });
 
   test("tapping a call's row ticks it too, instead of opening the call", async () => {
