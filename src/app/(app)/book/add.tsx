@@ -1,3 +1,4 @@
+import { WorkCover } from "@/ui/work-cover";
 import { router, useLocalSearchParams } from "expo-router";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -16,7 +17,7 @@ import {
   type Shelf,
 } from "@/features/library/api";
 import { toIsbn13 } from "@/features/library/isbn";
-import { BookCover, SHELF_LABEL, ShelfChips, authorLine } from "@/features/library/parts";
+import { SHELF_LABEL, ShelfChips, authorLine } from "@/features/library/parts";
 import { Button } from "@/ui/button";
 import { Icon } from "@/ui/icon";
 import { ErrorText, Screen } from "@/ui/screen";
@@ -221,7 +222,7 @@ export default function AddBook() {
 
       {preview ? (
         <View style={styles.preview}>
-          <BookCover title={preview.title} width={72} />
+          <WorkCover title={preview.title} size={72} coverPath={book?.coverPath} />
           <View style={styles.previewText}>
             <Text style={styles.previewTitle}>{preview.title}</Text>
             <Text style={styles.muted}>
@@ -260,7 +261,7 @@ export default function AddBook() {
                     onPress={() => pick(match)}
                     style={styles.match}
                   >
-                    <BookCover title={match.title} width={44} />
+                    <WorkCover title={match.title} size={44} coverPath={match.coverPath} />
                     <View style={styles.previewText}>
                       <Text style={styles.matchTitle}>{match.title}</Text>
                       {by ? <Text style={styles.muted}>{by}</Text> : null}

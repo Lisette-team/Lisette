@@ -53,7 +53,7 @@ export function AuthorRow({
           <Text accessibilityRole="link" onPress={() => router.push(`/account/${post.accountId}`)}>{post.authorName}</Text>
           {post.shareKind && post.workTitle ? (
             <Text style={styles.action}>
-              {" "}{t(`sharing.shared_${post.shareKind}`)} <Text style={styles.workTitle}>{post.workTitle}</Text>
+              {" "}{t(`sharing.shared_${post.shareKind}`)} <Text style={styles.workTitle} accessibilityRole={post.workPageVisible ? "link" : undefined} onPress={post.workPageVisible && post.workId ? () => router.push(`/book/${post.workId}`) : undefined}>{post.workTitle}</Text>
             </Text>
           ) : null}
         </Text>
@@ -89,7 +89,7 @@ export function PostContent({ post, clamp, footer }: { post: PostCard; clamp?: n
       {post.workTitle && !post.shareKind ? (
         <View style={styles.linked}>
           <Icon name="book" color={colors.inkMuted} size={18} />
-          <Text style={styles.meta}>{t("community.linkedTo", { title: post.workTitle })}</Text>
+          <Text style={styles.meta} accessibilityRole={post.workPageVisible ? "link" : undefined} onPress={post.workPageVisible && post.workId ? () => router.push(`/book/${post.workId}`) : undefined}>{t("community.linkedTo", { title: post.workTitle })}</Text>
         </View>
       ) : null}
     </>

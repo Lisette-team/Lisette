@@ -51,7 +51,7 @@ export function Screen({ title, backLabel, action, children, footer, scrollRef, 
                 <Icon name="arrowLeft" color={colors.ink} size={28} />
               </Pressable>
             ) : null}
-            <Text accessibilityRole="header" style={titleStyle}>{title}</Text>
+            <Text accessibilityRole="header" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={titleStyle}>{title}</Text>
             {action}
           </TopBar>
         ) : null}
@@ -80,7 +80,7 @@ export function TopBar({ children }: { children: ReactNode }) {
   );
 }
 
-export const titleStyle = { flex: 1, fontFamily: fonts.heading, fontSize: 28, color: colors.ink } as const;
+export const titleStyle = { flex: 1, minWidth: 0, fontFamily: fonts.heading, fontSize: 28, color: colors.ink } as const;
 
 export function ErrorText({ children }: { children: ReactNode }) {
   return (

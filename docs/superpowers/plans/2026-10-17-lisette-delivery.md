@@ -59,6 +59,8 @@ None of these depends on another. "Touches" lists what is shared with other task
 | G3 Editor on web | the rich text editor of the composer does not run on web (AC-22) | screens S-51 | `src/features/sharing/` |
 | G4 Builds | EAS development profile and release APK installed on phone and tablet | 06.4 | `eas.json`, `app.json` |
 
+For 05.1: publisher accounts no longer have the Discover tab; the map needs a place for them.
+
 ### After their dependencies
 
 | Task | Needs | Spec | Touches |

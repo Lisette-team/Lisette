@@ -92,6 +92,14 @@ describe("ui kit", () => {
     expect(view.getByText("Pasul 2 din 4")).toBeOnTheScreen();
   });
 
+  test("screen titles stay on one line and shrink to fit", async () => {
+    const view = await render(<Screen title="A very long manuscript title"><></></Screen>, { wrapper: SafeArea });
+    const title = view.getByRole("header", { name: "A very long manuscript title" });
+    expect(title.props.numberOfLines).toBe(1);
+    expect(title.props.adjustsFontSizeToFit).toBe(true);
+    expect(title.props.minimumFontScale).toBeGreaterThan(0);
+  });
+
   test("a title header stays outside the scrolling content", async () => {
     const view = await render(<Screen title="Titlu"><></></Screen>, { wrapper: SafeArea });
 

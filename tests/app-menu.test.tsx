@@ -59,11 +59,11 @@ describe("app_menu", () => {
     await waitFor(() => expect(app.getPathname()).toBe("/profile"));
   });
 
-  test("a publication gets Home, Discover, Calls and Submissions, around the + button", async () => {
+  test("a publication gets Home, Authors, Calls and Submissions, around the + button", async () => {
     await signedIn(false, "/home", "publisher");
 
     expect(await screen.findByRole("tab", { name: "Calls" })).toBeOnTheScreen();
-    expect(tabNames()).toEqual(["Home", "Discover", "Calls", "Submissions"]);
+    expect(tabNames()).toEqual(["Home", "Authors", "Calls", "Submissions"]);
   });
 
   test("a publication's Profile offers no writer profile", async () => {
@@ -96,7 +96,7 @@ describe("wide_screen_shell", () => {
     mockWide = true;
     const app = await signedIn(false, "/home", "publisher");
 
-    await waitFor(() => expect(tabNames()).toEqual(["Home", "Discover", "Calls", "Submissions"]));
+    await waitFor(() => expect(tabNames()).toEqual(["Home", "Authors", "Calls", "Submissions"]));
     await fireEvent.press(screen.getByRole("tab", { name: "Calls" }));
     await waitFor(() => expect(app.getPathname()).toBe("/calls"));
   });

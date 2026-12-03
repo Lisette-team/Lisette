@@ -19,3 +19,29 @@ test("the version tree shows the work once and opens the chosen branch", async (
   await fireEvent.press(screen.getByRole("button", { name: /Version 2 · 4 p/ }));
   expect(mockPush).toHaveBeenCalledWith({ pathname: "/reader/[versionId]", params: { versionId: "v2", title: "Roman" } });
 });
+test("the manuscript has a tappable large cover and an edit book page action", async () => {
+  await render(<Detail />);
+  expect(await screen.findByRole("button", { name: "Change cover" })).toBeOnTheScreen();
+  await fireEvent.press(screen.getByRole("button", { name: "Edit book page" }));
+  expect(mockPush).toHaveBeenCalledWith("/book/work");
+});
+test("unpublished manuscript shows four equal icon actions with short visible labels", async () => {
+  await render(<Detail />);
+  expect(await screen.findByText("New version")).toBeOnTheScreen();
+  expect(screen.getByText("Send")).toBeOnTheScreen();
+  expect(screen.getByText("Book page")).toBeOnTheScreen();
+  expect(screen.getByText("Beta-readers")).toBeOnTheScreen();
+  expect(screen.getAllByTestId("manuscript-action")).toHaveLength(4);
+});
+test("the beta-readers action opens the work's beta screen", async () => {
+  await render(<Detail />);
+  await fireEvent.press(await screen.findByRole("button", { name: "Beta-readers" }));
+  expect(mockPush).toHaveBeenCalledWith({ pathname: "/beta/[workId]", params: { workId: "work", title: "Roman" } });
+});
+test("published manuscript omits the send action", async () => {
+  mockApi.listWorks.mockResolvedValueOnce([{ id: "work", title: "Roman", is_published: true, is_starred: false, main_version_id: null, versions: [] }]);
+  await render(<Detail />);
+  expect(await screen.findByText("New version")).toBeOnTheScreen();
+  expect(screen.queryByRole("button", { name: "Send to publications" })).toBeNull();
+  expect(screen.getAllByTestId("manuscript-action")).toHaveLength(3);
+});

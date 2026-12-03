@@ -27,6 +27,7 @@ export type PostCard = {
   pageEnd?: number | null;
   workId: string | null;
   workTitle: string | null;
+  workPageVisible?: boolean;
   images: string[];
   reactions: Partial<Record<ReactionKind, number>>;
   myReaction: ReactionKind | null;

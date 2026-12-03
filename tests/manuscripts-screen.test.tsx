@@ -24,9 +24,13 @@ test("starred and unstarred works use the same compact rows", async () => {
   expect(screen.queryByText("Version 1 · PDF")).toBeNull();
   expect(screen.queryByRole("button", { name: "Upload a new version" })).toBeNull();
   expect(screen.getAllByText(i18n.t("manuscripts.privacyBanner"))).toHaveLength(1);
-  expect(screen.getAllByRole("button", { name: "Send to publications" })).toHaveLength(2);
+  expect(screen.queryByRole("button", { name: "Send to publications" })).toBeNull();
 });
-test("send buttons open the main version or the work-specific chooser", async () => { await render(<Manuscripts />); await screen.findByText("First"); const buttons = screen.getAllByRole("button", { name: "Send to publications" }); await fireEvent.press(buttons[0]); await fireEvent.press(buttons[1]); expect(mockPush).toHaveBeenNthCalledWith(1, "/submit/First-v"); expect(mockPush).toHaveBeenNthCalledWith(2, "/submit/choose?workId=Second"); });
+test("manuscript rows open their detail pages", async () => {
+  await render(<Manuscripts />);
+  await fireEvent.press(await screen.findByRole("button", { name: "First" }));
+  expect(mockPush).toHaveBeenCalledWith("/manuscript/First");
+});
 test("starring reorders the same compact rows without adding featured actions", async () => {
   mockApi.listWorks.mockResolvedValueOnce([work("Second", false, false), work("First", false, false)]).mockResolvedValueOnce([work("Second", false, false), work("First", true, false)]);
   await render(<Manuscripts />);
@@ -36,5 +40,5 @@ test("starring reorders the same compact rows without adding featured actions", 
   await waitFor(() => expect(mockApi.setStarred).toHaveBeenCalledWith("First", true));
   await waitFor(() => expect(JSON.stringify(screen.toJSON()).indexOf("First")).toBeLessThan(JSON.stringify(screen.toJSON()).indexOf("Second")));
   expect(screen.queryByRole("button", { name: "Upload a new version" })).toBeNull();
-  expect(screen.getAllByRole("button", { name: "Send to publications" })).toHaveLength(2);
+  expect(screen.queryByRole("button", { name: "Send to publications" })).toBeNull();
 });

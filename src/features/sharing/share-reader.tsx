@@ -3,7 +3,7 @@ import { Modal, Pressable, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { BookReader } from "@/features/manuscripts/book-reader";
-import { WorkCover } from "@/features/manuscripts/work-cover";
+import { WorkCover } from "@/ui/work-cover";
 import { FrameOrnaments, FrameRule, framed } from "@/ui/frame-ornaments";
 import { Icon } from "@/ui/icon";
 import { colors, fonts, space } from "@/ui/theme";

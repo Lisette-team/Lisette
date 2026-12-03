@@ -146,6 +146,12 @@ erDiagram
 | `submission_inbox` | `submission_id` PK, `opened_at` | Publisher-only timestamp; set by the gateway on the first successful manuscript opening. `author_submission_opened()` returns only the opened boolean for the caller’s own submissions (2026-11-18). |
 | `evaluations` | `id`, `submission_id` unique, `history_id` unique null, `stood_out`, `could_improve`, `observations`, `created_at` | Private to author and recipient. At least one non-empty field, at most 2000 characters total. Editable by the recipient until withdrawal, including after rejection and selection. |
 
+- `get_work_connections(work_id)` returns the visible book page, an empty events array and up to 40 newest posts and published shares permitted to the caller, including followers-only shares for followers.
+- `update_work_page(work_id, description)` edits an owner's description.
+- `set_work_visibility(work_id, visibility)` changes an owner's work visibility without deleting entries.
+- `set_work_cover(work_id, path)` sets an owner's existing public-media cover or clears it.
+- `publisher_authors()` lists the approved caller's confirmed authors and public shared works.
+
 `submission_detail(submission_id)` returns submission details only to its author or recipient, including an opened boolean but never the timestamp. Material storage paths are not returned.
 
 **Access to the PDF** is computed, not stored: the owner always; the recipient publisher for `submitted`/`in_review`/`selected` (read and download) and `on_hold` (read only); nobody else. Withdrawal or rejection removes access because the status changed; no grant rows to clean up.
@@ -213,8 +219,8 @@ erDiagram
 | Table | Key columns | Notes |
 |---|---|---|
 | `library_entries` | `user_id`, `work_id` (PK both), `shelf`, `is_public` default false, `is_inspiration` default false, `added_at`, `updated_at` | Private by default; public per entry, only for a public work. Others see an entry only when it is public and no block exists either way. Inspirations are entries the author marks. Removing an entry never deletes the work. Public entries of followed accounts feed "What the authors you follow are reading" (04.1). No followers-only visibility (open question). |
-| `ratings` | `user_id`, `work_id` (PK both), `value smallint` check 1–5 | No average exposed anywhere. |
-| `reviews` | `id`, `user_id`, `work_id`, `body`, `created_at`, `updated_at`, `hidden_at`; unique (`user_id`, `work_id`) | Public, reportable, follows blocks. |
+| `ratings` | `user_id`, `work_id` (PK both), `value smallint` check 1–5 | Individual ratings are visible to others only beside a review; authors cannot rate their own book. From five ratings, show the average and per-star percentages. |
+| `reviews` | `id`, `user_id`, `work_id`, `body`, `created_at`, `updated_at`, `hidden_at`; unique (`user_id`, `work_id`) | Public, reportable, follows blocks; authors cannot review their own book. |
 | `events` | `id`, `creator_id` → `accounts`, `title`, `description`, `starts_at`, `ends_at`, `timezone`, `venue`, `location geography`, `registration_url`, `cancelled_at`, `hidden_at` | Cancelled events keep their page. |
 | `event_participants` | `event_id`, `account_id` (PK both), `status` (`link_status`) | Creator row is `confirmed`; others are public only once `confirmed`. |
 | `event_works` | `event_id`, `work_id` (PK both) | Drives "events about this book". |
@@ -228,6 +234,8 @@ erDiagram
 | `reports` | `id`, `reporter_id`, `target_type` (`profile`, `publisher`, `post`, `excerpt`, `comment`, `review`, `event`, `discovery`), `target_id`, `reason`, `details`, `status`, `created_at` | Polymorphic target; resolved by admins only. |
 | `moderation_actions` | `id`, `report_id` null, `admin_id`, `action` (`dismiss`/`hide`/`suspend`/`remove`), `target_type`, `target_id`, `note`, `created_at` | Audit trail. Admin rights never include the manuscript gateway. |
 | `account_deletion_requests` | `account_id` PK, `requested_at`, `status` | Queue only; retention rules are undecided. |
+
+Functions (04.3): `can_review_work(work_id)` checks eligibility; `set_rating(work_id, value)` saves or clears a rating; `upsert_review(work_id, body)` saves a review; `delete_review(work_id)` deletes the caller’s review; `work_reviews(work_id)` returns visible reviews and the caller’s own state.
 
 ## 9. Storage buckets
 

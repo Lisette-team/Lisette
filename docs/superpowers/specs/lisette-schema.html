@@ -224,6 +224,8 @@ body.panel-open main { padding-bottom: 46vh; }
       <div class="log-box">
         <h3>Ce s-a schimbat</h3>
         <ol>
+          <li><span class="date">Task 04.3</span><br>Recenzii și note individuale pentru cărți publicate; autorii nu își recenzează cărțile, iar notele apar altora numai lângă o recenzie. De la cinci note apar media și distribuția procentuală pe stele.</li>
+          <li><span class="date">Task 04.2</span><br>Pagina cărții folosește funcții pentru conexiunile vizibile și editarea operei proprii; publicațiile aprobate își văd autorii confirmați. Intrările din bibliotecile altor persoane pentru o operă privată rămân ascunse, fără a fi șterse; postările și fragmentele publicate apar împreună, în ordinea celor mai recente, conform publicului ales; urmăritorii văd și conținutul pentru urmăritori, fără acces la pagina privată a operei. Fără tabele sau coloane noi.</li>
           <li><span class="date">Task 03.4</span><br>Beta-cititori: <code>beta_shares</code> primește <code>created_at</code> și <code>activated_at</code>; <code>beta_share_readers</code> primește <code>created_at</code>; <code>sharing_requests.beta_share_id</code> are acum cheie externă și e unic. O distribuire beta cere aceleași aprobări ca un fragment și se activează singură când vine ultima aprobare sau se încheie ultima trimitere care o restricționa; abia atunci fiecare cititor primește un eveniment <code>beta_shared</code> în aplicație. Gateway-ul generează PDF-ul cu paginile alese și îl servește doar cu scopul <code>beta_read</code>, fără descărcare. Funcții: <code>create_beta_share</code>, <code>respond_beta_invite</code>, <code>revoke_beta_share</code>, <code>can_read_beta_share</code>, <code>beta_workspace</code>, <code>beta_invitations</code>, <code>beta_approval_requests</code>.</li>
           <li><span class="date">Task 03.2</span><br>Tabelele <code>portfolio_entries</code> și <code>author_publisher_associations</code> se scriu doar prin funcții. Anul unei apariții e între 1800 și anul curent, iar o apariție poate trimite doar la o operă publică. O publicație care cere din nou o asociere primește aceeași cerere, deci un autor care a refuzat nu e întrebat iar. Autorul își poate arăta sau ascunde proiectele în Work in progress cu <code>set_work_visibility</code>. Fără coloane noi.</li>
           <li><span class="date">Versiunea 18</span><br>Textul este HTML, cu limite pe textul vizibil; <code>text_versions.image_path</code> păstrează imaginea versiunii exacte în bucketul privat <code>excerpt-images</code>. Accesul folosește un URL semnat valabil 300 de secunde. Paginile distribuite pot include o imagine opțională.</li>
@@ -248,6 +250,7 @@ body.panel-open main { padding-bottom: 46vh; }
       <div class="log-box">
         <h3>Decis de voi</h3>
         <ul>
+          <li>Din 23 noiembrie 2026, media și distribuția procentuală a notelor apar de la cinci note; nota individuală rămâne vizibilă altora numai lângă recenzie.</li>
           <li>Postările și fragmentele folosesc HTML cu p, br, strong, em, u, s, blockquote, ul, ol, li, h3 și a; aplicația afișează textul nativ. Limitele sunt 3 000 și 10 000 de caractere vizibile, iar HTML-ul brut are cel mult de trei ori limita.</li>
           <li>O postare, un fragment sau un sinopsis are cel mult o imagine; paginile distribuite nu au imagine. Schimbarea imaginii creează o versiune nouă care necesită o nouă aprobare.</li>
           <li>Compozitorul oferă Post și Fragment; pentru fragment autorul alege manuscrisul propriu sau cartea publicată cu autor confirmat, tipul și publicul. Textul poate fi selectat din PDF sau introdus manual.</li>
@@ -265,6 +268,9 @@ body.panel-open main { padding-bottom: 46vh; }
           <li>Publicația poate distribui citate ca preview din cărțile ei publicate sau din manuscrise primite, cu acordul autorului pe textul exact.</li>
           <li>La adăugarea manuală a unei cărți, aplicația întreabă „Aceasta e cartea?” și arată cărțile asemănătoare; nu unește nimic automat.</li>
           <li>Apelurile: un singur tip, fără <code>kind</code>; apel fără dată de încheiere = mereu deschis; criteriile pe apel; genurile profilului separat.</li>
+          <li>Pagina cărții (04.2) se vede doar pentru operele publice și pentru proprietar. Autorul își editează titlul, descrierea, coperta și vizibilitatea proiectelor proprii; cărțile din catalog nu se editează.</li>
+          <li>Fragmentele și postările legate de un proiect privat rămân vizibile după publicul ales; titlul lor nu duce la pagina cărții cât timp proiectul e privat.</li>
+          <li>Publicațiile au fila Autori în locul lui Descoperă: autorii cu cărți publice confirmate în ambele legături (<code>work_authors</code>, <code>work_publishers</code>).</li>
           <li>Pagina cărții arată editura de pe Lisette (cu link) când legătura din <code>work_publishers</code> e confirmată; altfel numele din <code>publisher_name</code>, ca text simplu.</li>
           <li>Canalele unei notificări sunt o listă fixă: <code>in_app</code>, <code>email</code>.</li>
           <li>Aprobarea unei publicații cere mereu metoda de verificare.</li>
@@ -292,6 +298,7 @@ body.panel-open main { padding-bottom: 46vh; }
       <div class="log-box todo">
         <h3>Decis de mine, de confirmat</h3>
         <ol>
+          <li>Pagina cărții arată cel mult 20 de fragmente și 20 de postări, cele mai noi primele; fragmentele doar pentru urmăritori nu apar pe ea.</li>
           <li>La distribuire, decizia este definitivă pentru cerere; o repetare identică nu produce un eveniment nou. Publicarea se face explicit după verificarea tuturor trimiterilor active, iar textul modificat are o cerere nouă.</li>
           <li>Un apel publicat se poate edita până e anulat; trimiterile deja făcute păstrează regulile acceptate atunci (<code>accepted_policy</code>).</li>
           <li>După retragere sau respingere, publicația nu mai vede materialele trimiterii; autorul le vede în continuare.</li>
@@ -421,10 +428,10 @@ const TABLES = [
     "isbn?|text|unic; ISBN-13 (13 cifre, începe cu 978 sau 979), validat cu cifra de control; îl scrie doar serverul (căutarea ISBN), niciodată aplicația", "author_names|text[]|numele autorilor din catalog; implicit {}; inclus în căutarea „Aceasta e cartea?”", "publisher_name?|text|numele editurii din catalog; afișat ca text simplu când editura nu are o legătură confirmată în work_publishers (de exemplu, nu e pe Lisette)",
     "language?|text|cod ISO 639-1, ex. ro", "genre_id>genres?|uuid|", "cover_path?|text|copertă în public-media",
     "visibility|work_visibility|implicit private; cărțile din catalog (isbn_lookup, manual) se creează public, cu is_published = true", "source|work_source|", "external_id?|text|ID-ul din Open Library", ...TSU],
-    "ISBN unic: o carte cu ISBN apare o singură dată. La adăugarea manuală, aplicația arată întâi cărțile asemănătoare („Aceasta e cartea?”); persoana alege una sau creează una nouă. Cărțile nu se unesc niciodată automat."),
+    "Pagina cărții arată doar opere publice sau proprii; autorul își poate edita titlul, descrierea, coperta și vizibilitatea. ISBN unic: o carte cu ISBN apare o singură dată. La adăugarea manuală, aplicația arată întâi cărțile asemănătoare („Aceasta e cartea?”); persoana alege una sau creează una nouă. Cărțile nu se unesc niciodată automat."),
   T("works", "work_authors", "public", "Legătura dintre o operă și autorii ei de pe Lisette. Nu se ghicește automat.", [
     "work_id*>works|uuid|", "author_id*>profiles|uuid|", "status|link_status|confirmed automat pentru propria operă; altfel pending"]),
-  T("works", "work_publishers", "public", "Legătura dintre o operă și publicația care a publicat-o. Publică doar când e confirmată.", [
+  T("works", "work_publishers", "public", "Legătura dintre o operă și publicația care a publicat-o. Publică doar când e confirmată; pagina cărții cere și aprobarea publicației, iar lista de autori include doar opere publice cu ambele legături confirmate.", [
     "work_id*>works|uuid|", "publisher_id*>publishers|uuid|", "status|link_status|implicit pending"]),
   T("works", "portfolio_entries", "public", "Secțiunea Publicații de pe profilul autorului: cărți, apariții în reviste și ziare, antologii. Le adaugă autorul singur, fără verificare; din ele se construiește și „Recently published”.", [
     "id*|uuid|", "author_id>profiles|uuid|", "kind|portfolio_kind|", "title|text|1–200 caractere", "outlet?|text|numele revistei, ziarului sau editurii; max 200",
@@ -517,9 +524,9 @@ const TABLES = [
   T("library", "library_entries", "setari", "O carte în biblioteca cuiva, pe un raft. Privată până o faci publică.", [
     "user_id*>profiles|uuid|", "work_id*>works|uuid|", "shelf|shelf|implicit to_read", "is_public|boolean|implicit false; doar pentru o operă publică; ascuns între conturi blocate",
     "is_inspiration|boolean|implicit false; apare la Inspirații pe profilul de autor", "added_at|timestamptz|implicit now()", "updated_at|timestamptz|"]),
-  T("library", "ratings", "public", "Nota. Una per persoană per carte. Nu se afișează medie.", [
+  T("library", "ratings", "public", "Nota. Una per persoană per carte; vizibilă altora doar lângă recenzie. Autorii nu își notează propria carte. De la cinci note apar media și distribuția procentuală pe stele.", [
     "user_id*>profiles|uuid|", "work_id*>works|uuid|doar opere cu is_published = true", "value|smallint|număr întreg de la 1 la 5", "updated_at|timestamptz|"]),
-  T("library", "reviews", "public", "Recenzia. Una per persoană per carte; poate fi raportată.", [
+  T("library", "reviews", "public", "Recenzia. Una per persoană per carte; autorii nu își recenzează propria carte; poate fi raportată.", [
     "id*|uuid|", "user_id>profiles|uuid|", "work_id>works|uuid|doar opere publicate", "body|text|1–5000 caractere (propunere)", ...TSU, "hidden_at?|timestamptz|"],
     "Unic: (user_id, work_id)."),
 

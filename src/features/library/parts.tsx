@@ -3,7 +3,7 @@ import type React from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
 import { Icon } from "@/ui/icon";
-import { colors, fonts, radius, space, tints } from "@/ui/theme";
+import { colors, fonts, radius, space } from "@/ui/theme";
 
 import { SHELVES, type Shelf } from "./api";
 
@@ -49,29 +49,6 @@ export function PrivacyBanner() {
     <View style={styles.banner}>
       <Icon name="lock" color={colors.burgundy} size={22} />
       <Text style={styles.bannerText}>{t("library.privateBanner")}</Text>
-    </View>
-  );
-}
-
-// A small cover drawn from the title's first letter, until covers exist (v6 S-60 list).
-const COVERS = [
-  { fill: colors.surfaceMuted, line: colors.burgundy, text: colors.ink },
-  { fill: tints[0], line: colors.burgundy, text: colors.ink },
-  { fill: colors.burgundy, line: colors.gold, text: colors.paper },
-  { fill: tints[1], line: colors.burgundy, text: colors.ink },
-];
-
-export function BookCover({ title, width = 52 }: { title: string; width?: number }) {
-  const look = COVERS[hash(title) % COVERS.length];
-  const height = Math.round(width * 1.4);
-  return (
-    <View style={[styles.cover, { width, height, backgroundColor: look.fill }]}>
-      <View style={[styles.coverFrame, { borderColor: look.line }]}>
-        <Text style={[styles.coverLetter, { color: look.text, fontSize: width * 0.42 }]}>
-          {title.trim().charAt(0).toUpperCase()}
-        </Text>
-        <Text style={[styles.coverStar, { color: look.line }]}>✦</Text>
-      </View>
     </View>
   );
 }
@@ -210,10 +187,6 @@ const styles = StyleSheet.create({
     backgroundColor: colors.goldSoft,
   },
   bannerText: { flex: 1, fontFamily: fonts.ui, fontSize: 15, lineHeight: 22, color: colors.ink },
-  cover: { borderRadius: 4, padding: 3 },
-  coverFrame: { flex: 1, alignItems: "center", justifyContent: "space-between", borderWidth: 1, borderTopWidth: 3, paddingVertical: 2 },
-  coverLetter: { fontFamily: fonts.heading },
-  coverStar: { fontSize: 8 },
   shelf: { borderRadius: radius.card, backgroundColor: colors.surfaceMuted, paddingTop: space.lg, overflow: "hidden" },
   spines: { flexDirection: "row", alignItems: "flex-end", gap: 4, paddingHorizontal: space.lg },
   spine: { borderTopLeftRadius: 4, borderTopRightRadius: 4, overflow: "hidden" },
