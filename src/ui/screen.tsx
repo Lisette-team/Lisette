@@ -14,6 +14,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 
 import { blurEditorsOutside } from "./editor-focus";
 import { Icon } from "./icon";
+import { useColumn } from "./layout";
 import { colors, contentMaxWidth, fonts, gutter, space } from "./theme";
 
 type Props = {
@@ -35,12 +36,13 @@ export const InTabsContext = createContext(false);
 
 export function Screen({ title, backLabel, action, children, footer, scrollRef, pinFooter = false }: Props) {
   const inTabs = useContext(InTabsContext);
+  const column = useColumn();
   return (
     <SafeAreaView style={styles.safeArea} edges={inTabs ? ["top", "left", "right"] : undefined}>
       {/* Android draws edge to edge, so the window no longer shrinks for the keyboard: make room here. */}
       <KeyboardAvoidingView style={styles.fill} behavior={Platform.OS === "web" ? undefined : "padding"}>
         {title ? (
-          <TopBar>
+          <TopBar column={column}>
             {backLabel && router.canGoBack() ? (
               <Pressable
                 accessibilityRole="button"
@@ -56,14 +58,14 @@ export function Screen({ title, backLabel, action, children, footer, scrollRef, 
           </TopBar>
         ) : null}
         <ScrollView ref={scrollRef} contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled" onTouchStart={(event) => blurEditorsOutside(event.nativeEvent.pageX, event.nativeEvent.pageY)}>
-          <View style={styles.column}>
+          <View style={[styles.column, column]}>
             <View style={styles.body}>{children}</View>
             {footer && !pinFooter ? <View testID="screen-footer" style={styles.footer}>{footer}</View> : null}
           </View>
         </ScrollView>
         {footer && pinFooter ? (
           <View testID="screen-footer" style={styles.pinned}>
-            <View style={styles.pinnedColumn}>{footer}</View>
+            <View style={[styles.pinnedColumn, column]}>{footer}</View>
           </View>
         ) : null}
       </KeyboardAvoidingView>
@@ -72,10 +74,11 @@ export function Screen({ title, backLabel, action, children, footer, scrollRef, 
   );
 }
 
-export function TopBar({ children }: { children: ReactNode }) {
+export function TopBar({ children, column }: { children: ReactNode; column?: { maxWidth: number; paddingHorizontal: number } }) {
+  const own = useColumn();
   return (
     <View testID="screen-header" style={styles.topBar}>
-      <View style={styles.topBarColumn}>{children}</View>
+      <View style={[styles.topBarColumn, column ?? own]}>{children}</View>
     </View>
   );
 }

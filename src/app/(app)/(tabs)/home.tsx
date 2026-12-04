@@ -21,7 +21,7 @@ import { FeedCard } from "@/features/community/post-card";
 import { Avatar } from "@/ui/avatar";
 import { Button } from "@/ui/button";
 import { Icon, type IconName } from "@/ui/icon";
-import { useWide } from "@/ui/layout";
+import { useColumn, useWide } from "@/ui/layout";
 import { ErrorText, TopBar } from "@/ui/screen";
 import { colors, contentMaxWidth, fonts, gutter, radius, space } from "@/ui/theme";
 
@@ -53,6 +53,7 @@ export default function Home() {
   const [error, setError] = useState<string | null>(null);
   const part = partOfDay(new Date().getHours());
   const wide = useWide();
+  const column = useColumn();
 
   // Reloaded on every visit, so a new post or follow shows up when coming back.
   useFocusEffect(
@@ -142,7 +143,7 @@ export default function Home() {
           accessibilityIgnoresInvertColors
         />
 
-        <View style={styles.column}>
+        <View style={[styles.column, column]}>
           {empty ? (
             <View style={styles.empty}>
               <Image source={ASLEEP} style={styles.asleep} contentFit="contain" accessibilityIgnoresInvertColors />
