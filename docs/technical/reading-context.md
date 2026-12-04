@@ -14,7 +14,7 @@ Excerpts open in a paged reader (S-53). Reading patterns are built from per-page
   - the app is in the background, the screen is off or the screen is unfocused (leaving the screen ends the session);
   - the phone lies face down (gravity along -z, mean z at or below -0.8 g from the motion source);
   - the phone lies flat face up (mean z at or above 0.9 g) with no touch for longer than the page's expected time = the page's words / the reader's running median pace over pages read so far in the session, 230 words a minute until there is a pace. Turning a page counts as a touch.
-- A page's active time is split between its paragraph parts by word count. The tracker accepts an optional weight per part for a later camera estimate (not built).
+- A page's active time is split between its paragraph parts by word count. The tracker accepts an optional weight per part; the front camera gaze estimate supplies it (being built, see the last section).
 - Rereads: going back to an earlier page, or returning to a page already viewed, adds one revisit to each paragraph shown for at least 1 s that had already earned time.
 - Stop segment = the last paragraph reached, or null when the last page was reached. Sessions under 5 s of active time are not sent.
 - Context is kept per page: each page keeps the dominant noise level and motion from the per-second samples taken while time counted, or null.
@@ -60,13 +60,13 @@ On a real Android phone, with the noise level allowed:
 5. Check that motion reads still on a table and moving while walking.
 6. Refuse the microphone: the session is still recorded, with noise empty.
 
-Record the outcome in `docs/testing/devices.md` (created by 05.3).
+Record the outcome in `docs/testing/devices.md` (created with the gaze tests; 05.3 adds its rows).
 
 ## Front camera gaze: verification before building
 
-Requirements: "Front camera gaze (confirmed 2026-11-23, optional)". Separate, explicit, revocable consent, readers aged 16 or over; frames, gaze points and calibration stay on the phone and are discarded; only the per-paragraph totals are stored, with a marker that the session used the camera; no face detected pauses timing. It refines reading patterns; it does not measure anything else. **Nothing is built.** The rule is: build it only after a prototype shows that the estimate reliably tells text zones apart on the test devices; a DPIA comes before public release.
+Requirements: "Front camera gaze (confirmed 2026-11-23, optional)". Separate, explicit, revocable consent, readers aged 16 or over; frames and gaze points stay on the phone and are discarded; the calibration stays only on the phone and is deleted on withdrawal or after 30 days (one per orientation); only the per-paragraph totals are stored, with a marker that the session used the camera; no face detected pauses timing. It refines reading patterns; it does not measure anything else. The rule was: build it only after a prototype shows that the estimate reliably tells text zones apart on the test devices. The prototype did (2026-12-03, results below), so the feature is being built: design in `docs/superpowers/specs/2026-12-03-front-camera-gaze-design.md`, tasks in `docs/superpowers/plans/2026-12-03-front-camera-gaze.md`. A DPIA still comes before public release. The sections below are the research from 2026-11-30; parts that the prototype replaced are marked **Dropped**.
 
-Findings (2026-11-30), from package registries, READMEs, the VisionCamera docs and the model cards. "Checked" means read in a source or in the model file itself; "inferred" means reasoned from the sources and still to be confirmed on a phone.
+Findings (2026-11-30, before the prototype), from package registries, READMEs, the VisionCamera docs and the model cards. "Checked" means read in a source or in the model file itself; "inferred" means reasoned from the sources and still to be confirmed on a phone.
 
 ### Camera frames
 
@@ -78,7 +78,7 @@ Findings (2026-11-30), from package registries, READMEs, the VisionCamera docs a
 - VisionCamera v5 needs `react-native-nitro-modules` (>= 0.37.2; latest 0.37.2) and `react-native-nitro-image` (0.15.2) (checked on npm). It has **no Expo config plugin**; the docs add permissions in `app.json` and run prebuild (checked). The app already gets `CAMERA` on Android from the `expo-camera` plugin.
 - `react-native-worklets` 0.13.0 is already in `node_modules` (pulled in by Reanimated and Expo Router) and is the version Expo SDK 58 pins in `bundledNativeModules.json` (checked). `react-native-vision-camera-worklets` accepts any version (`*`) but is developed against 0.9.1, and VisionCamera against React Native 0.85.3; this app runs 0.88.0. Compatibility with 0.88 is **inferred, not proven**.
 - Frames arrive in the sensor's orientation with `orientation` and `isMirrored` metadata; the camera does not rotate them unless `enablePhysicalBufferRotation` is set (checked). Front camera frames must be un-mirrored consistently before cropping an eye.
-- `react-native-vision-camera-resizer` 5.2.5 converts a frame to RGB at a set size on the GPU (Vulkan on Android, needs Android 8+; `isResizerAvailable()` for a fallback), with `float32` values 0 to 1 and `interleaved` (NHWC) layout (checked). It resizes **the whole frame only**: `resize(frame)` takes no crop region (checked in `Resizer.nitro.ts`). Face and eye crops must be cut on the CPU from a small resized frame (inferred).
+- **Dropped:** `react-native-vision-camera-resizer` 5.2.5 converts a frame to RGB at a set size on the GPU (Vulkan on Android, needs Android 8+; `isResizerAvailable()` for a fallback), with `float32` values 0 to 1 and `interleaved` (NHWC) layout (checked). It resizes **the whole frame only**: `resize(frame)` takes no crop region (checked in `Resizer.nitro.ts`). Face and eye crops must be cut on the CPU from a small resized frame (inferred). Removed on 2026-12-02: its Android library needs minSdk 26 (the app has 24), which failed the first EAS build, and the prototype does not need it: it asks VisionCamera for `rgb` frames and does the crops itself.
 
 ### Running `.tflite`
 
@@ -105,7 +105,9 @@ Findings (2026-11-30), from package registries, READMEs, the VisionCamera docs a
 | C. `react-native-vision-camera-face-detector` 2.1.0 (ML Kit, MIT, peer VisionCamera >= 5.0.10) | **No.** ML Kit gives 16 contour points per eye and an eye landmark; its docs do not mention iris or pupil (checked). | Current, v5 compatible (checked). | Enough to cut an eye box for the gaze model, not for an iris baseline. Second fallback. |
 | D. `react-native-mediapipe` 0.6.0 (last release 2024-12) | Face landmarks | Built on VisionCamera v4 and `react-native-worklets-core` (checked in its `package.json`). | No: not compatible with VisionCamera v5 (inferred). |
 
-### GazeInceptionLite
+### GazeInceptionLite (dropped after test 1)
+
+**Dropped (2026-12-03).** On real eyes it scored 70/28/31% for 2/3/4 zones with a 5-point calibration (test 1, below), no better than the geometric baseline and near chance for 3 and 4 zones. The notes below stay as the reason it was tried and why it was expected to fail. Its model file and licence are not shipped.
 
 Hugging Face `BcantCode/GazeInceptionLite` (MIT, uploaded 2026-04-26). Files: `gaze_inception_lite_single_f16.tflite` (165,152 bytes), `…single_int8`, `…dual_f16`, `…dual_int8`, Keras models and the training code (checked). Tensors read from the files (checked):
 
@@ -123,28 +125,30 @@ Conclusion (inferred): on real eyes the raw output will not be a screen position
 
 ### How gaze feeds the tracker
 
-`tracker.ts` splits a page view's active time by `part.weight ?? part.words` when the view closes (checked). Proposal (not built):
+This was the proposal; the built design below follows it, with weights on all parts or none.
+
+`tracker.ts` splits a page view's active time by `part.weight ?? part.words` when the view closes (checked). Proposal:
 
 - The gaze layer keeps, for the open page view only, a dwell time per paragraph part: each smoothed gaze point is matched to the part whose on-screen lines contain it (the pager already knows each part's lines), and the time since the previous point is added to that part. Points outside the text, or low-confidence points, add nothing.
 - Before the page closes, it passes `updatePage` the same parts with `weight` = that part's dwell time. Set weights on **all** parts of the page or on none: a part without a weight falls back to its word count, which is a different unit. If all weights are 0 the tracker splits evenly, not by words, so in that case leave weights unset.
 - Gaze points, dwell times and calibration are dropped when the view closes; only the tracker's per-paragraph milliseconds are sent.
-- "No face detected pauses timing" needs a new `face` value in `Signals` that `tick` treats as a pause. The "session used the camera" marker is not in the payload or the database yet; it must be added to the database design doc and `lisette-schema.html` first.
+- "No face detected pauses timing" needs a new `face` value in `Signals` that `tick` treats as a pause. The "session used the camera" marker is now designed and in the database: migration `supabase/migrations/20261203120000_reading_camera.sql` adds `reading_consents.camera_allowed`, `reading_sessions.used_camera`, `set_reading_camera_consent` and a `used_camera` argument on `record_reading_session`.
 
 ### Smallest prototype (step 1)
 
-A developer screen in the phone app only, not released and not reachable by readers: front camera, face and iris landmarks, both gaze estimates, a visible dot, a 5-point calibration (four corners and the centre, about 1 s per point, median of the samples), then a page of real text split into zones to read.
+A developer screen (`dev-gaze`) in the phone app only, not reachable by readers: front camera, face and iris landmarks, the gaze estimates, a visible dot, a calibration, then a page of real text split into zones to read. The first plan was a **5-point calibration** (four corners and the centre, about 1 s per point, median of the samples). **Dropped:** test 1 used it and was weak; test 2 used 9 points and is the one that passed.
 
 | Package | Version | Why |
 |---|---|---|
 | `react-native-vision-camera` | 5.2.5 | Front camera frames |
 | `react-native-vision-camera-worklets` | 5.2.5 | `useFrameOutput` worklets, `useAsyncRunner` |
-| `react-native-vision-camera-resizer` | 5.2.5 | Frame to small RGB float32 on the GPU |
+| ~~`react-native-vision-camera-resizer`~~ | 5.2.5 | **Dropped**: needs minSdk 26 (failed the EAS build); frames come as `rgb` |
 | `react-native-nitro-modules` | 0.37.2 | Required by VisionCamera and fast-tflite |
 | `react-native-nitro-image` | 0.15.2 | Required by VisionCamera |
-| `react-native-fast-tflite` | 3.0.1 | Runs the three models |
+| `react-native-fast-tflite` | 3.0.1 | Runs the two face models (the third, GazeInceptionLite, was dropped) |
 | `react-native-worklets` | 0.13.0 (already present; SDK 58 pin) | Worklet runtime |
 | `expo-dev-client` | ~58.0.15 (SDK 58 pin) | EAS development build |
-| Model files in `assets/models/` | `face_detector.tflite`, `face_landmarks_detector.tflite` (unzipped from `face_landmarker.task`), `gaze_inception_lite_single_f16.tflite` | About 3 MB |
+| Model files in `assets/models/` | `face_detector.tflite`, `face_landmarks_detector.tflite` (unzipped from `face_landmarker.task`), `gaze_inception_lite_single_f16.tflite` (**dropped**) | About 3 MB |
 
 Install with `npx expo install` so the SDK 58 pins apply. Configuration changes:
 
@@ -153,23 +157,77 @@ Install with `npx expo install` so the SDK 58 pins apply. Configuration changes:
 - New `metro.config.js` adding `tflite` to `resolver.assetExts`.
 - New `eas.json` with a `development` profile (`developmentClient: true`, internal distribution); build with `eas build --profile development --platform android`, never a local Android SDK.
 
-Frame loop (inferred design): front camera at about 640x480, `pixelFormat: 'yuv'`, frames dropped while busy; the resizer makes a small RGB frame; every few frames BlazeFace finds the face, otherwise the face box comes from the last landmarks; cut and resize the face to 256x256; landmarks; cut each eye to 64x64 around the iris and eye-corner points; run the gaze model on both eyes and average; smooth (a short moving median or a One Euro filter); map through calibration; draw the dot on the JS thread. 10 to 15 estimates a second is enough for reading.
+Frame loop (inferred design): front camera at about 640x480, frames dropped while busy; **dropped from this plan:** `pixelFormat: 'yuv'` and the resizer (the prototype uses `pixelFormat: 'rgb'` and crops from the frame itself); every few frames BlazeFace finds the face, otherwise the face box comes from the last landmarks; cut and resize the face to 256x256; landmarks; cut each eye to 64x64 around the iris and eye-corner points; compute the geometric features (the gaze model step was dropped); smooth (a short moving median or a One Euro filter); map through calibration; draw the dot on the JS thread. 10 to 15 estimates a second is enough for reading.
 
 ### Must be checked on a phone
 
-1. `model.runSync` from fast-tflite works inside a VisionCamera v5 `onFrame` worklet (not documented for v5).
-2. VisionCamera 5.2.5, worklets 0.13.0 and fast-tflite 3.0.1 build and run together on React Native 0.88 in the EAS development build; `expo-camera` and VisionCamera coexist (one camera open at a time).
-3. Time per frame of the CPU face and eye crops in the worklet; GPU delegate versus CPU for the landmark model; phone temperature over ten minutes.
-4. Mirroring and rotation of front frames, in portrait and landscape (`orientation` is `default`).
-5. The pass test: after calibration, how often the estimate lands in the right zone for 2, 3 and 4 zones a page, for the geometric baseline and for GazeInceptionLite, with and without glasses, in good and dim light, on each test device. Record it in `docs/testing/devices.md`.
+1. `model.runSync` from fast-tflite works inside a VisionCamera v5 `onFrame` worklet (not documented for v5). **Passed** on the tablet.
+2. VisionCamera 5.2.5, worklets 0.13.0 and fast-tflite 3.0.1 build and run together on React Native 0.88 in the EAS development build; `expo-camera` and VisionCamera coexist (one camera open at a time). **Build and run passed** (EAS development build, tablet). Coexistence with `expo-camera` (the ISBN scanner) is **not tested yet**.
+3. Time per frame of the CPU face and eye crops in the worklet; GPU delegate versus CPU for the landmark model; phone temperature over ten minutes. Frame time was measured (about 121-150 ms a frame, 6-8 fps, see results); temperature over ten minutes is **open**.
+4. Mirroring and rotation of front frames, in portrait and landscape (`orientation` is `default`). Handled well enough for the prototype to pass in portrait on the tablet; landscape and the phone are **open**.
+5. The pass test: after calibration, how often the estimate lands in the right zone for 2, 3 and 4 zones a page, for the geometric baseline and for GazeInceptionLite (done on one tablet, see results), with and without glasses, in good and dim light, on each test device. Record it in `docs/testing/devices.md`. Test 2 passed on one tablet, one person, indoor light; other devices, glasses and dim light are **open**.
 
 ### Licences to keep in the project
 
-- VisionCamera and its worklets and resizer packages, Nitro Modules, Nitro Image, fast-tflite, and the ML Kit face detector wrapper if used: MIT (npm metadata, checked). They arrive through `node_modules`; list them in the app's open-source notices.
+- VisionCamera and its worklets package (the resizer package was dropped and is not shipped), Nitro Modules, Nitro Image, fast-tflite, and the ML Kit face detector wrapper if used: MIT (npm metadata, checked). They arrive through `node_modules`; list them in the app's open-source notices.
 - LiteRT (bundled by fast-tflite): Apache 2.0.
 - `face_landmarker.task` and its models: Apache 2.0 (model card, checked). Keep the licence text and the three Google model card PDFs (BlazeFace short range, Face Mesh V2, Blendshape V2) next to the files, for example in `assets/models/LICENSES/`.
-- GazeInceptionLite: MIT (card, checked). Keep the licence and a link to the card, with the note that it is trained on synthetic data.
+- GazeInceptionLite: MIT (card, checked). **Dropped, not shipped:** no licence file or card link to keep.
 
-Decision proposal (2026-11-30): build step 1 on VisionCamera 5.2.5 + fast-tflite 3.0.1, with landmarks from the MediaPipe models run through fast-tflite (option A), comparing two estimators (the geometric iris baseline and GazeInceptionLite single eye). If check 1 or 3 fails, move landmarks to a Kotlin module around MediaPipe Tasks (option B). Not yet decided by the product owner.
+Decision proposal (2026-11-30, followed): build step 1 on VisionCamera 5.2.5 + fast-tflite 3.0.1, with landmarks from the MediaPipe models run through fast-tflite (option A), comparing two estimators (the geometric iris baseline and GazeInceptionLite single eye). If check 1 or 3 fails, move landmarks to a Kotlin module around MediaPipe Tasks (option B). Option A worked in the prototype at 7-8 fps (check 1 passed on the tablet), so B stays only as a fallback if battery or speed become a problem.
+
+### Prototype results (2026-12-03)
+
+Same Samsung Android tablet, indoor light, one person (the product owner), head held still, calibrated right before. Share of readings in the right horizontal band.
+
+Test 1: 5-point calibration.
+
+| Bands per page | Chance | Geometric | GazeInceptionLite |
+|---|---|---|---|
+| 2 | 50% | 100% | 70% |
+| 3 | 33% | 73% | 28% |
+| 4 | 25% | 45% | 31% |
+
+About 6-7 frames a second, 150 ms a frame. GazeInceptionLite was dropped. The bottom zones failed with this calibration.
+
+Test 2: 9-point calibration.
+
+| Bands per page | Chance | Pupil, lid and head pose (chosen) | Pupil only |
+|---|---|---|---|
+| 2 | 50% | 100% | 76% |
+| 3 | 33% | 93% | 64% |
+| 4 | 25% | 86% | 51% |
+
+About 7-8 frames a second, 121-141 ms a frame. The upper lid is the strongest vertical signal.
+
+**Calibration may need more work**: this was a single test: one person, one device, one light, calibrated right before, head still. It has not been tested over several minutes of natural reading, in dim light, with glasses, on a phone, or with other people. The calibration (number of points, features, the quick check and its threshold, when to ask for a new calibration) may need tuning once those tests are done. The feature is not released before those tests (and the DPIA) are done.
+
+Still to test, each recorded in `docs/testing/devices.md`:
+
+- Several minutes of natural reading without recalibrating.
+- Dim light.
+- Glasses.
+- Another person.
+- A phone (the tests so far were on a tablet).
+
+### Built design (decided 2026-12-03)
+
+Full design: `docs/superpowers/specs/2026-12-03-front-camera-gaze-design.md`. Plan: `docs/superpowers/plans/2026-12-03-front-camera-gaze.md`. In short:
+
+- Consent is separate from reading patterns and offered right after it; the reader declares age 16 or over (no birth date stored). Turning reading patterns off turns the camera off.
+- The pipeline is the prototype's: VisionCamera 5 frames, BlazeFace and Face Mesh V2 in fast-tflite, geometric features (iris, upper lid, head pose), a linear calibration per reader. Android phone app only.
+- 9-point calibration, saved only on the device, deleted after 30 days or on withdrawal. One calibration per orientation: phone portrait only (landscape uses word count); tablet (shortest side at least 600 dp) portrait and landscape, each expiring separately. A one-point check runs at the start of each excerpt.
+- While reading, each gaze point is smoothed and matched to the paragraph part under it. Time on each part is kept for the open page only, then passed to the tracker as weights on all parts, or none (word count) when too little gaze was found. No face for about 1 s pauses timing.
+- Stored: the per-paragraph totals and a `used_camera` marker per session. Frames, gaze points, dwell times and calibration never leave the device.
 
 Sources: npm registry entries for each package (versions, licences, peers); VisionCamera docs in `margelo/react-native-vision-camera` (`docs/content/docs/index.mdx`, `frame-output.mdx`, `resizer.mdx`, `a-frame.mdx`, `async-frame-processing.mdx`, `visioncamera-vs-expo-camera.mdx`) and `react-native-vision-camera-resizer/src/specs`; `mrousavy/react-native-fast-tflite` README, `MIGRATION_V2_TO_V3.md`, `src/specs/Tflite.nitro.ts`, `android/build.gradle`; `expo` 58.0.19 `bundledNativeModules.json`; developers.google.com MediaPipe Face Landmarker and ML Kit face detection concepts; Hugging Face `litert-community/MediaPipe-FaceLandmarker` and `BcantCode/GazeInceptionLite` (README, `metadata.json`, `src/model.py`, `src/data_generator.py`); Google Maven index for `tasks-vision`; tensor shapes read from the downloaded model files.
+
+### Head movement (2026-12-03, after the first reading test)
+
+On the tablet, moving the head after calibrating spoilt the estimate, and two close paragraphs filled at once. Changes, all still part of the calibration caveat:
+
+- **Head measures.** Each frame also gives where the eyes' middle is in the frame (`hx`, `hy`) and the outer eye corners' distance as a share of the frame width (`size`, larger when closer). Screen x is fitted on u, yaw, hx and size; y on v, lid, pitch, hy and size. The fit is ridge least squares on standardised measures (penalty 0.02 per row), so a measure that barely varied while calibrating gets little or no weight. Calibrations saved before this have fewer weights and are read as none: the reader calibrates again.
+- **Second calibration round.** After the 9 points, the reader is asked to move the head a little (closer, further or to a side) and follows 5 more points (corners and centre). 14 rows in all.
+- **Drift correction while reading** (`drift.ts`). When a page view closes, the 10th–90th percentile of its raw vertical estimates is compared with the same share of its text's extent. A stretch (0.5 to 2) and shift (at most 0.4) move half the way towards that page's fit. Pages need at least 20 estimates (about 3 s). The correction lives for the open excerpt only, on the phone.
+- **Switching parts.** A part gets time only once the gaze has stayed on it 500 ms, and then from when the move began (`SWITCH_MS` in `dwell.ts`).
+- **Full-screen reading.** The excerpt is read on its own screen (`/read/[id]`), with no side menu; a tablet gets 22/36 text in a column of at most 680 dp.

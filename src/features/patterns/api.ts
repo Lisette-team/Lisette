@@ -13,6 +13,8 @@ export type ReadingContext = {
   // null = the reader has never been asked (no row); off = asked and said no.
   consent: ConsentLevel | null;
   noiseAllowed: boolean;
+  // null = never asked about the front camera; false = asked and said no.
+  cameraAllowed: boolean | null;
   // The author, or a publication the author shared the patterns with.
   canSeePatterns: boolean;
   textVersionId: string | null;
@@ -45,10 +47,18 @@ export async function getReadingContext(excerptId: string): Promise<ReadingConte
   return data as ReadingContext;
 }
 
-export async function getConsent(): Promise<{ level: ConsentLevel; noiseAllowed: boolean } | null> {
-  const { data, error } = await supabase.from("reading_consents").select("level, noise_allowed").maybeSingle();
+export async function getConsent(): Promise<{ level: ConsentLevel; noiseAllowed: boolean; cameraAllowed: boolean | null } | null> {
+  const { data, error } = await supabase.from("reading_consents").select("level, noise_allowed, camera_allowed").maybeSingle();
   if (error) throw error;
-  return data ? { level: data.level as ConsentLevel, noiseAllowed: Boolean(data.noise_allowed) } : null;
+  return data
+    ? { level: data.level as ConsentLevel, noiseAllowed: Boolean(data.noise_allowed), cameraAllowed: data.camera_allowed ?? null }
+    : null;
+}
+
+// Its own answer, separate from the reading-pattern level: the camera is asked for on its own.
+export async function setCameraConsent(allowed: boolean): Promise<void> {
+  const { error } = await supabase.rpc("set_reading_camera_consent", { allowed });
+  if (error) throw error;
 }
 
 // deleteHistory also deletes the reader's earlier sessions (offered when turning consent off).
@@ -58,12 +68,13 @@ export async function setConsent(level: ConsentLevel, noise = false, deleteHisto
 }
 
 // True when the server stored the session; false when it kept nothing (no consent, or the author).
-export async function recordSession(excerptId: string, textVersionId: string, payload: SessionPayload): Promise<boolean> {
+export async function recordSession(excerptId: string, textVersionId: string, payload: SessionPayload, usedCamera = false): Promise<boolean> {
   const { data, error } = await supabase.rpc("record_reading_session", {
     excerpt_id: excerptId,
     text_version_id: textVersionId,
     pages: payload.pages,
     stop_segment: payload.stopSegment,
+    used_camera: usedCamera,
   });
   if (error) throw error;
   return Boolean(data);

@@ -30,7 +30,7 @@ import {
   ReshareBox,
 } from "@/features/community/post-card";
 import { relativeTime } from "@/features/community/time";
-import { ExcerptReader } from "@/features/patterns/excerpt-reader";
+import { ExcerptPreview } from "@/features/patterns/excerpt-reader";
 import { Avatar } from "@/ui/avatar";
 import { Button } from "@/ui/button";
 import { Dialog } from "@/ui/dialog";
@@ -172,7 +172,7 @@ export default function PostPage() {
           </View>
         </>
       ) : (
-        <ExcerptReader post={post} />
+        <ExcerptPreview post={post} />
       )}
       <ReshareBox post={post} />
 

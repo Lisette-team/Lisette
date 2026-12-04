@@ -565,6 +565,8 @@
     "stopStep4": "Most stopped here",
     "previousPage": "Previous page",
     "nextPage": "Next page",
+    "readExcerpt": "Read the excerpt",
+    "closeReader": "Close the excerpt",
     "pageOf": "Page {{page}} of {{count}}",
     "deleteHistory": "Also delete what I read before",
     "deleteHistoryHint": "Turning sharing off stops collection right away. You can also delete the reading patterns already kept from you; otherwise they are deleted after 12 months.",
@@ -764,5 +766,28 @@
     "requiredFields": "Fill in all the fields.",
     "invalidEmail": "This email address doesn’t look right.",
     "emailTaken": "An account with this email already exists. Try signing in."
+  },
+  "gaze": {
+    "moveHead": "Now move your head a little, closer, further or to one side, the way you usually sit when reading. Then follow the dot again.",
+    "title": "Read with the front camera",
+    "body": "With the front camera, reading patterns are more accurate for each paragraph. The camera works without a preview, and authors only see totals per paragraph.",
+    "promise": "Images never leave your phone and we keep nothing about your face.",
+    "age": "I am at least 16",
+    "agree": "Yes, use the camera",
+    "decline": "No, thanks",
+    "calibrationIntro": "Follow the dot with your eyes, without moving your head.",
+    "checkIntro": "Look at the gold dot.",
+    "loading": "Getting the camera ready.",
+    "turn": "Turn the tablet",
+    "turnBody": "Hold it sideways, the way you read, then follow the dot again.",
+    "turnPhone": "Hold the phone upright",
+    "cameraFailed": "The camera didn't start.",
+    "turnPortraitBody": "Hold it upright, the way you read, then follow the dot again.",
+    "missingOrientation": "Calibrate for this position",
+    "checkFailed": "The camera could not follow your reading just now. You can calibrate again or read without the camera.",
+    "recalibrate": "Calibrate again",
+    "withoutCamera": "Read without the camera",
+    "cameraSwitch": "Front camera",
+    "cameraHint": "Splits your time more precisely across paragraphs. Images never leave your phone."
   }
 }

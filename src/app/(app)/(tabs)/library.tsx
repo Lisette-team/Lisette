@@ -24,7 +24,7 @@ import { BookCover, Bookcase, PrivacyBanner, ShelfChips, ShelfDrawing, authorLin
 import { Button } from "@/ui/button";
 import { Dialog } from "@/ui/dialog";
 import { Icon } from "@/ui/icon";
-import { useWide } from "@/ui/layout";
+import { useColumn, useWide } from "@/ui/layout";
 import { ErrorText, TopBar, titleStyle } from "@/ui/screen";
 import { colors, contentMaxWidth, fonts, gutter, radius, space } from "@/ui/theme";
 
@@ -63,6 +63,7 @@ export default function Library() {
   const [sheetError, setSheetError] = useState<string | null>(null);
   const { height } = useWindowDimensions();
   const wide = useWide();
+  const column = useColumn();
 
   // Reloaded on every visit, so a book added from the scanner shows up when coming back.
   useFocusEffect(
@@ -338,7 +339,7 @@ export default function Library() {
             </View>
           </View>
         ) : (
-          <View style={styles.column}>
+          <View style={[styles.column, column]}>
             <PrivacyBanner />
             {addActions}
             {notices}

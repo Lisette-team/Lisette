@@ -55,7 +55,19 @@
         {
           "microphonePermission": "Lisette measures only how loud it is around you while you read, if you allow it. Nothing is recorded or saved."
         }
+      ],
+      [
+        "react-native-fast-tflite",
+        {
+          "enableAndroidGpuLibraries": true
+        }
       ]
-    ]
+    ],
+    "owner": "alexia1103s-team",
+    "extra": {
+      "eas": {
+        "projectId": "8e5b05db-f7c7-4e5f-86ed-374875eac130"
+      }
+    }
   }
 }

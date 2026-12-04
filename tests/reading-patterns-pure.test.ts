@@ -143,7 +143,7 @@ describe("paragraph hash", () => {
 });
 
 describe("paged attribution tracker", () => {
-  const reading: Signals = { foreground: true, orientation: "other", noise: null, motion: null };
+  const reading: Signals = { foreground: true, orientation: "other", noise: null, motion: null, face: null };
   const part = (segment: number, words: number, weight?: number) => ({ segment, words, hash: `h${segment}`, weight });
   const page0: TrackerPage = { index: 0, parts: [part(0, 30), part(1, 10)] };
   const page1: TrackerPage = { index: 1, parts: [part(1, 20), part(2, 40)] };
@@ -197,6 +197,17 @@ describe("paged attribution tracker", () => {
     t = read(t, 14000, 10, { ...reading, orientation: "faceDown" });
     t = read(t, 24000, 4);
     expect(pageMs(finishSession(t, 28000, 2))).toBe(8000);
+  });
+
+  test("no face in the front camera pauses the time; no camera or a face counts as before", () => {
+    const run = (face: boolean | null) => {
+      let t = openPage(startTracker(0), page0, 0);
+      t = read(t, 0, 8, { ...reading, face });
+      return pageMs(finishSession(t, 8000, 2)) ?? 0;
+    };
+    expect(run(false)).toBe(0);
+    expect(run(null)).toBe(8000);
+    expect(run(true)).toBe(8000);
   });
 
   test("flat face up with no touch pauses after the page's expected time, 230 words a minute at first", () => {

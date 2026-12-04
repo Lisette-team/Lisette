@@ -3,7 +3,7 @@
 import { threadFills } from "@/features/patterns/reader-thread";
 import { expectedMs, openPage, startTracker, tick, touch, type Signals, type TrackerPage } from "@/features/patterns/tracker";
 
-const reading: Signals = { foreground: true, orientation: "other", noise: null, motion: null };
+const reading: Signals = { foreground: true, orientation: "other", noise: null, motion: null, face: null };
 const faceDown: Signals = { ...reading, orientation: "faceDown" };
 const part = (segment: number, words: number) => ({ segment, words, hash: `h${segment}` });
 
@@ -51,6 +51,36 @@ describe("threadFills", () => {
     t = openPage(t, page1, 30000);
     t = read(t, 30000, 15);
     expect(threadFills(t, page1).fills[0]).toBeCloseTo(0.5, 2);
+  });
+
+  test("with the camera, each paragraph fills by the time the eyes spent on it, not in reading order", () => {
+    const page: TrackerPage = { index: 0, parts: [part(0, 230), part(1, 230), part(2, 230)] };
+    let t = openPage(startTracker(0), page, 0);
+    t = read(t, 0, 40);
+    const expected = expectedMs(t, 230);
+    // Looked mostly at the third paragraph, a little at the first, never at the second.
+    const { fills } = threadFills(t, page, { 0: expected / 4, 2: expected / 2 });
+    expect(fills).toEqual([expect.closeTo(0.25, 5), 0, expect.closeTo(0.5, 5)]);
+  });
+
+  test("with the camera, time already credited to a paragraph on an earlier view of the page still counts", () => {
+    const page: TrackerPage = { index: 0, parts: [part(0, 230), part(1, 230)] };
+    const other: TrackerPage = { index: 1, parts: [part(2, 230)] };
+    let t = openPage(startTracker(0), { ...page, parts: [{ ...page.parts[0], weight: 1 }, { ...page.parts[1], weight: 0 }] }, 0);
+    t = read(t, 0, 20);
+    t = openPage(t, other, 20000);
+    t = openPage(t, page, 21000);
+    const expected = expectedMs(t, 230);
+    const { fills } = threadFills(t, page, { 1: expected / 10 });
+    // The 20 s went to the first paragraph (weights 1 and 0); the pace learnt from that view may fill it whole.
+    expect(fills[0]).toBeCloseTo(Math.min(1, 20000 / expected), 5);
+    expect(fills[1]).toBeCloseTo(0.1, 5);
+  });
+
+  test("with the camera, capped at one", () => {
+    const page: TrackerPage = { index: 0, parts: [part(0, 10)] };
+    const t = openPage(startTracker(0), page, 0);
+    expect(threadFills(t, page, { 0: 10 * 60000 }).fills).toEqual([1]);
   });
 
   test("capped at one", () => {

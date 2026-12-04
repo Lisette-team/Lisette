@@ -24,7 +24,7 @@ export type Orientation = "faceDown" | "flatUp" | "other";
 export type TrackerPart = { segment: number; words: number; hash: string; weight?: number };
 export type TrackerPage = { index: number; parts: TrackerPart[] };
 // What the phone reports each second.
-export type Signals = { foreground: boolean; orientation: Orientation | null; noise: NoiseLevel | null; motion: MotionContext | null };
+export type Signals = { foreground: boolean; orientation: Orientation | null; noise: NoiseLevel | null; motion: MotionContext | null; face: boolean | null };
 
 type View = { page: TrackerPage; activeMs: number; returning: boolean; revisited: boolean };
 type PartTotals = { ms: number; revisits: number; words: number; hash: string };
@@ -153,7 +153,7 @@ export const touch = (t: Tracker, now: number): Tracker => ({ ...t, lastTouch: n
 export function tick(t: Tracker, now: number, signals: Signals): Tracker {
   const view = t.view;
   const idle = view ? now - t.lastTouch > expectedMs(t, pageWords(view.page)) : false;
-  const paused = !signals.foreground || signals.orientation === "faceDown" || (signals.orientation === "flatUp" && idle);
+  const paused = !signals.foreground || signals.face === false || signals.orientation === "faceDown" || (signals.orientation === "flatUp" && idle);
   const next = advance(t, now, paused);
   if (paused || !view) return next;
   const context = next.pages[view.page.index];

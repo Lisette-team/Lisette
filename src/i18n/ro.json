@@ -579,6 +579,8 @@
     "stopStep4": "Cei mai mulți s-au oprit aici",
     "previousPage": "Pagina anterioară",
     "nextPage": "Pagina următoare",
+    "readExcerpt": "Citește fragmentul",
+    "closeReader": "Închide fragmentul",
     "pageOf": "Pagina {{page}} din {{count}}",
     "deleteHistory": "Șterge și ce am citit înainte",
     "deleteHistoryHint": "Când oprești partajarea, nu se mai adună nimic din clipa aceea. Poți șterge și tiparele de citire păstrate până acum; altfel se șterg după 12 luni.",
@@ -780,5 +782,28 @@
     "requiredFields": "Completează toate câmpurile.",
     "invalidEmail": "Adresa de email nu pare corectă.",
     "emailTaken": "Există deja un cont cu acest email. Încearcă să intri în cont."
+  },
+  "gaze": {
+    "moveHead": "Acum mișcă-ți puțin capul, mai aproape, mai departe sau într-o parte, cum stai de obicei când citești. Apoi urmărește din nou punctul.",
+    "title": "Citește cu camera frontală",
+    "body": "Cu camera frontală, tiparele de citire sunt mai exacte pentru fiecare paragraf. Camera lucrează fără previzualizare, iar autorii văd doar totaluri pe paragraf.",
+    "promise": "Imaginile nu pleacă niciodată de pe telefon și nu păstrăm nimic despre fața ta.",
+    "age": "Am cel puțin 16 ani",
+    "agree": "Da, folosesc camera",
+    "decline": "Nu, mulțumesc",
+    "calibrationIntro": "Urmărește punctul cu privirea, fără să miști capul.",
+    "checkIntro": "Privește punctul auriu.",
+    "loading": "Se pregătește camera.",
+    "turn": "Întoarce tableta",
+    "turnBody": "Ține-o pe orizontală, ca la citit, apoi urmărește din nou punctul.",
+    "turnPhone": "Ține telefonul pe verticală",
+    "cameraFailed": "Camera nu a pornit.",
+    "turnPortraitBody": "Ține-o pe verticală, ca la citit, apoi urmărește din nou punctul.",
+    "missingOrientation": "Calibrează pentru această poziție",
+    "checkFailed": "Camera nu a putut urmări citirea acum. Poți calibra din nou sau citești fără cameră.",
+    "recalibrate": "Calibrează din nou",
+    "withoutCamera": "Citește fără cameră",
+    "cameraSwitch": "Camera frontală",
+    "cameraHint": "Împarte mai exact timpul pe paragrafe. Imaginile nu pleacă de pe telefon."
   }
 }
