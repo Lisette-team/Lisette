@@ -24,14 +24,14 @@ export function ShareReader({ shareVersionId, title, onClose }: { shareVersionId
 
 // A page share in a post: the manuscript's cover with its title, which pages, and a way in.
 // Without onPress (the composer's preview) it is only a picture of what will be posted.
-export function PageShareCover({ title, pageStart, pageEnd, onPress }: { title: string; pageStart: number; pageEnd: number; onPress?(): void }) {
+export function PageShareCover({ title, pageStart, pageEnd, coverPath, titleColor, onPress }: { title: string; pageStart: number; pageEnd: number; coverPath?: string | null; titleColor?: number | null; onPress?(): void }) {
   const { t } = useTranslation();
   const pages = pageStart === pageEnd ? t("sharing.onePage", { page: pageStart }) : t("sharing.pageRange", { start: pageStart, end: pageEnd });
   const content = (
     <>
       <FrameOrnaments />
       {/* The cover already carries the title, so the side shows only which pages. */}
-      <WorkCover title={title} size={88} />
+      <WorkCover title={title} size={88} coverPath={coverPath} titleColor={titleColor} />
       <View style={styles.text}>
         <Text style={styles.pages}>{pages}</Text>
         <FrameRule />

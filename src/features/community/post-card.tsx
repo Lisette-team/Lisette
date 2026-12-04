@@ -79,7 +79,7 @@ export function PostContent({ post, clamp, footer }: { post: PostCard; clamp?: n
       {body ? <PostBody body={body} title={post.workTitle} pageStart={pages ? null : post.pageStart} pageEnd={post.pageEnd} verified={(post.provenanceScore ?? 0) >= 0.9} reading={post.shareKind === "synopsis" || post.shareKind === "excerpt"} synopsis={post.shareKind === "synopsis"} clamp={clamp} footer={footer} /> : null}
       {pages && post.shareVersionId && post.pageStart && post.pageEnd ? (
         <>
-          <PageShareCover title={post.workTitle ?? ""} pageStart={post.pageStart} pageEnd={post.pageEnd} onPress={() => setReading(true)} />
+          <PageShareCover title={post.workTitle ?? ""} pageStart={post.pageStart} pageEnd={post.pageEnd} coverPath={post.coverPath} titleColor={post.coverTitleColor} onPress={() => setReading(true)} />
           <ShareReader shareVersionId={reading ? post.shareVersionId : null} title={post.workTitle} onClose={() => setReading(false)} />
         </>
       ) : null}

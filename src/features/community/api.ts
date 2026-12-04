@@ -27,6 +27,9 @@ export type PostCard = {
   pageEnd?: number | null;
   workId: string | null;
   workTitle: string | null;
+  // The book's cover as it is now, read when the card is drawn (so a changed cover shows in older posts too).
+  coverPath?: string | null;
+  coverTitleColor?: number | null;
   workPageVisible?: boolean;
   images: string[];
   reactions: Partial<Record<ReactionKind, number>>;
