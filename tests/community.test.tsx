@@ -112,6 +112,7 @@ describe("home feed", () => {
     expect(await screen.findByText("All quiet on the shelf for now")).toBeOnTheScreen();
     expect(screen.getByRole("button", { name: "Discover accounts" })).toBeOnTheScreen();
   });
+
 });
 
 describe("feed reactions", () => {
@@ -183,6 +184,19 @@ describe("post composer", () => {
 
     await waitFor(() => expect(app.getPathname()).toBe("/post/new-post"));
     expect(api.createPost).toHaveBeenCalledWith(ME, { body: "Salut", images: [], workId: null });
+  });
+
+  test("a reader only posts: no Fragment tab, so no talk of manuscripts", async () => {
+    await signedIn("/create");
+
+    expect(await screen.findByLabelText("What do you want to say?")).toBeOnTheScreen();
+    expect(screen.queryByRole("tab", { name: "Fragment" })).toBeNull();
+  });
+
+  test("a reader sent to the fragment composer gets the post composer", async () => {
+    await signedIn("/create?mode=fragment");
+
+    expect(await screen.findByLabelText("What do you want to say?")).toBeOnTheScreen();
   });
 
   test("links the work the poster picks", async () => {
