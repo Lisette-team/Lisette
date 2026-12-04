@@ -2,6 +2,7 @@ import { router, useFocusEffect } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
+  ActivityIndicator,
   AppState,
   PanResponder,
   Pressable,
@@ -20,7 +21,7 @@ import { resolveCalibrationFor } from "@/features/gaze/calibration-open";
 import { CameraSheet } from "@/features/gaze/camera-sheet";
 import { gazeWeights } from "@/features/gaze/dwell";
 import { GazeNotices } from "@/features/gaze/gaze-notices";
-import { measureBoxes, type Measurable } from "@/features/gaze/part-boxes";
+import { measureBoxes, measureCentre, type Measurable } from "@/features/gaze/part-boxes";
 import { gazeSupported } from "@/features/gaze/support";
 import { useReadingGaze } from "@/features/gaze/use-reading-gaze";
 import { Button } from "@/ui/button";
@@ -37,7 +38,7 @@ import { microphoneGranted, startNoiseBuffers } from "./noise-source";
 import { estimateLines, linesFromLayout, paginate, sliceRuns, type Line, type Page } from "./pager";
 import { recordsReading } from "./platform";
 import { readingType, type ReadingType } from "./reading-type";
-import { threadFills } from "./reader-thread";
+import { neverBack, threadFills } from "./reader-thread";
 import { ReaderThread } from "./reader-thread-view";
 import { textParagraphs, type Paragraph } from "./segments";
 import {
@@ -55,6 +56,10 @@ import {
 // How often the reading clock advances while the excerpt is open.
 export const READING_TICK_MS = 1000;
 const SWIPE_DISTANCE = 40;
+// The longest the pages wait, hidden, for their lines to be measured before they show anyway.
+// The post page's frame shows more of the text than the feed's teaser (150): it is the excerpt's own page.
+const PREVIEW_TEXT_HEIGHT = 280;
+const SETTLE_MS = 1500;
 // Room under the page for the page controls.
 const CONTROLS_HEIGHT = 72;
 
@@ -77,10 +82,19 @@ export function ExcerptPreview({ post }: { post: PostCard }) {
 
   return (
     <>
-      {/* Only the start shows here: the excerpt is read on its own screen. */}
-      <View style={isExcerpt ? styles.preview : undefined}>
+      {/* The frame whole with only the text's start, as in the feed: the excerpt is read on its own screen. */}
+      {isExcerpt ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={t("profile.readExcerpt", { title: post.workTitle ?? "" })}
+          onPress={() => router.push(`/read/${post.id}`)}
+          style={({ pressed }) => pressed && styles.framePressed}
+        >
+          <PostContent post={post} clamp={PREVIEW_TEXT_HEIGHT} />
+        </Pressable>
+      ) : (
         <PostContent post={post} />
-      </View>
+      )}
       {isExcerpt ? <Button label={t("patterns.readExcerpt")} onPress={() => router.push(`/read/${post.id}`)} /> : null}
       {canSeePatterns ? (
         <Pressable
@@ -105,6 +119,8 @@ export function ExcerptPreview({ post }: { post: PostCard }) {
 export function ExcerptReader({ post }: { post: PostCard }) {
   const { t } = useTranslation();
   const [context, setContext] = useState<ReadingContext | null>(null);
+  // The context could not be read: the text still shows, plainly, with nothing recorded.
+  const [failed, setFailed] = useState(false);
   const [saving, setSaving] = useState(false);
   // True only after the reading context (and so the camera consent) was read since the excerpt last came in
   // front: a withdrawal made in settings meanwhile must stop the camera before it can run again.
@@ -125,7 +141,7 @@ export function ExcerptReader({ post }: { post: PostCard }) {
           // Not allowed (never answered, or withdrawn on another device): nothing of it stays on this phone.
           if (gazeSupported && loaded.cameraAllowed !== true) void clearCalibration().catch(() => undefined);
         })
-        .catch(() => undefined);
+        .catch(() => active && setFailed(true));
       return () => {
         active = false;
         setFresh(false);
@@ -163,6 +179,14 @@ export function ExcerptReader({ post }: { post: PostCard }) {
     if (saved && allowed) void resolveCalibrationFor("full").catch(() => undefined);
   }
 
+  // Until the context is in, only a loading sign: the post's own layout never flashes before the pages.
+  if (!context && !failed) {
+    return (
+      <View style={styles.loading}>
+        <ActivityIndicator accessibilityLabel={t("common.loading")} color={colors.burgundy} />
+      </View>
+    );
+  }
   if (!context?.body || !context.textVersionId) {
     return (
       <ScrollView contentContainerStyle={styles.fallback}>
@@ -227,6 +251,15 @@ function PagedExcerpt({
   const [pageIndex, setPageIndex] = useState(0);
   const pageHeight = Math.max(200, Math.floor((areaHeight || window.height - 160) - space.md));
   const charsPerLine = Math.max(12, Math.floor(box.width / (type.fontSize * 0.5)));
+  // The pages show once the screen and every paragraph's lines are measured, so the text does not jump
+  // from estimated pages to measured ones. The web measures no lines; a slow measure shows anyway.
+  const [waited, setWaited] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => setWaited(true), SETTLE_MS);
+    return () => clearTimeout(timer);
+  }, []);
+  const settled =
+    waited || (areaHeight > 0 && (process.env.EXPO_OS === "web" || paragraphs.every((paragraph) => measured[paragraph.index] !== undefined)));
 
   // Lines as the phone measured them, else estimated from the width; the web never reports lines.
   const pages: Page[] = useMemo(
@@ -275,9 +308,19 @@ function PagedExcerpt({
   const tracker = useRef<Tracker | null>(null);
   const openIndex = useRef<number | null>(null);
   const partViews = useRef(new Map<number, Measurable>());
+  const nextButton = useRef<React.ComponentRef<typeof View>>(null);
+  // Where the "Next page" button's middle is, kept ready so a press can use it at once.
+  const nextY = useRef<number | null>(null);
   const measureParts = useCallback(() => {
-    if (live.current.gaze.running) measureBoxes(partViews.current, window.height, live.current.gaze.setBoxes);
+    if (!live.current.gaze.running) return;
+    measureBoxes(partViews.current, window.height, live.current.gaze.setBoxes);
+    measureCentre(nextButton.current, window.height, (y) => (nextY.current = y));
   }, [window.height]);
+  // A press (not a swipe) says where the reader is probably looking.
+  const pressNext = () => {
+    if (gaze.running && nextY.current !== null) gaze.nudge(nextY.current);
+    go(1);
+  };
   // Before the open page's view closes, the camera's dwell becomes its weights. gazeWeights reads only this
   // page's own parts, so dwell kept for other segments is ignored; taking it here also stops it leaking on.
   const applyGaze = useCallback(() => {
@@ -292,7 +335,8 @@ function PagedExcerpt({
     const page = live.current.trackerPages[live.current.current];
     // With the camera running, the thread follows where the eyes were; otherwise the reader's pace.
     const gaze = live.current.gaze.running ? live.current.gaze.peekDwell() : undefined;
-    setThread(tracker.current && page ? { page: page.index, ...threadFills(tracker.current, page, gaze) } : null);
+    const next = tracker.current && page ? { page: page.index, ...threadFills(tracker.current, page, gaze) } : null;
+    setThread((previous) => next && neverBack(previous, next));
   }, []);
 
   useEffect(() => {
@@ -426,7 +470,7 @@ function PagedExcerpt({
 
   return (
     <View style={styles.full}>
-      <View style={styles.area} onLayout={onArea}>
+      <View style={[styles.area, !settled && styles.hidden]} onLayout={onArea}>
         <View
           onLayout={onLayout}
           onTouchStart={() => {
@@ -463,7 +507,7 @@ function PagedExcerpt({
           } />
       ))}
       <GazeNotices gaze={camera ? gaze : { ...gaze, missingOrientation: false, checkFailed: false }} />
-      <View style={[styles.controls, { width: columnWidth }]}>
+      <View style={[styles.controls, { width: columnWidth }, !settled && styles.hidden]}>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={t("patterns.previousPage")}
@@ -483,17 +527,20 @@ function PagedExcerpt({
           </View>
         </View>
         <Pressable
+          ref={nextButton}
+          onLayout={measureParts}
           accessibilityRole="button"
           accessibilityLabel={t("patterns.nextPage")}
           accessibilityState={{ disabled: current >= pages.length - 1 }}
           disabled={current >= pages.length - 1}
-          onPress={() => go(1)}
+          onPress={pressNext}
           style={({ pressed }) => [styles.turn, styles.turnNext, pressed && styles.nextPressed, current >= pages.length - 1 && styles.turnOff]}
         >
           <Icon name="chevronRight" color={colors.onBurgundy} size={22} />
         </Pressable>
       </View>
       {gaze.camera}
+      {gaze.checkView}
     </View>
   );
 }
@@ -548,8 +595,9 @@ const styles = StyleSheet.create({
   full: { flex: 1, alignItems: "center", paddingBottom: space.md },
   area: { flex: 1, alignSelf: "stretch", alignItems: "center", paddingTop: space.md },
   fallback: { padding: space.lg },
-  // The post page shows only the excerpt's start; it is read on its own screen.
-  preview: { maxHeight: 320, overflow: "hidden" },
+  loading: { flex: 1, alignItems: "center", justifyContent: "center" },
+  hidden: { opacity: 0 },
+  framePressed: { opacity: 0.85 },
   muted: { color: colors.inkMuted },
   bold: { fontWeight: "bold" },
   italic: { fontStyle: "italic" },

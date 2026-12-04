@@ -18,3 +18,11 @@ export function measureBoxes(views: Map<number, Measurable>, windowHeight: numbe
     });
   }
 }
+
+// The middle of one view, as a fraction of the window height (the "Next page" button).
+export function measureCentre(view: Measurable | null, windowHeight: number, done: (y: number) => void): void {
+  if (!view || windowHeight <= 0) return;
+  view.measureInWindow((_x, y, _width, height) => {
+    if (Number.isFinite(y) && Number.isFinite(height)) done((y + height / 2) / windowHeight);
+  });
+}

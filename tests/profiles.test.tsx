@@ -163,12 +163,12 @@ test("following from the profile", async () => {
   expect(await screen.findByRole("button", { name: "✓ Following" })).toBeOnTheScreen();
 });
 
-test("on a profile an excerpt sits short in its frame and opens whole in a reading window", async () => {
+test("on a profile an excerpt sits short in its frame and opens straight in the full-screen reader", async () => {
   await render(<AccountProfile />);
   await fireEvent.press(await screen.findByRole("button", { name: 'Read the whole excerpt from "Proiect public"' }));
-  expect(await screen.findByRole("button", { name: "Close" })).toBeOnTheScreen();
-  await fireEvent.press(screen.getByRole("button", { name: "Open the excerpt page (reactions and comments)" }));
-  expect(mockPush).toHaveBeenCalledWith("/post/excerpt1");
+  expect(mockPush).toHaveBeenCalledWith("/read/excerpt1");
+  // No reading window of its own in between, where reading would not count.
+  expect(screen.queryByRole("button", { name: "Open the excerpt page (reactions and comments)" })).toBeNull();
 });
 
 test("blocking asks first and explains what changes", async () => {

@@ -908,7 +908,7 @@
     "agree": "Yes, use the camera",
     "decline": "No, thanks",
     "calibrationIntro": "Follow the dot with your eyes, without moving your head.",
-    "checkIntro": "Look at the gold dot.",
+    "checkIntro": "Follow the gold dot: top, middle, bottom.",
     "loading": "Getting the camera ready.",
     "turn": "Turn the tablet",
     "turnBody": "Hold it sideways, the way you read, then follow the dot again.",

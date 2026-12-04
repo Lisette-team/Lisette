@@ -1,6 +1,6 @@
 // The reader's reading thread (03.5): how full the Gold line beside each paragraph part is, from the
 // paged attribution tracker.
-import { threadFills } from "@/features/patterns/reader-thread";
+import { neverBack, threadFills } from "@/features/patterns/reader-thread";
 import { expectedMs, openPage, startTracker, tick, touch, type Signals, type TrackerPage } from "@/features/patterns/tracker";
 
 const reading: Signals = { foreground: true, orientation: "other", noise: null, motion: null, face: null };
@@ -53,14 +53,33 @@ describe("threadFills", () => {
     expect(threadFills(t, page1).fills[0]).toBeCloseTo(0.5, 2);
   });
 
-  test("with the camera, each paragraph fills by the time the eyes spent on it, not in reading order", () => {
+  test("with the camera, each paragraph fills by its own dwell, in any order", () => {
     const page: TrackerPage = { index: 0, parts: [part(0, 230), part(1, 230), part(2, 230)] };
-    let t = openPage(startTracker(0), page, 0);
-    t = read(t, 0, 40);
-    const expected = expectedMs(t, 230);
-    // Looked mostly at the third paragraph, a little at the first, never at the second.
-    const { fills } = threadFills(t, page, { 0: expected / 4, 2: expected / 2 });
-    expect(fills).toEqual([expect.closeTo(0.25, 5), 0, expect.closeTo(0.5, 5)]);
+    const t = read(openPage(startTracker(0), page, 0), 0, 30);
+    const full = 0.55 * expectedMs(t, 230);
+    expect(threadFills(t, page, { 0: 5000, 2: 15000 }).fills).toEqual([expect.closeTo(5000 / full, 5), 0, expect.closeTo(15000 / full, 5)]);
+  });
+
+  test("with the camera, a line does not move back as more time passes elsewhere", () => {
+    const page: TrackerPage = { index: 0, parts: [part(0, 230), part(1, 230)] };
+    const early = read(openPage(startTracker(0), page, 0), 0, 10);
+    const late = read(early, 10000, 20);
+    expect(threadFills(late, page, { 0: 8000, 1: 15000 }).fills[0]).toBe(threadFills(early, page, { 0: 8000 }).fills[0]);
+  });
+
+  test("with the camera, a paragraph shows full at 55% of its expected time", () => {
+    const page: TrackerPage = { index: 0, parts: [part(0, 230)] };
+    const t = read(openPage(startTracker(0), page, 0), 0, 33);
+    expect(threadFills(t, page, { 0: 33000 }).fills).toEqual([1]);
+    // Without the camera the same time is not yet full.
+    expect(threadFills(t, page).fills[0]).toBeCloseTo(0.55, 5);
+  });
+
+  test("a drawn line never goes back on the same page, and starts over on another", () => {
+    const before = { page: 0, fills: [0.6, 0.2], paused: false };
+    expect(neverBack(before, { page: 0, fills: [0.5, 0.4], paused: true })).toEqual({ page: 0, fills: [0.6, 0.4], paused: true });
+    expect(neverBack(before, { page: 1, fills: [0.1], paused: false })).toEqual({ page: 1, fills: [0.1], paused: false });
+    expect(neverBack(null, before)).toEqual(before);
   });
 
   test("with the camera, time already credited to a paragraph on an earlier view of the page still counts", () => {
@@ -70,17 +89,18 @@ describe("threadFills", () => {
     t = read(t, 0, 20);
     t = openPage(t, other, 20000);
     t = openPage(t, page, 21000);
-    const expected = expectedMs(t, 230);
-    const { fills } = threadFills(t, page, { 1: expected / 10 });
-    // The 20 s went to the first paragraph (weights 1 and 0); the pace learnt from that view may fill it whole.
-    expect(fills[0]).toBeCloseTo(Math.min(1, 20000 / expected), 5);
-    expect(fills[1]).toBeCloseTo(0.1, 5);
+    t = read(t, 21000, 3);
+    const full = 0.55 * expectedMs(t, 230);
+    const { fills } = threadFills(t, page, { 1: 2000 });
+    // The 20 s went to the first paragraph (weights 1 and 0); the open view adds its own dwell.
+    expect(fills[0]).toBeCloseTo(Math.min(1, 20000 / full), 5);
+    expect(fills[1]).toBeCloseTo(Math.min(1, 2000 / full), 5);
   });
 
   test("with the camera, capped at one", () => {
     const page: TrackerPage = { index: 0, parts: [part(0, 10)] };
-    const t = openPage(startTracker(0), page, 0);
-    expect(threadFills(t, page, { 0: 10 * 60000 }).fills).toEqual([1]);
+    const t = read(openPage(startTracker(0), page, 0), 0, 60);
+    expect(threadFills(t, page, { 0: 60000 }).fills).toEqual([1]);
   });
 
   test("capped at one", () => {

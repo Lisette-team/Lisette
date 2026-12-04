@@ -2,13 +2,13 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useState, type ComponentType } from "react";
 import { Platform } from "react-native";
 
-import type { Calibration, Orientation } from "@/features/gaze/calibration";
+import type { Calibration, Correction, Orientation } from "@/features/gaze/calibration";
 import { resolveCalibration } from "@/features/gaze/calibration-result";
 
 type ViewProps = {
   mode: "full" | "check";
   only?: Orientation;
-  onDone: (result: Calibration | boolean | null) => void;
+  onDone: (result: Calibration | Correction | boolean | null) => void;
 };
 
 // The view needs the camera's native modules, so it is required lazily: the web, Expo Go and tests

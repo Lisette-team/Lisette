@@ -7,7 +7,8 @@ import {
   loadCalibration,
   orientationOf,
   orientationsToCalibrate,
-  passesCheck,
+  fitStretch,
+  QUICK_TARGETS,
   predictPoint,
   saveCalibration,
   usableFor,
@@ -342,17 +343,27 @@ describe("calibration", () => {
     expect(usableFor({ ...cal, at: NOW + 1 }, 800, 1280, NOW)).toBe(false);
   });
 
-  it("passesCheck compares the median predicted point with the target", () => {
-    // cal predicts x = first feature (u) and y = second feature (v); the rest is ignored.
-    const at = (x: number, y: number) => [x, y, 0, 0, 0, 0.5, 0.5, 0.2];
-    const near = [at(0.5, 0.5), at(0.52, 0.48), at(0.9, 0.9)];
-    expect(passesCheck(cal, near, [0.6, 0.6])).toBe(true);
-    expect(passesCheck(cal, [at(0.5, 0.5)], [0.7, 0.5])).toBe(false);
-    expect(passesCheck(cal, [at(0.5, 0.5)], [0.5, 0.7])).toBe(false);
-    expect(passesCheck(cal, [], [0.5, 0.5])).toBe(false);
-    // "Within 0.15" includes exactly 0.15 off, in either axis.
-    expect(passesCheck(cal, [at(0.5, 0.5)], [0.65, 0.5])).toBe(true);
-    expect(passesCheck(cal, [at(0.5, 0.5)], [0.5, 0.35])).toBe(true);
+  it("fitStretch maps the three predicted heights back onto the targets, however offset or stretched", () => {
+    // Predicted = 0.5 * target + 0.6: wholly below the screen in places, still three clear points.
+    const fit = fitStretch(QUICK_TARGETS.map(([, y]) => 0.5 * y + 0.6))!;
+    expect(fit.a).toBeCloseTo(2, 6);
+    expect(fit.b).toBeCloseTo(-1.2, 6);
+    expect(fitStretch([0.15, 0.5, 0.85])).toEqual({ a: expect.closeTo(1, 6), b: expect.closeTo(0, 6) });
+  });
+
+  it("fitStretch fails when the three points cannot be told apart", () => {
+    expect(fitStretch([0.5, 0.4, 0.6])).toBeNull(); // out of order
+    expect(fitStretch([0.4, 0.6, 0.5])).toBeNull();
+    expect(fitStretch([0.4, 0.45, 0.5])).toBeNull(); // spread too small
+    expect(fitStretch([0.2, 0.21, 0.6])).toBeNull(); // two points on top of each other
+    expect(fitStretch([0.2, 0.5])).toBeNull();
+    expect(fitStretch([0.2, NaN, 0.6])).toBeNull();
+  });
+
+  it("fitStretch keeps the stretch and shift within bounds", () => {
+    expect(fitStretch([-1, 0.5, 2])!.a).toBeCloseTo(0.5, 6); // a stretch under 0.5 is not believed
+    expect(fitStretch([0.4, 0.5, 0.6])!.a).toBeCloseTo(3, 6); // nor over 3
+    expect(fitStretch([5, 5.35, 5.7])!.b).toBeCloseTo(-2, 6);
   });
 
   it("loadCalibration deletes an expired calibration from the phone, and leaves the other orientation alone", async () => {

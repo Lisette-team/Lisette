@@ -216,7 +216,7 @@ Full design: `docs/superpowers/specs/2026-12-03-front-camera-gaze-design.md`. Pl
 
 - Consent is separate from reading patterns and offered right after it; the reader declares age 16 or over (no birth date stored). Turning reading patterns off turns the camera off.
 - The pipeline is the prototype's: VisionCamera 5 frames, BlazeFace and Face Mesh V2 in fast-tflite, geometric features (iris, upper lid, head pose), a linear calibration per reader. Android phone app only.
-- 9-point calibration, saved only on the device, deleted after 30 days or on withdrawal. One calibration per orientation: phone portrait only (landscape uses word count); tablet (shortest side at least 600 dp) portrait and landscape, each expiring separately. A one-point check runs at the start of each excerpt.
+- 9-point calibration, saved only on the device, deleted after 30 days or on withdrawal. One calibration per orientation: phone portrait only (landscape uses word count); tablet (shortest side at least 600 dp) portrait and landscape, each expiring separately. A three-point quick calibration runs at the start of each excerpt (2026-12-04, see the design spec).
 - While reading, each gaze point is smoothed and matched to the paragraph part under it. Time on each part is kept for the open page only, then passed to the tracker as weights on all parts, or none (word count) when too little gaze was found. No face for about 1 s pauses timing.
 - Stored: the per-paragraph totals and a `used_camera` marker per session. Frames, gaze points, dwell times and calibration never leave the device.
 

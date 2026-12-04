@@ -2,7 +2,7 @@
 // the device only (see docs/technical/reading-context.md). Pure maths plus device storage.
 import { getItem, removeItem, setItem } from "@/lib/storage";
 
-import { applyLinear, median, type Point } from "./geometry";
+import { applyLinear, type Point } from "./geometry";
 
 // Calibration targets as fractions of the screen: a 3x3 grid, row by row.
 export const CALIBRATION_TARGETS: Point[] = [0.08, 0.5, 0.92].flatMap((y) => [0.12, 0.5, 0.88].map((x): Point => [x, y]));
@@ -32,7 +32,6 @@ const RIDGE = 0.02;
 const pick = (f: number[], idx: number[]) => idx.map((i) => f[i]);
 
 const SIZE_TOLERANCE = 0.05;
-const CHECK_TOLERANCE = 0.15 + 1e-9; // the tiny extra keeps exactly 0.15 off inside despite float rounding
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 export const isTablet = (width: number, height: number): boolean => Math.min(width, height) >= TABLET_MIN_SIDE;
@@ -113,14 +112,38 @@ export function usableFor(c: Calibration | null, width: number, height: number, 
   return Math.abs(width - c.width) <= c.width * SIZE_TOLERANCE && Math.abs(height - c.height) <= c.height * SIZE_TOLERANCE;
 }
 
-// After calibrating: does the reader's gaze at a known point land near it?
-export function passesCheck(c: Calibration, features: number[][], target: Point): boolean {
-  if (features.length === 0) return false;
-  const points = features.map((f) => predictPoint(c, f));
-  return (
-    Math.abs(median(points.map((p) => p[0])) - target[0]) <= CHECK_TOLERANCE &&
-    Math.abs(median(points.map((p) => p[1])) - target[1]) <= CHECK_TOLERANCE
-  );
+// The quick calibration when an excerpt opens: three points, top, middle and bottom. The reader never sits
+// the same way twice, so the saved calibration stays the base and this stretch and shift of its vertical
+// estimate (corrected = a * predicted + b) is applied for the open excerpt only. Never saved.
+export const QUICK_TARGETS: Point[] = [
+  [0.5, 0.15],
+  [0.5, 0.5],
+  [0.5, 0.85],
+];
+export type Correction = { a: number; b: number };
+// The points are told apart when the estimates run top to bottom, neighbours at least MIN_STEP of the
+// screen apart and the outer two at least MIN_SPREAD (the targets are 0.35 and 0.7 apart).
+const MIN_STEP = 0.03;
+const MIN_SPREAD = 0.15;
+const MIN_STRETCH = 0.5;
+const MAX_STRETCH = 3;
+const MAX_SHIFT = 2;
+const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
+
+// `predicted`: the base calibration's median y at each of QUICK_TARGETS, in order. Least squares; null when
+// the three points cannot be told apart. How far off or stretched the estimates are does not matter.
+export function fitStretch(predicted: number[]): Correction | null {
+  if (predicted.length !== QUICK_TARGETS.length || !predicted.every(Number.isFinite)) return null;
+  const [top, middle, bottom] = predicted;
+  if (middle - top < MIN_STEP || bottom - middle < MIN_STEP || bottom - top < MIN_SPREAD) return null;
+  const mean = (values: number[]) => values.reduce((sum, v) => sum + v, 0) / values.length;
+  const targets = QUICK_TARGETS.map(([, y]) => y);
+  const p = mean(predicted);
+  const t = mean(targets);
+  const slope =
+    predicted.reduce((sum, v, i) => sum + (v - p) * (targets[i] - t), 0) / predicted.reduce((sum, v) => sum + (v - p) ** 2, 0);
+  const a = clamp(slope, MIN_STRETCH, MAX_STRETCH);
+  return { a, b: clamp(t - a * p, -MAX_SHIFT, MAX_SHIFT) };
 }
 
 const isFinite_ = (n: unknown): boolean => typeof n === "number" && Number.isFinite(n);

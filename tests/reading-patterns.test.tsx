@@ -67,6 +67,7 @@ jest.mock("@/features/gaze/support", () => ({
 }));
 const mockGaze = {
   camera: null as null,
+  checkView: null as unknown,
   face: jest.fn((): boolean | null => null),
   setBoxes: jest.fn(),
   takeDwell: jest.fn((): Record<number, number> => ({})),
@@ -76,9 +77,15 @@ const mockGaze = {
   checkFailed: false,
   recalibrate: jest.fn(),
   readWithoutCamera: jest.fn(),
+  nudge: jest.fn(),
 };
 const mockCalibration = jest.fn();
 jest.mock("@/features/gaze/calibration-open", () => ({ resolveCalibrationFor: (...args: unknown[]) => mockCalibration(...args) }));
+// Views have no layout in tests: the Next button reports it sits near the bottom of the window.
+jest.mock("@/features/gaze/part-boxes", () => ({
+  ...jest.requireActual("@/features/gaze/part-boxes"),
+  measureCentre: (view: unknown, _windowHeight: number, done: (y: number) => void) => view && done(0.93),
+}));
 jest.mock("react-native-vision-camera", () => ({ VisionCamera: { requestCameraPermission: async () => true } }), { virtual: true });
 const mockGazeEnabled: boolean[] = [];
 jest.mock("@/features/gaze/use-reading-gaze", () => ({
@@ -180,7 +187,7 @@ beforeEach(() => {
   mockGazeEnabled.length = 0;
   mockCalibration.mockReset();
   mockCalibration.mockResolvedValue(null);
-  Object.assign(mockGaze, { running: false, missingOrientation: false, checkFailed: false });
+  Object.assign(mockGaze, { running: false, missingOrientation: false, checkFailed: false, checkView: null });
   mockGaze.face.mockReturnValue(null);
   mockGaze.takeDwell.mockReturnValue({});
 });
@@ -286,6 +293,34 @@ describe("S-53 excerpt reader", () => {
     } finally {
       jest.useRealTimers();
     }
+  });
+
+  test("while the excerpt loads the reader shows only a loading sign, never the post in another layout", async () => {
+    patterns.getReadingContext.mockReturnValue(new Promise(() => undefined));
+    await signedIn("/read/ex1");
+    expect(await screen.findByLabelText("Loading")).toBeOnTheScreen();
+    expect(screen.queryByText(/First paragraph/)).toBeNull();
+  });
+
+  test("the pages stay hidden until their lines are measured, so the text never jumps, and show within 1.5 s", async () => {
+    jest.useFakeTimers();
+    try {
+      await signedIn("/read/ex1");
+      const page = await screen.findByTestId("reader-page");
+      const { StyleSheet } = jest.requireActual("react-native") as typeof import("react-native");
+      const opacity = () => StyleSheet.flatten(page.parent?.props.style)?.opacity;
+      expect(opacity()).toBe(0);
+      await act(async () => void jest.advanceTimersByTime(1500));
+      expect(opacity()).toBeUndefined();
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  test("an excerpt whose reading context cannot load still shows its text", async () => {
+    patterns.getReadingContext.mockRejectedValue(new Error("offline"));
+    await signedIn("/read/ex1");
+    expect(await screen.findByText(/First paragraph/)).toBeOnTheScreen();
   });
 
   test("pages turn by the buttons and the last page has no next", async () => {
@@ -746,6 +781,28 @@ describe("S-53 excerpt reader with the front camera", () => {
     expect(mockGaze.takeDwell).toHaveBeenCalled();
   });
 
+  test("pressing Next with the camera running tells the camera where the button is; going back does not", async () => {
+    mockGazeSupported = true;
+    patterns.getReadingContext.mockResolvedValue(context({ cameraAllowed: true, body: LONG }));
+    Object.assign(mockGaze, { running: true });
+    await signedIn("/read/ex1");
+    await fireEvent.press(await screen.findByRole("button", { name: "Next page" }));
+    expect(mockGaze.nudge).toHaveBeenCalledTimes(1);
+    expect(mockGaze.nudge).toHaveBeenCalledWith(0.93);
+    await fireEvent.press(screen.getByRole("button", { name: "Previous page" }));
+    expect(mockGaze.nudge).toHaveBeenCalledTimes(1);
+  });
+
+  test("the quick calibration shows over the reader, with no screen opened for it", async () => {
+    mockGazeSupported = true;
+    patterns.getReadingContext.mockResolvedValue(context({ cameraAllowed: true, body: TWO }));
+    const { Text } = jest.requireActual("react-native") as typeof import("react-native");
+    Object.assign(mockGaze, { checkView: <Text>quick calibration</Text> });
+    await signedIn("/read/ex1");
+    expect(await screen.findByText("quick calibration")).toBeOnTheScreen();
+    expect(mockCalibration).not.toHaveBeenCalled();
+  });
+
   test("a failed check offers calibrating again or reading without the camera", async () => {
     mockGazeSupported = true;
     patterns.getReadingContext.mockResolvedValue(context({ cameraAllowed: true, body: TWO }));
@@ -963,6 +1020,12 @@ describe("S-53 the excerpt on the post page", () => {
     await fireEvent.press(screen.getByRole("button", { name: "Read the excerpt" }));
     await waitFor(() => expect(app.getPathname()).toBe("/read/ex1"));
     expect(await screen.findByText("Share your reading patterns with authors?")).toBeOnTheScreen();
+  });
+
+  test("the post shows the excerpt's frame like the feed, and the frame opens the reader too", async () => {
+    const app = await signedIn("/post/ex1");
+    await fireEvent.press(await screen.findByRole("button", { name: 'Read the whole excerpt from "Primele pagini"' }));
+    await waitFor(() => expect(app.getPathname()).toBe("/read/ex1"));
   });
 
   test("the full-screen reader closes back to the post", async () => {

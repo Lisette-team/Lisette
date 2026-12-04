@@ -9,9 +9,10 @@ import { Camera, useCameraPermission } from "react-native-vision-camera";
 
 import { colors, fonts, radius, space } from "@/ui/theme";
 
+import type { CalibrationResult } from "./calibration-result";
 import { CalibrationView } from "./calibration-view";
 import { cameraEvents, cameraMounted } from "./camera-debug";
-import { orientationOf, predictPoint, type Calibration } from "./calibration";
+import { orientationOf, predictPoint } from "./calibration";
 import { applyLinear, fitLinear, zoneOf, type Point } from "./geometry";
 import { useGazeFrames, type GazeSample } from "./use-gaze-frames";
 
@@ -151,9 +152,9 @@ export function GazeScreen() {
 
   // The shared calibration view is done: the full estimator comes from its result, the iris-only one is
   // fitted here from the same per-target medians.
-  const calibrated = (result: Calibration | boolean | null) => {
+  const calibrated = (result: CalibrationResult) => {
     const rows = basicRows.current;
-    const full = result && typeof result === "object" ? result : null;
+    const full = result && typeof result === "object" && "x" in result ? result : null;
     const basic = ((): Fit | null => {
       const x = fitLinear(rows.map((r) => pick(r.features, BASIC.x)), rows.map((r) => r.target[0]));
       const y = fitLinear(rows.map((r) => pick(r.features, BASIC.y)), rows.map((r) => r.target[1]));

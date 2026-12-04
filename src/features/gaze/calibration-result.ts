@@ -1,9 +1,10 @@
-import type { Calibration } from "./calibration";
+import type { Calibration, Correction } from "./calibration";
 
 // The calibration screen is a route, so it cannot return a value to the screen that opened it. The opener
 // registers here, passes the id in the route params, and awaits the result; the route resolves it.
-// "full" gives the calibration (or null), "check" gives passed or not; null also means it was left unfinished.
-export type CalibrationResult = Calibration | boolean | null;
+// "full" gives the calibration (or null), "check" (the quick calibration) its correction or false; null also
+// means it was left unfinished.
+export type CalibrationResult = Calibration | Correction | boolean | null;
 
 const waiting = new Map<string, (result: CalibrationResult) => void>();
 let counter = 0;

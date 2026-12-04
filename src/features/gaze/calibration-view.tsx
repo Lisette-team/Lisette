@@ -1,5 +1,5 @@
 // The calibration screen's content (task 03.5): the 9 gold targets one after the other, or, in "check"
-// mode, a single centre target. Shared by the reader's route and the dev prototype. Native camera modules
+// mode, the quick calibration's three targets (top, middle, bottom). Shared by the reader's route and the dev prototype. Native camera modules
 // load here, so only require this file lazily (see src/app/(app)/gaze-calibration.tsx).
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -12,15 +12,17 @@ import { colors, fonts, space } from "@/ui/theme";
 import {
   CALIBRATION_TARGETS,
   fitCalibration,
+  fitStretch,
   HEAD_TARGETS,
   isTablet,
   loadCalibration,
   orientationOf,
   orientationsToCalibrate,
-  passesCheck,
   predictPoint,
+  QUICK_TARGETS,
   saveCalibration,
   type Calibration,
+  type Correction,
   type Orientation,
 } from "./calibration";
 import { cameraEvents, cameraMounted } from "./camera-debug";
@@ -35,11 +37,14 @@ const BLINK = 0.12;
 const INTRO_MS = 3500;
 // Time to read the "move your head a little" line before the second round.
 const MOVE_MS = 3500;
-// The quick check looks at one centre point for a second, with a shorter settle.
-const CHECK_MS = 1000;
-const CHECK_SETTLE_MS = 300;
-// The camera can take a few seconds to deliver its first frame (a Samsung tablet, 2026-12-03): the check
-// shows its point only once a face has been seen, and fails if none is seen in this time.
+// The quick calibration, about 5 s: each of its three points, with a shorter settle. The first one is held
+// a little longer, for the reader to find it.
+const QUICK_FIRST_MS = 1900;
+const QUICK_FIRST_SETTLE_MS = 900;
+const QUICK_MS = 1600;
+const QUICK_SETTLE_MS = 600;
+// The camera can take a few seconds to deliver its first frame (a Samsung tablet, 2026-12-03): the quick
+// calibration shows its points only once a face has been seen, and fails if none is seen in this time.
 const FIRST_FACE_MS = 6000;
 const CENTRE: Point = [0.5, 0.5];
 
@@ -60,8 +65,9 @@ export function CalibrationView({
   persist?: boolean;
   // The dev prototype's second estimator is fitted from the same per-target medians.
   onRows?: (rows: Row[]) => void;
-  // full: the calibration of the orientation held at the end, or null; check: passed or not. null: failed.
-  onDone: (result: Calibration | boolean | null) => void;
+  // full: the calibration of the orientation held at the end, or null (failed). check: the correction for
+  // this sitting, or false (failed).
+  onDone: (result: Calibration | Correction | boolean | null) => void;
 }) {
   const { t, i18n } = useTranslation();
   const window = useWindowDimensions();
@@ -119,12 +125,19 @@ export function CalibrationView({
         await wait(100);
         if (!alive.current) return;
       }
-      setTarget(CENTRE);
       setStep("target");
-      const samples = await gather(CHECK_MS, CHECK_SETTLE_MS);
-      // TEMPORARY (camera debugging, 2026-12-03): what the check saw.
-      if (__DEV__) console.log(`[gaze-debug] check: ${samples.length} samples, passed ${passesCheck(saved, samples, CENTRE)}, saw ${JSON.stringify(samples.map((f) => predictPoint(saved, f).map((v) => +v.toFixed(2))))}, calibrated ${Math.round((Date.now() - saved.at) / 60000)} min ago`);
-      if (alive.current) onDone(passesCheck(saved, samples, CENTRE));
+      const predicted: number[] = [];
+      for (const [k, point] of QUICK_TARGETS.entries()) {
+        setTarget(point);
+        const samples = await gather(k === 0 ? QUICK_FIRST_MS : QUICK_MS, k === 0 ? QUICK_FIRST_SETTLE_MS : QUICK_SETTLE_MS);
+        if (!alive.current) return;
+        // A point with hardly any samples cannot be told apart from the others.
+        predicted.push(samples.length < 3 ? NaN : median(samples.map((f) => predictPoint(saved, f)[1])));
+      }
+      const correction = fitStretch(predicted);
+      // TEMPORARY (camera debugging, 2026-12-03): what the quick calibration saw.
+      if (__DEV__) console.log(`[gaze-debug] quick calibration: predicted y ${predicted.map((v) => v.toFixed(2)).join(" ")}, ${correction ? `a ${correction.a.toFixed(2)} b ${correction.b.toFixed(2)}` : "failed"}, calibrated ${Math.round((Date.now() - saved.at) / 60000)} min ago`);
+      onDone(correction ?? false);
     }
 
     async function runFull() {
@@ -229,7 +242,7 @@ export function CalibrationView({
       ) : (
         <View style={StyleSheet.absoluteFill} pointerEvents="none">
           {mode === "check" ? <Text style={styles.hint}>{t("gaze.checkIntro")}</Text> : null}
-          <View style={[styles.target, { left: target[0] * size.width - 14, top: target[1] * size.height - 14 }]} />
+          <View testID="gaze-target" style={[styles.target, { left: target[0] * size.width - 14, top: target[1] * size.height - 14 }]} />
         </View>
       )}
     </View>
