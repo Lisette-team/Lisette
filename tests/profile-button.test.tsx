@@ -8,6 +8,7 @@ let mockSession: { userId: string; kind: "person" | "publisher" } | null = { use
 let mockFocused: () => void = () => {};
 
 jest.mock("expo-router", () => ({
+  useCanGoBack: () => false,
   router: { push: jest.fn() },
   // The screen runs it when it is shown, and again when it is shown after coming back from another one.
   useFocusEffect: (effect: () => void) => {

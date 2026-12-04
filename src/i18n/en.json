@@ -49,6 +49,8 @@
     "namePlaceholder": "Your name",
     "email": "Email",
     "password": "Password",
+    "showPassword": "Show password",
+    "hidePassword": "Hide password",
     "passwordHint": "At least 10 characters.",
     "readerFirst": "Everyone starts as a reader. You can add a writer profile anytime.",
     "createAccount": "Create account",

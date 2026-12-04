@@ -56,7 +56,7 @@ Each entry: purpose · key elements · states and rules · platform. "A" = Andro
 | ID | Screen | Content and appearance | Platform |
 |---|---|---|---|
 | S-01 | Language selection | First screen. Two equal buttons labelled "Română" and "English". No default from phone locale. Lisette mark + approved tagline in the chosen language afterwards. | A, W |
-| S-02 | Register / sign in | Email + password, "Forgot password". Burgundy primary button. Short promise line, no hype. | A, W |
+| S-02 | Register / sign in | Email + password, "Forgot password". Burgundy primary button. Short promise line, no hype. Sign in ends with the library shelf drawing (books on a board, as in S-60) under "Forgot password" (2026-12-04), purely decorative: no titles on the spines, only little stars or lines in the stripes' colour. Every password field has an eye on its right end that shows the letters while they are typed and hides them again on a second press (hidden by default). | A, W |
 | S-03 | Verify email | Confirmed-state wording only ("We sent a link to …"), resend, change email. | A, W |
 | S-04 | Password recovery | Request and set-new-password steps. | A, W |
 | S-05 | Role choice / activation | Starts as reader. Card "Become a writer" explains: author profile is a role, no identity documents, not a certification of authorship. Publisher: "Request a publisher account" explains manual approval via official email. | A, W |

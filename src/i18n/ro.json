@@ -50,6 +50,8 @@
     "namePlaceholder": "Numele tău",
     "email": "Email",
     "password": "Parolă",
+    "showPassword": "Arată parola",
+    "hidePassword": "Ascunde parola",
     "passwordHint": "Cel puțin 10 caractere.",
     "readerFirst": "La început, toată lumea e cititor. Poți adăuga oricând un profil de scriitor.",
     "createAccount": "Creează contul",

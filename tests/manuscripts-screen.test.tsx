@@ -4,7 +4,7 @@ import * as api from "@/features/manuscripts/api";
 import i18n from "@/i18n";
 import { colors } from "@/ui/theme";
 const mockPush = jest.fn();
-jest.mock("expo-router", () => ({ router: { push: mockPush, back: jest.fn(), canGoBack: () => false }, Redirect: () => null, useFocusEffect: (fn: () => void) => require("react").useEffect(fn, [fn]) }));
+jest.mock("expo-router", () => ({ useCanGoBack: () => false, router: { push: mockPush, back: jest.fn(), canGoBack: () => false }, Redirect: () => null, useFocusEffect: (fn: () => void) => require("react").useEffect(fn, [fn]) }));
 jest.mock("@/features/account/session", () => ({ useSession: () => ({ userId: "user", authorEnabled: true }) }));
 jest.mock("@/features/account/profile-button", () => ({ ProfileButton: () => null }));
 jest.mock("@/features/manuscripts/api");

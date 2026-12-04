@@ -20,6 +20,7 @@ jest.mock("expo-document-picker", () => ({
   }),
 }));
 jest.mock("expo-router", () => ({
+  useCanGoBack: () => false,
   router: { back: jest.fn(), push: jest.fn(), replace: jest.fn(), canGoBack: () => false },
   Redirect: () => null,
   useLocalSearchParams: () => ({ versionId: "v-1", workId: "work-1" }),

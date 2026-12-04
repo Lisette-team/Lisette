@@ -1,4 +1,4 @@
-import { router } from "expo-router";
+import { router, useCanGoBack } from "expo-router";
 import { createContext, useContext, type ReactNode, type Ref } from "react";
 import {
   KeyboardAvoidingView,
@@ -44,16 +44,7 @@ export function Screen({ title, backLabel, action, children, footer, scrollRef, 
         {behind}
         {title ? (
           <TopBar>
-            {backLabel && router.canGoBack() ? (
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={backLabel}
-                hitSlop={12}
-                onPress={() => router.back()}
-              >
-                <Icon name="arrowLeft" color={colors.ink} size={28} />
-              </Pressable>
-            ) : null}
+            {backLabel ? <BackArrow label={backLabel} /> : null}
             <Text accessibilityRole="header" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={titleStyle}>{title}</Text>
             {action}
           </TopBar>
@@ -72,6 +63,17 @@ export function Screen({ title, backLabel, action, children, footer, scrollRef, 
       </KeyboardAvoidingView>
 
     </SafeAreaView>
+  );
+}
+
+// Its own component so that it follows the navigation history: reading `router.canGoBack()` while a page renders
+// missed a page just opened, and the arrow only appeared once something else redrew the page.
+function BackArrow({ label }: { label: string }) {
+  if (!useCanGoBack()) return null;
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={label} hitSlop={12} onPress={() => router.back()}>
+      <Icon name="arrowLeft" color={colors.ink} size={28} />
+    </Pressable>
   );
 }
 

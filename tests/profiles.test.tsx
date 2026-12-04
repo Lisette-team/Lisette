@@ -27,6 +27,7 @@ let mockSession: { userId: string; kind: "person" | "publisher"; authorEnabled: 
 };
 
 jest.mock("expo-router", () => ({
+  useCanGoBack: () => true,
   router: { push: (...args: unknown[]) => mockPush(...args), back: () => mockBack(), canGoBack: () => true },
   useLocalSearchParams: () => mockParams,
   useFocusEffect: (fn: () => void) => require("react").useEffect(fn, [fn]),

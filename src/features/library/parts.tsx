@@ -75,6 +75,7 @@ export function Spine({
   locked,
   selected,
   name,
+  ornament,
   onPress,
 }: {
   title: string;
@@ -86,6 +87,8 @@ export function Spine({
   selected?: boolean;
   // What a screen reader says when it differs from the title, such as for a private book.
   name?: string;
+  // Little stars or lines in place of the title, for a shelf that is only a drawing.
+  ornament?: boolean;
   onPress?: () => void;
 }) {
   const look = SPINES[color ?? (hash(title) + index) % SPINES.length];
@@ -95,11 +98,17 @@ export function Spine({
   const body = (
     <>
       <View testID="spine-band" style={[styles.band, styles.bandTop, { backgroundColor: look.band }]} />
-      <View style={[styles.spineLabel, { width: label, left: (width - label) / 2, top: (height - 22) / 2 + shift }]}>
-        <Text numberOfLines={1} style={[styles.spineTitle, { color: look.text, fontSize: width < 32 ? 12 : 14 }]}>
-          {title}
-        </Text>
-      </View>
+      {ornament ? (
+        <View testID="spine-ornament" style={[styles.ornament, { top: height / 2 - 24 }]}>
+          {[0, 1, 2].map((n) => (index % 2 ? <View key={n} style={[styles.ornamentLine, { backgroundColor: look.band }]} /> : <View key={n} style={[styles.ornamentStar, { backgroundColor: look.band }]} />))}
+        </View>
+      ) : (
+        <View style={[styles.spineLabel, { width: label, left: (width - label) / 2, top: (height - 22) / 2 + shift }]}>
+          <Text numberOfLines={1} style={[styles.spineTitle, { color: look.text, fontSize: width < 32 ? 12 : 14 }]}>
+            {title}
+          </Text>
+        </View>
+      )}
       <View testID="spine-band" style={[styles.band, styles.bandBottom, { backgroundColor: look.band }]} />
       {locked ? (
         <View testID="spine-lock" style={styles.spineLock} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
@@ -110,22 +119,24 @@ export function Spine({
   );
   const style = [styles.spine, { width, height, backgroundColor: look.fill }, selected && styles.spineSelected];
   return onPress ? (
-    <Pressable accessibilityRole="button" accessibilityLabel={name ?? title} onPress={onPress} style={style}>
+    <Pressable testID="spine" accessibilityRole="button" accessibilityLabel={name ?? title} onPress={onPress} style={style}>
       {body}
     </Pressable>
   ) : (
-    <View style={style}>{body}</View>
+    <View testID="spine" style={style}>{body}</View>
   );
 }
 
 // The shelf drawing from v6 S-60: one spine per book, with its title running up the spine.
-export function ShelfDrawing({ titles }: { titles: string[] }) {
+// With `ornament` no titles are written: the strings only decide each spine's height and colour.
+// `height` is the lowest spine; the tallest is 45% higher.
+export function ShelfDrawing({ titles, ornament = false, height = 150 }: { titles: string[]; ornament?: boolean; height?: number }) {
   return (
-    <View style={styles.shelf} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+    <View testID="shelf-drawing" style={styles.shelf} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
       <View style={styles.spines}>
         {/* Eight 30 px spines fit the narrowest phones (320 px of content). */}
         {titles.slice(0, 8).map((title, i) => (
-          <Spine key={`${title}-${i}`} title={title} index={i} width={30} height={150 + (hash(title) % 4) * 15} />
+          <Spine key={`${title}-${i}`} title={title} index={i} width={30} height={height + (hash(title) % 4) * (height / 10)} ornament={ornament} />
         ))}
       </View>
       <View style={styles.board} />
@@ -245,6 +256,9 @@ const styles = StyleSheet.create({
   spine: { borderTopLeftRadius: 4, borderTopRightRadius: 4, overflow: "hidden" },
   spineLock: { position: "absolute", top: 16, left: 0, right: 0, alignItems: "center" },
   spineSelected: { borderWidth: 2, borderColor: colors.gold },
+  ornament: { position: "absolute", left: 0, right: 0, alignItems: "center", gap: 12 },
+  ornamentStar: { width: 7, height: 7, transform: [{ rotate: "45deg" }] },
+  ornamentLine: { width: 14, height: 2 },
   spineLabel: { position: "absolute", height: 22, justifyContent: "center", transform: [{ rotate: "-90deg" }] },
   spineTitle: { textAlign: "center", fontFamily: fonts.heading, fontSize: 14 },
   band: { position: "absolute", left: 0, right: 0, height: 2, backgroundColor: colors.gold },

@@ -3,7 +3,7 @@ import Detail from "@/app/(app)/manuscript/[workId]";
 import * as api from "@/features/manuscripts/api";
 import i18n from "@/i18n";
 const mockPush = jest.fn();
-jest.mock("expo-router", () => ({ router: { push: mockPush, back: jest.fn(), canGoBack: () => false }, useLocalSearchParams: () => ({ workId: "work" }), useFocusEffect: (fn: () => void) => require("react").useEffect(fn, [fn]) }));
+jest.mock("expo-router", () => ({ useCanGoBack: () => false, router: { push: mockPush, back: jest.fn(), canGoBack: () => false }, useLocalSearchParams: () => ({ workId: "work" }), useFocusEffect: (fn: () => void) => require("react").useEffect(fn, [fn]) }));
 jest.mock("@/features/account/session", () => ({ useSession: () => ({ userId: "user", authorEnabled: true }) }));
 jest.mock("@/features/manuscripts/api");
 const mockPicker = jest.fn();
