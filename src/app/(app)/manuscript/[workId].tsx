@@ -1,14 +1,16 @@
 import * as ImagePicker from "expo-image-picker";
+import type { ImagePickerAsset } from "expo-image-picker";
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { useCallback, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
 import { useSession } from "@/features/account/session";
-import { prepareImage, uploadImage } from "@/features/community/api";
+import { cropImage, uploadImage } from "@/features/community/api";
 import { setWorkCover } from "@/features/library/api";
 import { ActionMenu } from "@/features/manuscripts/action-menu";
 import { deleteVersion, listWorks, setMainVersion, type Work } from "@/features/manuscripts/api";
+import { PhotoCropper } from "@/features/profiles/photo-cropper";
 import { sendHref } from "@/features/manuscripts/manuscript-card";
 import { VersionTree } from "@/features/manuscripts/version-tree";
 import { Button } from "@/ui/button";
@@ -27,6 +29,8 @@ export default function ManuscriptDetail() {
   const [deleting, setDeleting] = useState<string | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  // The picked image waiting to be framed.
+  const [candidate, setCandidate] = useState<ImagePickerAsset | null>(null);
   const load = useCallback(async () => {
     try {
       setWork((await listWorks(userId)).find((item) => item.id === workId) ?? null);
@@ -40,13 +44,21 @@ export default function ManuscriptDetail() {
   async function chooseCover() {
     try {
       const picked = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ["images"], quality: 0.8 });
-      if (picked.canceled) return;
-      setBusy(true);
-      const image = await prepareImage(picked.assets[0]);
-      await setWorkCover(workId, await uploadImage(userId, image, "public-media", "covers"));
-      await load();
-    } catch { setError(t("errors.generic")); } finally { setBusy(false); }
+      if (!picked.canceled) setCandidate(picked.assets[0]);
+    } catch { setError(t("errors.generic")); }
   }
+  // The part of the image inside the cover outline is uploaded, with the colour the title is written in.
+  async function applyCover(region: { originX: number; originY: number; width: number; height: number }, titleColor: number | null) {
+    if (!candidate) return;
+    setBusy(true);
+    try {
+      const image = await cropImage(candidate, region);
+      await setWorkCover(workId, await uploadImage(userId, image, "public-media", "covers"), titleColor);
+      setCandidate(null);
+      await load();
+    } catch { setCandidate(null); setError(t("errors.generic")); } finally { setBusy(false); }
+  }
+  if (candidate) return <PhotoCropper asset={candidate} cover={{ title: work?.title ?? "" }} busy={busy} onUse={(region, color) => void applyCover(region, color)} onCancel={() => setCandidate(null)} />;
   return (
     <Screen title={work?.title ?? t("manuscripts.title")} backLabel={t("common.back")}>
       {error ? <ErrorText>{error}</ErrorText> : null}
@@ -54,7 +66,7 @@ export default function ManuscriptDetail() {
         <>
           <View style={styles.coverArea}>
             <Pressable accessibilityRole="button" accessibilityLabel={t("manuscripts.changeCover")} accessibilityState={{ disabled: busy }} disabled={busy} onPress={() => void chooseCover()}>
-              <WorkCover title={work.title} size={152} coverPath={work.cover_path} />
+              <WorkCover title={work.title} size={152} coverPath={work.cover_path} titleColor={work.cover_title_color} />
             </Pressable>
             <Text style={styles.muted}>{t("manuscripts.coverHint")}</Text>
             {work.cover_path ? <Button label={t("manuscripts.removeCover")} variant="link" size="compact" onPress={() => void act(() => setWorkCover(work.id, null))} /> : null}

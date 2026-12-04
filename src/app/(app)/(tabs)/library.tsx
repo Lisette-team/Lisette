@@ -207,8 +207,6 @@ export default function Library() {
 
   const shelfContent = (
     <>
-      <ShelfChips value={shelf} onChange={setShelf} />
-
       {entries && onShelf.length === 0 ? (
         <View style={styles.empty}>
           <Image source={READING} style={styles.emptyArt} contentFit="contain" accessibilityIgnoresInvertColors />
@@ -264,7 +262,7 @@ export default function Library() {
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.strip}>
         {followed.map((item) => (
           <View key={`${item.accountId}-${item.workId}`} style={styles.stripItem}>
-            <WorkCover title={item.title} size={140} coverPath={item.coverPath} />
+            <WorkCover title={item.title} size={140} coverPath={item.coverPath} titleColor={item.coverTitleColor} />
             <Text style={styles.followedBadge}>{t("library.publicBadge")}</Text>
             <Text style={styles.muted} numberOfLines={2}>
               {t(
@@ -332,14 +330,16 @@ export default function Library() {
             </View>
           </View>
         ) : (
+          // The shelves first, then the scan card; the note that the library is private closes the page.
           <View style={styles.column}>
-            <PrivacyBanner />
+            <ShelfChips value={shelf} onChange={setShelf} />
             {addActions}
             {notices}
             <BetaInvitationsLink />
             {shelfContent}
             {readCard}
             {followedStrip}
+            <PrivacyBanner />
           </View>
         )}
       </ScrollView>

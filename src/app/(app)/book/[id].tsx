@@ -1,11 +1,12 @@
 import * as ImagePicker from "expo-image-picker";
+import type { ImagePickerAsset } from "expo-image-picker";
 import { useFocusEffect, useLocalSearchParams } from "expo-router";
 import { useCallback, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 
 import { useSession } from "@/features/account/session";
-import { deletePost, prepareImage, setReaction, uploadImage, type PreparedImage } from "@/features/community/api";
+import { cropImage, deletePost, setReaction, uploadImage, type PreparedImage } from "@/features/community/api";
 import { FeedCard } from "@/features/community/post-card";
 import {
   getWorkConnections, myLibrary, removeBook, saveBook, setEntryPublic, setInspiration,
@@ -15,7 +16,9 @@ import { displayNames } from "@/features/library/book-page";
 import { EntrySheet } from "@/features/library/entry-sheet";
 import { ReviewsSection } from "@/features/library/reviews";
 import { SHELF_LABEL } from "@/features/library/parts";
+import { PhotoCropper } from "@/features/profiles/photo-cropper";
 import { renameWork } from "@/features/manuscripts/api";
+import { AudienceToggle } from "@/ui/audience-toggle";
 import { Button } from "@/ui/button";
 import { FrameOrnaments, FrameRule, framed } from "@/ui/frame-ornaments";
 import { Icon } from "@/ui/icon";
@@ -38,9 +41,11 @@ export default function BookPage() {
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [pendingCover, setPendingCover] = useState<PreparedImage | null>(null);
+  const [pendingTitleColor, setPendingTitleColor] = useState<number | null>(null);
+  // The picked image waiting to be framed.
+  const [candidate, setCandidate] = useState<ImagePickerAsset | null>(null);
   const [coverRemoved, setCoverRemoved] = useState(false);
   const [preparingCover, setPreparingCover] = useState(false);
-  const [visibilityOpen, setVisibilityOpen] = useState(false);
   const [visibilityBusy, setVisibilityBusy] = useState(false);
   const [postsOpen, setPostsOpen] = useState(true);
   const [eventsOpen, setEventsOpen] = useState(false);
@@ -70,6 +75,7 @@ export default function BookPage() {
     setTitle(page.work.title);
     setDescription(page.work.description ?? "");
     setPendingCover(null);
+    setPendingTitleColor(null);
     setCoverRemoved(false);
     setEditing(true);
   }
@@ -77,11 +83,23 @@ export default function BookPage() {
     try {
       const picked = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ["images"], quality: 0.8 });
       if (picked.canceled) return;
-      setPreparingCover(true);
-      setError("");
-      setPendingCover(await prepareImage(picked.assets[0]));
-      setCoverRemoved(false);
+      setCandidate(picked.assets[0]);
     } catch {
+      setError(t("errors.generic"));
+    }
+  }
+  // The framed part of the picked image becomes the cover to save; the title colour goes with it.
+  async function applyCover(region: { originX: number; originY: number; width: number; height: number }, titleColor: number | null) {
+    if (!candidate) return;
+    setPreparingCover(true);
+    setError("");
+    try {
+      setPendingCover(await cropImage(candidate, region));
+      setPendingTitleColor(titleColor);
+      setCoverRemoved(false);
+      setCandidate(null);
+    } catch {
+      setCandidate(null);
       setError(t("errors.generic"));
     } finally {
       setPreparingCover(false);
@@ -89,6 +107,7 @@ export default function BookPage() {
   }
   function discard() {
     setPendingCover(null);
+    setPendingTitleColor(null);
     setCoverRemoved(false);
     setError("");
     setEditing(false);
@@ -102,7 +121,7 @@ export default function BookPage() {
       if (description !== (page.work.description ?? "")) await updateWorkPage(id, description);
       if (pendingCover && session?.userId) {
         const path = await uploadImage(session.userId, pendingCover, "public-media", "covers");
-        await setWorkCover(id, path);
+        await setWorkCover(id, path, pendingTitleColor);
       } else if (coverRemoved && page.work.coverPath) {
         await setWorkCover(id, null);
       }
@@ -112,16 +131,12 @@ export default function BookPage() {
   }
 
   async function changeVisibility(visibility: "private" | "public") {
-    if (!page || page.work.visibility === visibility) {
-      setVisibilityOpen(false);
-      return;
-    }
+    if (!page || page.work.visibility === visibility) return;
     setVisibilityBusy(true);
     setError("");
     try {
       await setWorkVisibility(id, visibility);
       await load();
-      setVisibilityOpen(false);
     } catch {
       setError(t("errors.generic"));
     } finally {
@@ -135,6 +150,9 @@ export default function BookPage() {
     workId: id, title: work.title, authorNames: work.authorNames, shelf: newShelf,
     isPublic: false, isInspiration: false, updatedAt: "", coverPath: work.coverPath,
   } : entry) : null;
+
+  // The framing replaces the page for a moment; what was typed stays in this screen's state.
+  if (candidate) return <PhotoCropper asset={candidate} cover={{ title: title || (work?.title ?? "") }} busy={preparingCover} onUse={(region, color) => void applyCover(region, color)} onCancel={() => setCandidate(null)} />;
 
   return (
     <Screen
@@ -164,50 +182,25 @@ export default function BookPage() {
             <FrameOrnaments />
             {work.isOwner ? (
               <View style={styles.visibilityArea}>
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel={t(work.visibility === "public" ? "library.pageEveryone" : "library.pageOnlyMe")}
-                  accessibilityState={{ expanded: visibilityOpen, disabled: visibilityBusy }}
+                <AudienceToggle
+                  label={t("sharing.audienceLabel")}
+                  off={{ label: t("library.pageOnlyMe"), icon: "lock" }}
+                  on={{ label: t("library.pageEveryone"), icon: "globe" }}
+                  value={work.visibility === "public"}
                   disabled={visibilityBusy}
-                  onPress={() => setVisibilityOpen(!visibilityOpen)}
-                  style={styles.visibilityPill}
-                >
-                  <Icon name={work.visibility === "public" ? "globe" : "lock"} color={colors.burgundy} size={18} />
-                  <Text style={styles.visibilityPillText}>{t(work.visibility === "public" ? "library.pageEveryone" : "library.pageOnlyMe")}</Text>
-                  <Icon name="chevronDown" color={colors.burgundy} size={16} />
-                </Pressable>
-                {visibilityOpen ? (
-                  <View style={styles.visibilityMenu}>
-                    {(["private", "public"] as const).map((option) => (
-                      <View key={option}>
-                        <Pressable
-                          accessibilityRole="button"
-                          accessibilityLabel={t(option === "public" ? "library.pageEveryone" : "library.pageOnlyMe")}
-                          accessibilityState={{ selected: work.visibility === option, disabled: visibilityBusy }}
-                          disabled={visibilityBusy}
-                          onPress={() => void changeVisibility(option)}
-                          style={styles.visibilityOption}
-                        >
-                          <Icon name={option === "public" ? "globe" : "lock"} color={colors.burgundy} size={19} />
-                          <Text style={styles.visibilityOptionText}>{t(option === "public" ? "library.pageEveryone" : "library.pageOnlyMe")}</Text>
-                          {work.visibility === option ? <Icon name="check" color={colors.burgundy} size={18} /> : null}
-                        </Pressable>
-                        {option === "public" && work.visibility === "private" ? (
-                          <Text style={styles.visibilityHint}>{t("library.pagePublicHint")}</Text>
-                        ) : null}
-                      </View>
-                    ))}
-                  </View>
-                ) : null}
+                  onValueChange={(isPublic) => void changeVisibility(isPublic ? "public" : "private")}
+                />
+                <Text style={styles.visibilityCaption}>{t(work.visibility === "public" ? "library.pageEveryone" : "library.pageOnlyMe")}</Text>
+                {work.visibility === "private" ? <Text style={styles.visibilityHint}>{t("library.pagePublicHint")}</Text> : null}
               </View>
             ) : null}
             <View style={styles.cover}>
-              <WorkCover title={editing ? title : work.title} size={120} coverPath={coverRemoved ? null : work.coverPath} previewUri={pendingCover?.uri} depth />
+              <WorkCover title={editing ? title : work.title} size={120} coverPath={coverRemoved ? null : work.coverPath} previewUri={pendingCover?.uri} titleColor={pendingCover ? pendingTitleColor : coverRemoved ? null : work.coverTitleColor} depth />
               {editing ? (
                 <View style={styles.coverActions}>
                   <Button label={t("manuscripts.changeCover")} variant="link" size="compact" disabled={busy || preparingCover} onPress={() => void chooseCover()} />
                   {pendingCover || (work.coverPath && !coverRemoved) ? (
-                    <Button label={t("manuscripts.removeCover")} variant="link" size="compact" disabled={busy || preparingCover} onPress={() => { setPendingCover(null); setCoverRemoved(true); }} />
+                    <Button label={t("manuscripts.removeCover")} variant="link" size="compact" disabled={busy || preparingCover} onPress={() => { setPendingCover(null); setPendingTitleColor(null); setCoverRemoved(true); }} />
                   ) : null}
                 </View>
               ) : null}
@@ -224,7 +217,7 @@ export default function BookPage() {
               />
             ) : <Text style={styles.title}>{work.title}</Text>}
             {displayNames(page.authors, work.authorNames).length ? <Text style={styles.byline}>{displayNames(page.authors, work.authorNames).join(", ")}</Text> : null}
-            <Text style={styles.meta}>{publisher ? t("library.publishedBy", { name: publisher }) : t(work.isPublished ? "library.published" : "library.unpublished")}</Text>
+            <Text style={styles.meta}>{work.isPublished && publisher ? t("library.publishedBy", { name: publisher }) : t(work.isPublished ? "library.published" : "library.unpublished")}</Text>
             {editing ? (
               <>
                 <FrameRule />
@@ -300,11 +293,7 @@ const styles = StyleSheet.create({
   count: { fontFamily: fonts.uiMedium, color: colors.inkMuted, fontSize: 14 },
   empty: { fontFamily: fonts.ui, fontSize: 14, lineHeight: 21, color: colors.inkMuted, paddingVertical: space.sm },
   muted: { fontFamily: fonts.ui, fontSize: 14, lineHeight: 20, color: colors.inkMuted },
-  visibilityArea: { alignSelf: "stretch", alignItems: "flex-start", gap: space.sm },
-  visibilityPill: { minHeight: 44, flexDirection: "row", alignItems: "center", gap: space.sm, paddingHorizontal: space.md, borderRadius: radius.pill, backgroundColor: colors.primarySoft },
-  visibilityPillText: { fontFamily: fonts.uiMedium, fontSize: 14, color: colors.burgundy },
-  visibilityMenu: { alignSelf: "stretch", padding: space.sm, borderWidth: 1, borderColor: colors.hairline, borderRadius: radius.field, backgroundColor: colors.surface },
-  visibilityOption: { minHeight: 44, flexDirection: "row", alignItems: "center", gap: space.sm, paddingHorizontal: space.sm },
-  visibilityOptionText: { flex: 1, fontFamily: fonts.uiMedium, fontSize: 14, color: colors.ink },
-  visibilityHint: { paddingLeft: space.sm + 19 + space.sm, paddingRight: space.sm, paddingBottom: space.sm, fontFamily: fonts.ui, fontSize: 13, lineHeight: 19, color: colors.inkMuted },
+  visibilityArea: { alignSelf: "stretch", alignItems: "flex-start", gap: space.xs },
+  visibilityCaption: { fontFamily: fonts.uiMedium, fontSize: 12, color: colors.ink },
+  visibilityHint: { fontFamily: fonts.ui, fontSize: 13, lineHeight: 19, color: colors.inkMuted },
 });

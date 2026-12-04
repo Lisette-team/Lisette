@@ -12,6 +12,7 @@ export type Book = {
   publisherName: string | null;
   isbn: string | null;
   coverPath?: string | null;
+  coverTitleColor?: number | null;
 };
 
 export type LibraryEntry = {
@@ -28,6 +29,7 @@ export type LibraryEntry = {
 // A public entry of a followed account, from followed_library().
 export type FollowedRead = {
   coverPath?: string | null;
+  coverTitleColor?: number | null;
   accountId: string;
   name: string;
   workId: string;
@@ -76,20 +78,23 @@ export async function followedLibrary(): Promise<FollowedRead[]> {
   if (error) throw error;
   const books = (data ?? []) as FollowedRead[];
   if (!books.length) return books;
-  const { data: covers, error: coverError } = await supabase.from("works").select("id, cover_path").in("id", books.map((book) => book.workId));
+  const { data: covers, error: coverError } = await supabase.from("works").select("id, cover_path, cover_title_color").in("id", books.map((book) => book.workId));
   if (coverError) throw coverError;
-  return books.map((book) => ({ ...book, coverPath: covers?.find((cover) => cover.id === book.workId)?.cover_path ?? null }));
+  return books.map((book) => {
+    const cover = covers?.find((row) => row.id === book.workId);
+    return { ...book, coverPath: cover?.cover_path ?? null, coverTitleColor: cover?.cover_title_color ?? null };
+  });
 }
 
 export async function getBook(id: string): Promise<Book | null> {
   const { data, error } = await supabase
     .from("works")
-    .select("id, title, author_names, publisher_name, isbn, cover_path")
+    .select("id, title, author_names, publisher_name, isbn, cover_path, cover_title_color")
     .eq("id", id)
     .maybeSingle();
   if (error) throw error;
   return data
-    ? { id: data.id, title: data.title, authorNames: data.author_names ?? [], publisherName: data.publisher_name, isbn: data.isbn, coverPath: data.cover_path }
+    ? { id: data.id, title: data.title, authorNames: data.author_names ?? [], publisherName: data.publisher_name, isbn: data.isbn, coverPath: data.cover_path, coverTitleColor: data.cover_title_color }
     : null;
 }
 
@@ -171,14 +176,14 @@ export async function removeBook(workId: string): Promise<void> {
 
 export type WorkPage = {
   work: { id: string; title: string; description: string | null; authorNames: string[]; publisherName: string | null;
-    isPublished: boolean; visibility: Database["public"]["Enums"]["work_visibility"]; coverPath: string | null; isOwner: boolean;
+    isPublished: boolean; visibility: Database["public"]["Enums"]["work_visibility"]; coverPath: string | null; coverTitleColor?: number | null; isOwner: boolean;
     entry: { shelf: Shelf; isPublic: boolean } | null };
   authors: { id: string; name: string; avatarPath: string | null }[];
   publishers: { id: string; name: string; logoPath: string | null }[];
   events: [];
   posts: import("@/features/community/api").PostCard[];
 };
-export type PublisherAuthor = { id: string; name: string; avatarPath: string | null; works: { id: string; title: string; coverPath: string | null }[] };
+export type PublisherAuthor = { id: string; name: string; avatarPath: string | null; works: { id: string; title: string; coverPath: string | null; coverTitleColor?: number | null }[] };
 
 export async function getWorkConnections(workId: string): Promise<WorkPage | null> {
   const { data, error } = await supabase.rpc("get_work_connections", { work_id: workId });
@@ -193,8 +198,9 @@ export async function setWorkVisibility(workId: string, visibility: Database["pu
   const { error } = await supabase.rpc("set_work_visibility", { work_id: workId, visibility });
   if (error) throw error;
 }
-export async function setWorkCover(workId: string, path: string | null): Promise<void> {
-  const { error } = await supabase.rpc("set_work_cover", { work_id: workId, path });
+// `titleColor` (0..4, see COVER_TITLE_COLORS) writes the title over the image; null leaves it bare.
+export async function setWorkCover(workId: string, path: string | null, titleColor: number | null = null): Promise<void> {
+  const { error } = await supabase.rpc("set_work_cover", { work_id: workId, path, title_color: titleColor ?? undefined });
   if (error) throw error;
 }
 export async function publisherAuthors(): Promise<PublisherAuthor[]> {

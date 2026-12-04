@@ -27,7 +27,7 @@ export default function PublisherAuthorDetail() {
       <View style={styles.grid}>
         {author?.works.map((work) => (
           <Pressable key={work.id} style={styles.item} accessibilityRole="link" accessibilityLabel={work.title} onPress={() => router.push(`/book/${work.id}`)}>
-            <WorkCover title={work.title} size={96} coverPath={work.coverPath} />
+            <WorkCover title={work.title} size={96} coverPath={work.coverPath} titleColor={work.coverTitleColor} />
             <Text style={styles.title}>{work.title}</Text>
           </Pressable>
         ))}

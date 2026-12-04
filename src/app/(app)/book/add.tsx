@@ -222,7 +222,7 @@ export default function AddBook() {
 
       {preview ? (
         <View style={styles.preview}>
-          <WorkCover title={preview.title} size={72} coverPath={book?.coverPath} />
+          <WorkCover title={preview.title} size={72} coverPath={book?.coverPath} titleColor={book?.coverTitleColor} />
           <View style={styles.previewText}>
             <Text style={styles.previewTitle}>{preview.title}</Text>
             <Text style={styles.muted}>
