@@ -1,7 +1,7 @@
 import { colors } from "@/ui/theme";
 
 import { BOOK_TEXT_JS } from "./book-text";
-import { PDFJS, PDFJS_SRI, WORKER_SRI } from "./reader-html";
+import { PDFJS, PDFJS_SRI, STREAM_ITERATION_JS, WORKER_SRI } from "./reader-html";
 
 // StPageFlip 2.0.7 (MIT) from jsDelivr, pinned by a subresource integrity hash computed from the file.
 const PAGE_FLIP = "https://cdn.jsdelivr.net/npm/page-flip@2.0.7/dist/js/page-flip.browser.js";
@@ -15,7 +15,7 @@ export type BookOptions = {
   fontSize: number;
   reduceMotion: boolean;
   // {page}, {total} and {percent} are filled in by the page.
-  labels: { pages: string; text: string; smaller: string; bigger: string; progress: string; pageOf: string; textProgress: string; preparing: string; noText: string };
+  labels: { pages: string; text: string; smaller: string; bigger: string; progress: string; pageOf: string; textProgress: string; preparing: string; noText: string; textFailed: string };
 };
 
 // Height of the bottom bar (mode, text size, progress). The book area stops above it, so showing or
@@ -73,6 +73,7 @@ export function bookHtml(request: { url: string; token: string; apikey: string; 
   <div class="row"><input id="range" type="range" min="1" max="1" value="1"><span id="label"></span></div>
 </div>
 <script type="module">
+  ${STREAM_ITERATION_JS}
   const config = ${config};
   const options = ${settings};
   const L = options.labels;
@@ -277,11 +278,20 @@ export function bookHtml(request: { url: string; token: string; apikey: string; 
     busy = true;
     try {
       if (next === "text") {
-        const text = await readText();
-        if (!text.length) { showNotice(L.noText); mode = "pages"; if (!flip) showPdf(pdfIndex); return; }
-        mode = "text";
-        const first = text.findIndex((paragraph) => paragraph.page >= pdfIndex + 1);
-        await showText(Math.max(first, 0) * 100000);
+        try {
+          const text = await readText();
+          if (!text.length) { showNotice(L.noText); mode = "pages"; if (!flip) showPdf(pdfIndex); return; }
+          mode = "text";
+          const first = text.findIndex((paragraph) => paragraph.page >= pdfIndex + 1);
+          await showText(Math.max(first, 0) * 100000);
+        } catch (error) {
+          // Never leave the reader on "Preparing…": go back to the pages, say so, and report the cause.
+          paragraphs = null;
+          mode = "pages";
+          showPdf(pdfIndex);
+          showNotice(L.textFailed);
+          send({ type: "textFailed", detail: String((error && (error.stack || error.message)) || error) });
+        }
       } else {
         mode = "pages";
         showPdf(pdfIndex);
@@ -323,15 +333,17 @@ export function bookHtml(request: { url: string; token: string; apikey: string; 
     down = null;
     if (moved) return;
     const x = event.clientX / window.innerWidth;
-    if (x < 0.28 || x > 0.72) {
-      const step = x < 0.28 ? -1 : 1;
-      if (options.reduceMotion) {
-        const last = (mode === "pages" ? total : textPages.length) - 1;
-        const index = Math.max(0, Math.min(last, current + step * (spread ? 2 : 1)));
+    if (x < 0.33 || x > 0.67) {
+      const step = x < 0.33 ? -1 : 1;
+      const last = (mode === "pages" ? total : textPages.length) - 1;
+      const index = Math.max(0, Math.min(last, current + step * (spread ? 2 : 1)));
+      // StPageFlip does not turn back from a tap on phones in portrait (its back turn starts only from
+      // a page corner), so a tap on the left goes straight to the previous page; a tap on the right keeps
+      // the page-turn animation.
+      if (options.reduceMotion || step < 0) {
         flip.turnToPage(index);
         turned(index);
-      } else if (step > 0) flip.flipNext();
-      else flip.flipPrev();
+      } else flip.flipNext();
     } else {
       const hidden = bar.classList.toggle("hidden");
       send({ type: "chrome", visible: !hidden });

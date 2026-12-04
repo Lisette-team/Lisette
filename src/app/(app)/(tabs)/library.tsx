@@ -19,6 +19,7 @@ import {
   type LibraryEntry,
   type Shelf,
 } from "@/features/library/api";
+import { BetaInvitationsLink } from "@/features/beta/invitations";
 import { EntrySheet } from "@/features/library/entry-sheet";
 import { BookCover, Bookcase, PrivacyBanner, ShelfChips, ShelfDrawing, authorLine } from "@/features/library/parts";
 import { Button } from "@/ui/button";
@@ -332,6 +333,7 @@ export default function Library() {
                 <Text style={styles.readCount}>{t("library.readThisYear", { year: read.year, count: read.count })}</Text>
               ) : null}
               {notices}
+              <BetaInvitationsLink />
               {followedStrip}
               <View style={styles.wideBottom}>
                 <Button label={t("library.addByHand")} variant="secondary" onPress={() => router.push("/book/add")} />
@@ -343,6 +345,7 @@ export default function Library() {
             <PrivacyBanner />
             {addActions}
             {notices}
+            <BetaInvitationsLink />
             {shelfContent}
             {readCard}
             {followedStrip}
