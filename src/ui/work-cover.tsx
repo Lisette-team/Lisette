@@ -4,16 +4,34 @@ import { StyleSheet, Text, View } from "react-native";
 import { imageUrl } from "@/features/community/api";
 import { colors, fonts } from "@/ui/theme";
 
-type Props = { title: string; size?: number; coverPath?: string | null; previewUri?: string | null; depth?: boolean };
+// The colours a title written over a cover image can take (the same set is offered when the cover is framed).
+// `titleColor` is an index into it; null leaves the image bare. Small covers stay bare too: the title would not read.
+export const COVER_TITLE_COLORS = [colors.paper, colors.ink, colors.gold, colors.burgundy, colors.nightBurgundy] as const;
 
-export function WorkCover({ title, size = 50, coverPath, previewUri, depth = false }: Props) {
+type Props = { title: string; size?: number; coverPath?: string | null; previewUri?: string | null; titleColor?: number | null; depth?: boolean };
+
+export function WorkCover({ title, size = 50, coverPath, previewUri, titleColor = null, depth = false }: Props) {
   const front = previewUri || coverPath ? (
-    <Image
-      testID="uploaded-work-cover"
-      source={{ uri: previewUri ?? imageUrl(coverPath!) }}
-      style={{ width: size, height: size * 1.36, borderRadius: 5 }}
-      contentFit="cover"
-    />
+    <View style={{ width: size, height: size * 1.36, borderRadius: 5, overflow: "hidden" }}>
+      <Image
+        testID="uploaded-work-cover"
+        source={{ uri: previewUri ?? imageUrl(coverPath!) }}
+        style={{ width: size, height: size * 1.36 }}
+        contentFit="cover"
+      />
+      {titleColor !== null && size >= 72 ? (
+        <View pointerEvents="none" style={styles.overTitle}>
+          <Text
+            style={[styles.initial, { fontSize: size * 0.15, color: COVER_TITLE_COLORS[titleColor] ?? COVER_TITLE_COLORS[0] }]}
+            numberOfLines={4}
+            adjustsFontSizeToFit
+            minimumFontScale={0.7}
+          >
+            {title}
+          </Text>
+        </View>
+      ) : null}
+    </View>
   ) : (
     <View
       style={[styles.cover, { width: size, height: size * 1.36 }]}
@@ -61,8 +79,9 @@ const styles = StyleSheet.create({
   spine: { position: "absolute", left: 4, top: 0, bottom: 0, width: 2, backgroundColor: colors.nightBurgundy },
   border: { flex: 1, borderWidth: 1, borderColor: colors.gold, borderRadius: 3, alignItems: "center", justifyContent: "center", gap: 3 },
   initial: { fontFamily: fonts.heading, textAlign: "center", color: colors.paper },
+  overTitle: { position: "absolute", left: 8, right: 8, top: "10%" },
   rule: { width: 13, height: 1, backgroundColor: colors.gold },
-  book: { position: "relative", transform: [{ perspective: 700 }, { rotateY: "-12deg" }] },
+  book: { position: "relative" },
   contactShadow: {
     position: "absolute", left: 4, right: 0, bottom: 1, height: 6,
     borderRadius: 8, backgroundColor: colors.shadow,

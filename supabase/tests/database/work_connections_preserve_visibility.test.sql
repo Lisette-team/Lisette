@@ -52,7 +52,7 @@ select lives_ok($$do $test$ begin if public.get_work_connections('aaaaaaaa-0000-
 select lives_ok($$select public.update_work_page('aaaaaaaa-0000-0000-0000-000000000001','  Description  ')$$,'owner updates description');
 select throws_ok($$select public.update_work_page('aaaaaaaa-0000-0000-0000-000000000001',repeat('x',2001))$$,'22001',null,'description limit enforced');
 select throws_ok($$select public.set_work_cover('aaaaaaaa-0000-0000-0000-000000000001','other/missing.jpg')$$,'42501',null,'foreign cover refused');
-select throws_ok($$select public.set_work_visibility('aaaaaaaa-0000-0000-0000-000000000003','private')$$,'42501',null,'catalogue edit refused');
+select throws_ok($$select public.set_work_visibility('aaaaaaaa-0000-0000-0000-000000000003','private')$$,'P0002',null,'catalogue edit refused');
 select lives_ok($$select public.set_work_visibility('aaaaaaaa-0000-0000-0000-000000000001','private'); select public.set_work_visibility('aaaaaaaa-0000-0000-0000-000000000001','public')$$,'visibility round trips');
 set local request.jwt.claims='{"sub":"33333333-3333-3333-3333-333333333333","role":"authenticated"}';
 select lives_ok($$do $test$ begin if jsonb_array_length(public.publisher_authors())<>1 then raise exception 'confirmed author missing'; end if; end $test$ $$,'publisher lists confirmed author');

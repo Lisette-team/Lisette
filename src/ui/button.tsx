@@ -1,5 +1,6 @@
-import { ActivityIndicator, Pressable, StyleSheet, Text, type StyleProp, type ViewStyle } from "react-native";
+import { ActivityIndicator, Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from "react-native";
 
+import { Icon, type IconName } from "./icon";
 import { colors, fonts, radius, space } from "./theme";
 
 type Variant = "primary" | "secondary" | "link";
@@ -11,10 +12,12 @@ type Props = {
   busy?: boolean;
   disabled?: boolean;
   size?: "default" | "compact";
+  // A decorative icon before the label; the label still names the button.
+  icon?: IconName;
   style?: StyleProp<ViewStyle>;
 };
 
-export function Button({ label, onPress, variant = "primary", busy = false, disabled = false, size = "default", style }: Props) {
+export function Button({ label, onPress, variant = "primary", busy = false, disabled = false, size = "default", icon, style }: Props) {
   return (
     <Pressable
       accessibilityRole="button"
@@ -22,12 +25,19 @@ export function Button({ label, onPress, variant = "primary", busy = false, disa
       accessibilityState={{ busy, disabled: busy || disabled }}
       disabled={busy || disabled}
       onPress={onPress}
-      style={({ pressed }) => [styles.base, styles[variant], size === "compact" && styles.compact, (pressed || disabled) && styles.pressed, style]}
+      style={({ pressed }) => [styles.base, styles[variant], size === "compact" && styles.compact, icon && styles.withIcon, (pressed || disabled) && styles.pressed, style]}
     >
       {busy ? (
         <ActivityIndicator color={variant === "primary" ? colors.onBurgundy : colors.burgundy} />
       ) : (
-        <Text style={[styles.label, labelStyles[variant], size === "compact" && styles.compactLabel]}>{label}</Text>
+        <>
+          {icon ? (
+            <View testID="button-icon" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+              <Icon name={icon} color={labelStyles[variant].color} size={size === "compact" ? 18 : 22} />
+            </View>
+          ) : null}
+          <Text style={[styles.label, labelStyles[variant], size === "compact" && styles.compactLabel]}>{label}</Text>
+        </>
       )}
     </Pressable>
   );
@@ -42,10 +52,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: space.lg,
   },
   primary: { backgroundColor: colors.burgundy },
-  secondary: { borderWidth: 1.5, borderColor: colors.line },
+  // Filled like the page, so it does not blend into a drawing behind it.
+  secondary: { borderWidth: 1.5, borderColor: colors.line, backgroundColor: colors.paper },
   link: { minHeight: 48 },
   compact: { minHeight: 44, alignSelf: "flex-start", paddingHorizontal: space.md },
   compactLabel: { fontSize: 14 },
+  withIcon: { flexDirection: "row", gap: space.sm },
   pressed: { opacity: 0.8 },
   label: { fontFamily: fonts.uiSemiBold, fontSize: 17, textAlign: "center" },
 });

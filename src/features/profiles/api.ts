@@ -2,6 +2,8 @@ import { supabase } from "@/lib/supabase";
 import { FEED_PAGE_SIZE, type PostCard } from "@/features/community/api";
 import type { PublisherKind } from "@/features/submissions/catalogue-api";
 
+import { BACKDROP_KEYS, type BackdropKey } from "./backdrops";
+
 export type PortfolioKind = "book" | "newspaper" | "magazine" | "anthology";
 export const PORTFOLIO_KINDS: readonly PortfolioKind[] = ["book", "magazine", "newspaper", "anthology"];
 
@@ -20,7 +22,6 @@ export type PortfolioEntry = {
 };
 
 export type BookCard = { id: string; title: string; authorNames: string[]; publisherName: string | null; shelf?: string };
-export type ExcerptGroup = { workId: string; title: string; description?: string | null; excerpts: PostCard[] };
 export type NamedAccount = { id: string; name: string };
 
 // The shape returned by get_profile() (supabase/migrations/*_profiles_portfolio.sql).
@@ -43,8 +44,6 @@ export type PersonProfile = Base & {
   bio?: string | null;
   links?: ProfileLink[];
   isAuthor?: boolean;
-  workInProgress?: ExcerptGroup[];
-  excerptGroups?: ExcerptGroup[];
   portfolio?: PortfolioEntry[];
   inspirations?: BookCard[];
   library?: BookCard[];
@@ -76,15 +75,44 @@ export async function getProfile(accountId: string): Promise<Profile | null> {
   return (data ?? null) as Profile | null;
 }
 
-export async function profilePosts(accountId: string, after?: Pick<PostCard, "createdAt" | "id">): Promise<PostCard[]> {
-  const { data, error } = await supabase.rpc("profile_posts", {
+// What the author shared, newest first: `kind` keeps one kind of share, null keeps all of them.
+export type ShareKind = "post" | "excerpt" | "synopsis" | "beta_pages";
+export const SHARE_KINDS: readonly ShareKind[] = ["post", "excerpt", "synopsis", "beta_pages"];
+
+export async function profileShares(accountId: string, kind: ShareKind | null, after?: Pick<PostCard, "createdAt" | "id">): Promise<PostCard[]> {
+  const { data, error } = await supabase.rpc("profile_shares", {
     account_id: accountId,
+    kind,
     before_at: after?.createdAt ?? null,
     before_id: after?.id ?? null,
     page_size: FEED_PAGE_SIZE,
   });
   if (error) throw error;
   return (data ?? []) as PostCard[];
+}
+
+// An author's own work as the profile shows it: published ones stand on the shelf, the rest are work in progress.
+export type ProfileWork = {
+  id: string;
+  title: string;
+  coverPath: string | null;
+  // 0..4 writes the title over the cover image; null leaves it bare.
+  coverTitleColor?: number | null;
+  isPublished: boolean;
+  visibility: "public" | "private";
+  // 0..6 picks one of the seven spine colours; null leaves it to the title.
+  spineColor: number | null;
+};
+
+export async function profileWorks(accountId: string): Promise<ProfileWork[]> {
+  const { data, error } = await supabase.rpc("profile_works", { account_id: accountId });
+  if (error) throw error;
+  return (data ?? []) as ProfileWork[];
+}
+
+export async function setWorkSpineColor(workId: string, color: number | null): Promise<void> {
+  const { error } = await supabase.rpc("set_work_spine_color", { work_id: workId, color });
+  if (error) throw error;
 }
 
 export async function setBlock(targetId: string, blocked: boolean): Promise<void> {
@@ -103,6 +131,7 @@ export type ProfileDraft = {
   bio: string;
   links: ProfileLink[];
   avatarPath: string | null;
+  backdrop: BackdropKey | null;
 };
 
 // The profile row is the owner's to edit (column grants: name, pen name, photo, bio, links).
@@ -115,6 +144,50 @@ export async function saveProfile(userId: string, draft: ProfileDraft): Promise<
       bio: draft.bio.trim() || null,
       links: draft.links.filter((link) => link.url.trim()).map((link) => ({ kind: link.kind, url: link.url.trim() })),
       avatar_path: draft.avatarPath,
+      backdrop: draft.backdrop,
+    })
+    .eq("id", userId);
+  if (error) throw error;
+}
+
+// How the top of a profile page looks, beyond the photo: a backdrop for anyone, and a banner image for a
+// publication. A backdrop key this version of the app does not know is treated as none.
+export type ProfileLook = { backdrop: BackdropKey | null; bannerPath: string | null };
+
+export async function profileLook(accountId: string, kind: "person" | "publisher"): Promise<ProfileLook> {
+  const query =
+    kind === "person"
+      ? supabase.from("profiles").select("backdrop")
+      : supabase.from("publishers").select("backdrop, banner_path");
+  const { data, error } = await query.eq("id", accountId).maybeSingle();
+  if (error) throw error;
+  const row = data as { backdrop?: string | null; banner_path?: string | null } | null;
+  return { backdrop: BACKDROP_KEYS.find((key) => key === row?.backdrop) ?? null, bannerPath: row?.banner_path ?? null };
+}
+
+// The photo (a person) or logo (a publication) an account shows, for the small round button in the headers.
+export async function accountAvatarPath(accountId: string, kind: "person" | "publisher"): Promise<string | null> {
+  const query = kind === "person" ? supabase.from("profiles").select("avatar_path") : supabase.from("publishers").select("logo_path");
+  const { data, error } = await query.eq("id", accountId).maybeSingle();
+  if (error) throw error;
+  const row = data as { avatar_path?: string | null; logo_path?: string | null } | null;
+  return row?.avatar_path ?? row?.logo_path ?? null;
+}
+
+export const MAX_INTRO = 2000;
+
+// A publication edits its own introduction, website, logo, banner and backdrop. Its name and type are fixed once it is approved.
+export type PublisherDraft = { intro: string; website: string; backdrop: BackdropKey | null; logoPath: string | null; bannerPath: string | null };
+
+export async function savePublisherProfile(userId: string, draft: PublisherDraft): Promise<void> {
+  const { error } = await supabase
+    .from("publishers")
+    .update({
+      intro: draft.intro.trim() || null,
+      website: draft.website.trim() || null,
+      backdrop: draft.backdrop,
+      logo_path: draft.logoPath,
+      banner_path: draft.bannerPath,
     })
     .eq("id", userId);
   if (error) throw error;

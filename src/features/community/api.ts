@@ -127,6 +127,17 @@ export async function prepareImage(asset: ImagePickerAsset): Promise<PreparedIma
   return { uri: result.uri };
 }
 
+// A profile photo: the square the person positioned under the circle, cut from the original and scaled down.
+const AVATAR_SIDE = 800;
+export async function cropImage(asset: ImagePickerAsset, region: { originX: number; originY: number; width: number; height: number }): Promise<PreparedImage> {
+  const result = await manipulateAsync(
+    asset.uri,
+    [{ crop: region }, ...(region.width > AVATAR_SIDE ? [{ resize: { width: AVATAR_SIDE } }] : [])],
+    { compress: 0.8, format: SaveFormat.JPEG },
+  );
+  return { uri: result.uri };
+}
+
 // Thrown by createPost when an image could not be uploaded, before anything is posted.
 export class ImageUploadError extends Error {}
 

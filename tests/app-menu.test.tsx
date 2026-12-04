@@ -79,8 +79,8 @@ describe("app_menu", () => {
     await waitFor(() => expect(app.getPathname()).toBe("/profile"));
   });
 
-  test("adding a writer profile from Profile unlocks Manuscripts", async () => {
-    const app = await signedIn(false, "/profile");
+  test("adding a writer profile from the profile editor unlocks Manuscripts", async () => {
+    const app = await signedIn(false, "/profile-edit");
 
     await fireEvent.press(await screen.findByRole("button", { name: "Add a writer profile" }));
     await fireEvent.press(await screen.findByRole("button", { name: "Add writer profile" }));

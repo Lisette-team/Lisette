@@ -29,7 +29,7 @@ export function ManuscriptCard({ work, submissionCount, onStar, onRename, onDele
           <View style={styles.content}>
             <Text style={styles.title}>{work.title}</Text>
             <Text style={styles.muted}>
-              {t("manuscripts.versionCount", { count: work.versions.length })} · {submissionCount ? t("manuscripts.sentCount", { count: submissionCount }) : t("manuscripts.notSubmitted")}
+              {t("manuscripts.versionCount", { count: work.versions.length })}{work.is_published ? "" : ` · ${submissionCount ? t("manuscripts.sentCount", { count: submissionCount }) : t("manuscripts.notSubmitted")}`}
             </Text>
             {latest ? <Text style={styles.muted}>{new Date(latest.uploaded_at).toLocaleDateString(i18n.language)}</Text> : null}
           </View>

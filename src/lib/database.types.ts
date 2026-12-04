@@ -929,14 +929,14 @@ isOneToOne: false
                   ]
                 },"works": {
                   Row: {
-                    "author_names": (string)[],"cover_path": string | null,"created_at": string,"description": string | null,"external_id": string | null,"genre_id": string | null,"id": string,"is_published": boolean,"isbn": string | null,"language": string | null,"owner_id": string | null,"publisher_name": string | null,"source": Database["public"]['Enums']["work_source"],"title": string,"updated_at": string,"visibility": Database["public"]['Enums']["work_visibility"],"work_card": Json | null
+                    "author_names": (string)[],"cover_path": string | null,"cover_title_color": number | null,"created_at": string,"description": string | null,"external_id": string | null,"genre_id": string | null,"id": string,"is_published": boolean,"isbn": string | null,"language": string | null,"owner_id": string | null,"publisher_name": string | null,"source": Database["public"]['Enums']["work_source"],"title": string,"updated_at": string,"visibility": Database["public"]['Enums']["work_visibility"],"work_card": Json | null
                   }
                   ComputedFields: "work_card"
                   Insert: {
-                    "author_names"?: (string)[],"cover_path"?: string | null,"created_at"?: string,"description"?: string | null,"external_id"?: string | null,"genre_id"?: string | null,"id"?: string,"is_published"?: boolean,"isbn"?: string | null,"language"?: string | null,"owner_id"?: string | null,"publisher_name"?: string | null,"source": Database["public"]['Enums']["work_source"],"title": string,"updated_at"?: string,"visibility"?: Database["public"]['Enums']["work_visibility"]
+                    "author_names"?: (string)[],"cover_path"?: string | null,"cover_title_color"?: number | null,"created_at"?: string,"description"?: string | null,"external_id"?: string | null,"genre_id"?: string | null,"id"?: string,"is_published"?: boolean,"isbn"?: string | null,"language"?: string | null,"owner_id"?: string | null,"publisher_name"?: string | null,"source": Database["public"]['Enums']["work_source"],"title": string,"updated_at"?: string,"visibility"?: Database["public"]['Enums']["work_visibility"]
                   }
                   Update: {
-                    "author_names"?: (string)[],"cover_path"?: string | null,"created_at"?: string,"description"?: string | null,"external_id"?: string | null,"genre_id"?: string | null,"id"?: string,"is_published"?: boolean,"isbn"?: string | null,"language"?: string | null,"owner_id"?: string | null,"publisher_name"?: string | null,"source"?: Database["public"]['Enums']["work_source"],"title"?: string,"updated_at"?: string,"visibility"?: Database["public"]['Enums']["work_visibility"]
+                    "author_names"?: (string)[],"cover_path"?: string | null,"cover_title_color"?: number | null,"created_at"?: string,"description"?: string | null,"external_id"?: string | null,"genre_id"?: string | null,"id"?: string,"is_published"?: boolean,"isbn"?: string | null,"language"?: string | null,"owner_id"?: string | null,"publisher_name"?: string | null,"source"?: Database["public"]['Enums']["work_source"],"title"?: string,"updated_at"?: string,"visibility"?: Database["public"]['Enums']["work_visibility"]
                   }
                   Relationships: [
                     {
@@ -1247,7 +1247,7 @@ isOneToOne: false
 { Args: { "content_id": string,"kind": Database["public"]['Enums']["reaction_kind"] }; Returns: undefined
                            },
 "set_work_cover":
-{ Args: { "path": string,"work_id": string }; Returns: undefined
+{ Args: { "path": string,"title_color"?: number,"work_id": string }; Returns: undefined
                            },
 "set_work_starred":
 { Args: { "starred": boolean,"work_id": string }; Returns: undefined

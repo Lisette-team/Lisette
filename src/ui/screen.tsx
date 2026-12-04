@@ -28,17 +28,20 @@ type Props = {
   scrollRef?: Ref<ScrollViewInstance>;
   // Pin actions for lists and multi-step flows that do not open the keyboard.
   pinFooter?: boolean;
+  // A drawing that fills the screen behind the content, under the top bar.
+  behind?: ReactNode;
 };
 
 // Set around the tab navigator: its tab bar already pads the bottom inset, so tab screens skip it.
 export const InTabsContext = createContext(false);
 
-export function Screen({ title, backLabel, action, children, footer, scrollRef, pinFooter = false }: Props) {
+export function Screen({ title, backLabel, action, children, footer, scrollRef, pinFooter = false, behind }: Props) {
   const inTabs = useContext(InTabsContext);
   return (
     <SafeAreaView style={styles.safeArea} edges={inTabs ? ["top", "left", "right"] : undefined}>
       {/* Android draws edge to edge, so the window no longer shrinks for the keyboard: make room here. */}
       <KeyboardAvoidingView style={styles.fill} behavior={Platform.OS === "web" ? undefined : "padding"}>
+        {behind}
         {title ? (
           <TopBar>
             {backLabel && router.canGoBack() ? (

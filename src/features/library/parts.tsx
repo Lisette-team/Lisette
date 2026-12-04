@@ -53,45 +53,64 @@ export function PrivacyBanner() {
   );
 }
 
-const SPINES = [
-  { fill: colors.burgundy, text: colors.paper },
-  { fill: colors.ink, text: colors.paper },
-  { fill: colors.gold, text: colors.ink },
-  { fill: colors.nightBurgundy, text: colors.paper },
-  { fill: "#C9858F", text: colors.ink },
-  { fill: colors.inkMuted, text: colors.paper },
-  { fill: "#E6CF9A", text: colors.ink },
+// `band` is the colour of the two stripes: gold on the dark fills, burgundy on the light ones, where gold
+// would vanish (the gold, mustard and pink spines).
+export const SPINES = [
+  { fill: colors.burgundy, text: colors.paper, band: colors.gold },
+  { fill: colors.ink, text: colors.paper, band: colors.gold },
+  { fill: colors.gold, text: colors.ink, band: colors.nightBurgundy },
+  { fill: colors.nightBurgundy, text: colors.paper, band: colors.gold },
+  { fill: "#C9858F", text: colors.ink, band: colors.nightBurgundy },
+  { fill: colors.inkMuted, text: colors.paper, band: colors.gold },
+  { fill: "#E6CF9A", text: colors.ink, band: colors.burgundy },
 ];
 // One spine with its title running up it. With onPress it opens the entry (S-60 web bookcase).
-function Spine({
+// `color` picks one of SPINES; without it the colour follows the title. `locked` marks a private book.
+export function Spine({
   title,
   index,
   width,
   height,
+  color,
+  locked,
+  selected,
+  name,
   onPress,
 }: {
   title: string;
   index: number;
   width: number;
   height: number;
+  color?: number | null;
+  locked?: boolean;
+  selected?: boolean;
+  // What a screen reader says when it differs from the title, such as for a private book.
+  name?: string;
   onPress?: () => void;
 }) {
-  const look = SPINES[(hash(title) + index) % SPINES.length];
-  const label = height - 28;
+  const look = SPINES[color ?? (hash(title) + index) % SPINES.length];
+  // A locked spine keeps its title clear of the lock at the top.
+  const shift = locked ? 12 : 0;
+  const label = height - 28 - 2 * shift;
   const body = (
     <>
-      <View style={[styles.band, styles.bandTop]} />
-      <View style={[styles.spineLabel, { width: label, left: (width - label) / 2, top: (height - 22) / 2 }]}>
+      <View testID="spine-band" style={[styles.band, styles.bandTop, { backgroundColor: look.band }]} />
+      <View style={[styles.spineLabel, { width: label, left: (width - label) / 2, top: (height - 22) / 2 + shift }]}>
         <Text numberOfLines={1} style={[styles.spineTitle, { color: look.text, fontSize: width < 32 ? 12 : 14 }]}>
           {title}
         </Text>
       </View>
-      <View style={[styles.band, styles.bandBottom]} />
+      <View testID="spine-band" style={[styles.band, styles.bandBottom, { backgroundColor: look.band }]} />
+      {locked ? (
+        <View testID="spine-lock" style={styles.spineLock} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+          <Icon name="lock" color={look.text} size={12} />
+        </View>
+      ) : null}
     </>
   );
-  const style = [styles.spine, { width, height, backgroundColor: look.fill }];
+  const style = [styles.spine, { width, height, backgroundColor: look.fill }, selected && styles.spineSelected];
   return onPress ? (
-    <Pressable accessibilityRole="button" accessibilityLabel={title} onPress={onPress} style={style}>
+    <Pressable accessibilityRole="button" accessibilityLabel={name ?? title} onPress={onPress} style={style}>
       {body}
     </Pressable>
   ) : (
@@ -110,6 +129,40 @@ export function ShelfDrawing({ titles }: { titles: string[] }) {
         ))}
       </View>
       <View style={styles.board} />
+    </View>
+  );
+}
+
+export type ShelfBook = { id: string; title: string; label?: string; color?: number | null; locked?: boolean; selected?: boolean; onPress: () => void };
+
+// A shelf where every book is a spine you can press, eight to a board and onto more boards past that. The
+// automatic colour follows the title alone, so a book keeps its colour when others join the shelf.
+export function BookShelf({ books }: { books: ShelfBook[] }) {
+  const rows: ShelfBook[][] = [];
+  for (let i = 0; i < books.length; i += 8) rows.push(books.slice(i, i + 8));
+  return (
+    <View style={styles.shelf}>
+      {rows.map((row, r) => (
+        <View key={r}>
+          <View style={styles.spines}>
+            {row.map((book, i) => (
+              <Spine
+                key={book.id}
+                title={book.title}
+                name={book.label}
+                index={r * 8 + i}
+                width={30}
+                height={150 + (hash(book.title) % 4) * 15}
+                color={book.color ?? hash(book.title) % SPINES.length}
+                locked={book.locked}
+                selected={book.selected}
+                onPress={book.onPress}
+              />
+            ))}
+          </View>
+          <View style={styles.board} />
+        </View>
+      ))}
     </View>
   );
 }
@@ -190,6 +243,8 @@ const styles = StyleSheet.create({
   shelf: { borderRadius: radius.card, backgroundColor: colors.surfaceMuted, paddingTop: space.lg, overflow: "hidden" },
   spines: { flexDirection: "row", alignItems: "flex-end", gap: 4, paddingHorizontal: space.lg },
   spine: { borderTopLeftRadius: 4, borderTopRightRadius: 4, overflow: "hidden" },
+  spineLock: { position: "absolute", top: 16, left: 0, right: 0, alignItems: "center" },
+  spineSelected: { borderWidth: 2, borderColor: colors.gold },
   spineLabel: { position: "absolute", height: 22, justifyContent: "center", transform: [{ rotate: "-90deg" }] },
   spineTitle: { textAlign: "center", fontFamily: fonts.heading, fontSize: 14 },
   band: { position: "absolute", left: 0, right: 0, height: 2, backgroundColor: colors.gold },

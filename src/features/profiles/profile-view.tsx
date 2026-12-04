@@ -13,14 +13,16 @@ import {
   type PostCard,
   type ReactionKind,
 } from "@/features/community/api";
-import { ExcerptTeaser, FeedCard } from "@/features/community/post-card";
+import { FeedCard } from "@/features/community/post-card";
 import { formatDate } from "@/i18n/format";
-import { Avatar } from "@/ui/avatar";
 import { Button } from "@/ui/button";
 import { Dialog } from "@/ui/dialog";
+import { FilterPill } from "@/ui/filter-pill";
+import { FramedAvatar } from "@/ui/framed-avatar";
 import { Icon } from "@/ui/icon";
+import { IconButton } from "@/ui/icon-button";
 import { ListRow } from "@/ui/list-row";
-import { PageSection } from "@/ui/page-section";
+import { FramedSection as PageSection } from "@/ui/page-section";
 import { ErrorText, Screen } from "@/ui/screen";
 import { colors, fonts, space } from "@/ui/theme";
 
@@ -28,25 +30,38 @@ import {
   answerAssociation,
   associationWith,
   pendingAssociations,
-  profilePosts,
+  profileLook,
+  profileShares,
+  profileWorks,
   proposeAssociation,
   setBlock,
+  setWorkSpineColor,
   getProfile,
+  SHARE_KINDS,
   type AssociationRequest,
   type AssociationStatus,
   type BookCard,
-  type ExcerptGroup,
   type PersonProfile,
   type PortfolioEntry,
   type Profile,
+  type ProfileLook,
+  type ProfileWork,
   type PublisherProfile,
+  type ShareKind,
 } from "./api";
+import { PageBackdrop } from "./page-backdrop";
+import { ProfileBio } from "./profile-bio";
+import { PublisherHeader } from "./publisher-header";
+import { RoleMark } from "./role-mark";
+import { ProfileShelf, WorksInProgress } from "./profile-shelf";
+
+const NO_LOOK: ProfileLook = { backdrop: null, bannerPath: null };
 
 // How many portfolio entries "Recently published" shows; the rest follow under the full portfolio.
 const RECENT = 3;
 
 // S-10, S-11 and S-13: one screen for readers, authors and publications, for one's own profile too.
-// `extra` sits under the header on one's own profile (the writer role card, Settings).
+// `extra` sits under the header on one's own profile; Settings is `ownActions`, an icon in the top bar.
 // `own` marks the Profile tab: the screen is titled "Your profile".
 export function ProfileView({
   accountId,
@@ -58,7 +73,7 @@ export function ProfileView({
   accountId: string;
   backLabel?: string;
   extra?: ReactNode;
-  // Small buttons beside "Edit profile" on one's own profile, such as Settings.
+  // Small icon buttons in the top bar of one's own profile, beside the one for editing, such as Settings.
   ownActions?: ReactNode;
   own?: boolean;
 }) {
@@ -68,6 +83,9 @@ export function ProfileView({
   const viewerKind = session?.kind;
   const [profile, setProfile] = useState<Profile | null | undefined>(undefined);
   const [posts, setPosts] = useState<PostCard[]>([]);
+  const [kind, setKind] = useState<ShareKind | null>(null);
+  const [works, setWorks] = useState<ProfileWork[]>([]);
+  const [look, setLook] = useState<ProfileLook>(NO_LOOK);
   const [hasMore, setHasMore] = useState(false);
   const [requests, setRequests] = useState<AssociationRequest[]>([]);
   const [association, setAssociation] = useState<AssociationStatus | null>(null);
@@ -82,11 +100,16 @@ export function ProfileView({
       setError(null);
       if (!next || next.unavailable) {
         setPosts([]);
+        setWorks([]);
+        setLook(NO_LOOK);
         return;
       }
-      const page = await profilePosts(accountId);
+      const page = await profileShares(accountId, kind);
       setPosts(page);
       setHasMore(page.length === FEED_PAGE_SIZE);
+      setWorks(next.kind === "person" && next.isAuthor ? await profileWorks(accountId) : []);
+      // Decoration only: the page loads without it.
+      setLook(await profileLook(accountId, next.kind).catch(() => NO_LOOK));
       if (next.isMe && next.kind === "person") setRequests(await pendingAssociations(userId));
       if (!next.isMe && viewerKind === "publisher" && next.kind === "person" && next.isAuthor) {
         setAssociation(await associationWith(userId, accountId));
@@ -94,7 +117,7 @@ export function ProfileView({
     } catch {
       setError(t("errors.network"));
     }
-  }, [accountId, viewerKind, t, userId]);
+  }, [accountId, kind, viewerKind, t, userId]);
 
   useFocusEffect(
     useCallback(() => {
@@ -118,7 +141,7 @@ export function ProfileView({
     const last = posts.at(-1);
     if (!last) return;
     try {
-      const page = await profilePosts(accountId, last);
+      const page = await profileShares(accountId, kind, last);
       setPosts([...posts, ...page]);
       setHasMore(page.length === FEED_PAGE_SIZE);
     } catch {
@@ -131,6 +154,15 @@ export function ProfileView({
     setReaction(card.id, kind)
       .then(load)
       .catch(() => setError(t("community.notAllowed")));
+  }
+
+  // The new colour shows at once; the shelf reloads if the server refuses.
+  function colourSpine(workId: string, color: number | null) {
+    setWorks((list) => list.map((work) => (work.id === workId ? { ...work, spineColor: color } : work)));
+    setWorkSpineColor(workId, color).catch(() => {
+      setError(t("errors.generic"));
+      void load();
+    });
   }
 
   function cards(list: PostCard[]) {
@@ -148,9 +180,25 @@ export function ProfileView({
   // One's own profile is titled as yours; someone else's carries their name.
   const title = own ? t("profile.yourProfile") : profile?.name || t("nav.profile");
 
+  // Editing and Settings are small icons in the top bar, so the page leads with the profile, not with buttons.
+  // Settings (and signing out) must not depend on the profile loading.
+  const topActions =
+    profile?.isMe || ownActions ? (
+      <View style={styles.topActions}>
+        {profile?.isMe ? (
+          <IconButton
+            icon="edit"
+            label={t("profile.editProfile")}
+            onPress={() => router.push(profile.kind === "person" ? "/profile-edit" : "/publisher-edit")}
+          />
+        ) : null}
+        {ownActions}
+      </View>
+    ) : undefined;
+
   if (profile === undefined || profile === null) {
     return (
-      <Screen title={title} backLabel={backLabel}>
+      <Screen title={title} backLabel={backLabel} action={topActions}>
         {error ? (
           <>
             <ErrorText>{error}</ErrorText>
@@ -159,8 +207,6 @@ export function ProfileView({
         ) : (
           <Text style={styles.muted}>{profile === null ? t("profile.unavailable") : t("common.loading")}</Text>
         )}
-        {/* Settings (and signing out) must not depend on the profile loading. */}
-        {ownActions ? <View style={styles.row}>{ownActions}</View> : null}
         {extra}
       </Screen>
     );
@@ -172,19 +218,27 @@ export function ProfileView({
       ? profile.publisher ? t(`community.kind.${profile.publisher.kind}`) : null
       : profile.isAuthor ? t("profile.writer") : t("profile.reader");
 
-  const header = (
+  // A publication is laid out like a masthead, left-aligned; a person's top is a centred card.
+  const editorial = profile.kind === "publisher" && !profile.unavailable;
+  const header = editorial ? (
+    <PublisherHeader
+      id={profile.id}
+      name={profile.name}
+      kindLabel={kindLabel}
+      logoUri={avatarUri}
+      bannerUri={look.bannerPath ? imageUrl(look.bannerPath) : null}
+    />
+  ) : (
     <View style={styles.header}>
-      <Avatar id={profile.id} uri={avatarUri} size={72} />
-      <View style={styles.headerText}>
-        <Text accessibilityRole="header" style={styles.name}>{profile.name}</Text>
-        {kindLabel && !profile.unavailable ? <Text style={styles.muted}>{kindLabel}</Text> : null}
-      </View>
+      <FramedAvatar id={profile.id} uri={avatarUri} />
+      <Text accessibilityRole="header" style={styles.name}>{profile.name}</Text>
+      {kindLabel && profile.kind === "person" && !profile.unavailable ? <RoleMark label={kindLabel} writer={!!profile.isAuthor} /> : null}
     </View>
   );
 
   if (profile.unavailable) {
     return (
-      <Screen title={title} backLabel={backLabel}>
+      <Screen title={title} backLabel={backLabel} action={topActions}>
         {header}
         <View style={styles.notice}>
           <Icon name="lock" color={colors.inkMuted} size={20} />
@@ -201,13 +255,13 @@ export function ProfileView({
   const bio = profile.kind === "publisher" ? profile.publisher?.intro : profile.bio;
 
   return (
-    <Screen title={title} backLabel={backLabel}>
+    <Screen title={title} backLabel={backLabel} action={topActions} behind={look.backdrop ? <PageBackdrop name={look.backdrop} /> : undefined}>
       {header}
-      {bio ? <Text style={styles.bio}>{bio}</Text> : null}
+      {bio ? <ProfileBio text={bio} centered={!editorial} /> : null}
       {profile.kind === "person" && profile.links?.length ? (
         <View>
           {profile.links.map((link) => (
-            <ExternalLink key={link.url} label={t(`profile.link_${link.kind}`)} url={link.url} />
+            <ExternalLink key={link.url} label={t(`profile.link_${link.kind}`)} url={link.url} centered />
           ))}
         </View>
       ) : null}
@@ -215,23 +269,9 @@ export function ProfileView({
         <ExternalLink label={t("profile.link_website")} url={profile.publisher.website} />
       ) : null}
 
-      {profile.isMe ? (
+      {profile.isMe ? null : (
         <View style={styles.actions}>
-          {/* Small and side by side, so the page leads with the profile, not with buttons. */}
-          <View style={styles.row}>
-            {profile.kind === "person" ? (
-              <Button label={t("profile.editProfile")} variant="secondary" size="compact" onPress={() => router.push("/profile-edit")} />
-            ) : null}
-            {ownActions}
-          </View>
-          <View style={styles.notice}>
-            <Icon name="lock" color={colors.inkMuted} size={16} />
-            <Text style={styles.noticeText}>{t("profile.privacyNote")}</Text>
-          </View>
-        </View>
-      ) : (
-        <View style={styles.actions}>
-          <View style={styles.row}>
+          <View style={[styles.row, !editorial && styles.rowCentered]}>
             <Button
               // Following reads as a state with a tick; pressing it again stops following.
               label={profile.following ? `✓ ${t("common.following")}` : t("common.follow")}
@@ -278,13 +318,28 @@ export function ProfileView({
       {profile.kind === "publisher" ? (
         <PublisherSections profile={profile} canSend={session?.kind === "person" && session.authorEnabled} />
       ) : (
-        <PersonSections profile={profile} cards={cards} />
+        <PersonWorks works={works} own={profile.isMe} onColor={colourSpine} />
       )}
 
-      <PageSection title={t("profile.posts")} hint={posts.length ? undefined : t("profile.noPosts")}>
+      <PageSection
+        title={t("profile.posts")}
+        hint={posts.length ? undefined : t("profile.noPosts")}
+        action={
+          <FilterPill<ShareKind>
+            label={t("profile.show")}
+            allLabel={t("profile.showAll")}
+            closeLabel={t("common.close")}
+            value={kind}
+            options={SHARE_KINDS.map((value) => ({ value, label: t(`profile.show_${value}`) }))}
+            onChange={setKind}
+          />
+        }
+      >
         {posts.length ? cards(posts) : null}
         {hasMore ? <Button label={t("community.loadMore")} variant="link" onPress={loadMore} /> : null}
       </PageSection>
+
+      {profile.kind === "person" ? <PersonSections profile={profile} /> : null}
 
       {error ? <ErrorText>{error}</ErrorText> : null}
       <Dialog
@@ -303,17 +358,24 @@ export function ProfileView({
   );
 }
 
-function PersonSections({ profile, cards }: { profile: PersonProfile; cards: (list: PostCard[]) => ReactNode }) {
+// The shelf and the projects in the making lead the page of an author; a visitor sees public pages only.
+function PersonWorks({ works, own, onColor }: { works: ProfileWork[]; own: boolean; onColor: (workId: string, color: number | null) => void }) {
+  const shelved = works.filter((work) => work.isPublished);
+  const inProgress = works.filter((work) => !work.isPublished);
+  return (
+    <>
+      {shelved.length ? <ProfileShelf works={shelved} own={own} onColor={onColor} /> : null}
+      {inProgress.length ? <WorksInProgress works={inProgress} /> : null}
+    </>
+  );
+}
+
+function PersonSections({ profile }: { profile: PersonProfile }) {
   const { t } = useTranslation();
   const portfolio = profile.portfolio ?? [];
   const showPortfolio = profile.isAuthor && (portfolio.length > 0 || profile.isMe);
   return (
     <>
-      {profile.workInProgress?.length ? (
-        <PageSection title={t("profile.workInProgress")}>
-          {profile.workInProgress.map((group) => <Group key={group.workId} group={group} />)}
-        </PageSection>
-      ) : null}
       {showPortfolio ? (
         <PageSection
           title={t("profile.recentlyPublished")}
@@ -329,11 +391,6 @@ function PersonSections({ profile, cards }: { profile: PersonProfile; cards: (li
       {profile.inspirations?.length ? (
         <PageSection title={t("profile.inspirations")}>
           {profile.inspirations.map((book) => <BookRow key={book.id} book={book} />)}
-        </PageSection>
-      ) : null}
-      {profile.excerptGroups?.length ? (
-        <PageSection title={t("profile.excerpts")}>
-          {profile.excerptGroups.map((group) => <Group key={group.workId} group={group} />)}
         </PageSection>
       ) : null}
       {portfolio.length > RECENT ? (
@@ -401,16 +458,6 @@ function PublisherSections({ profile, canSend }: { profile: PublisherProfile; ca
   );
 }
 
-function Group({ group }: { group: ExcerptGroup }) {
-  return (
-    <View style={styles.group}>
-      <Text style={styles.workTitle}>{group.title}</Text>
-      {group.description ? <Text style={styles.bio}>{group.description}</Text> : null}
-      {group.excerpts.map((excerpt) => <ExcerptTeaser key={excerpt.id} post={excerpt} />)}
-    </View>
-  );
-}
-
 // Self-reported: labelled as added by the author, never with a verification badge.
 function EntryRow({ entry, own }: { entry: PortfolioEntry; own: boolean }) {
   const { t } = useTranslation();
@@ -426,9 +473,9 @@ function BookRow({ book }: { book: BookCard }) {
   return <ListRow title={book.title} subtitle={book.authorNames.join(", ") || undefined} />;
 }
 
-function ExternalLink({ label, url }: { label: string; url: string }) {
+function ExternalLink({ label, url, centered }: { label: string; url: string; centered?: boolean }) {
   return (
-    <Pressable accessibilityRole="link" accessibilityLabel={`${label}: ${url}`} onPress={() => void Linking.openURL(url)} style={styles.link}>
+    <Pressable accessibilityRole="link" accessibilityLabel={`${label}: ${url}`} onPress={() => void Linking.openURL(url)} style={[styles.link, centered && styles.linkCentered]}>
       <Icon name="globe" color={colors.burgundy} size={18} />
       <Text style={styles.linkLabel}>{label}</Text>
       <Text style={styles.linkUrl} numberOfLines={1}>{url.replace(/^https:\/\//, "")}</Text>
@@ -437,20 +484,19 @@ function ExternalLink({ label, url }: { label: string; url: string }) {
 }
 
 const styles = StyleSheet.create({
-  header: { flexDirection: "row", alignItems: "center", gap: space.md },
-  headerText: { flex: 1, gap: 2 },
-  name: { fontFamily: fonts.heading, fontSize: 26, lineHeight: 32, color: colors.ink },
-  bio: { fontFamily: fonts.reading, fontSize: 16, lineHeight: 26, color: colors.ink },
+  header: { alignItems: "center", gap: space.xs, paddingTop: space.xs },
+  name: { fontFamily: fonts.heading, fontSize: 30, lineHeight: 36, color: colors.ink, textAlign: "center" },
   body: { fontFamily: fonts.ui, fontSize: 16, lineHeight: 23, color: colors.ink },
   muted: { fontFamily: fonts.ui, fontSize: 14, lineHeight: 20, color: colors.inkMuted },
   row: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: space.sm },
+  rowCentered: { justifyContent: "center" },
+  topActions: { flexDirection: "row", alignItems: "center" },
   actions: { gap: space.sm },
   notice: { flexDirection: "row", alignItems: "flex-start", gap: space.sm },
   noticeText: { flex: 1, fontFamily: fonts.ui, fontSize: 14, lineHeight: 20, color: colors.inkMuted },
-  group: { gap: space.sm, paddingVertical: space.xs },
-  workTitle: { fontFamily: fonts.headingItalic, fontSize: 19, lineHeight: 24, color: colors.ink },
   request: { gap: space.sm, paddingVertical: space.sm },
   link: { minHeight: 48, flexDirection: "row", alignItems: "center", gap: space.sm },
+  linkCentered: { justifyContent: "center" },
   linkLabel: { fontFamily: fonts.uiMedium, fontSize: 15, color: colors.burgundy },
   linkUrl: { flex: 1, fontFamily: fonts.ui, fontSize: 14, color: colors.inkMuted },
 });
