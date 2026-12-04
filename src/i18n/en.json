@@ -854,6 +854,23 @@
     "eventCancelled": "{{event}} was cancelled",
     "alsoByEmail": "Also sent by email"
   },
+  "search": {
+    "placeholder": "Search Lisette…",
+    "pill_posts": "Posts",
+    "pill_author": "Writers",
+    "pill_reader": "Readers",
+    "pill_publisher": "Publications",
+    "pill_work": "Books",
+    "pill_call": "Calls",
+    "emptyTitle": "What are you looking for?",
+    "emptyBody_author": "Type a writer's name or pen name.",
+    "emptyBody_reader": "Type a reader's name.",
+    "emptyBody_publisher": "Type a publishing house's or magazine's name.",
+    "emptyBody_work": "Type a book's title or author.",
+    "emptyBody_call": "Type a call's title or its publication.",
+    "noPosts": "No posts yet.",
+    "nothing": "Nothing found for “{{query}}”."
+  },
   "settings": {
     "title": "Settings",
     "language": "Language",
@@ -862,6 +879,8 @@
     "readingThemeAuto": "Adjust to the light around me",
     "appLock": "Lock manuscripts with fingerprint or PIN",
     "readingPatterns": "Share reading patterns with authors",
+    "hideFromSearch": "Don't show me in search",
+    "hideFromSearchNote": "Your profile still opens from your posts and comments, and your public books and excerpts can still be found.",
     "blocked": "Blocked accounts",
     "unblockNote": "Unblocking doesn't restore earlier follows or reactions.",
     "exportData": "Export my data",

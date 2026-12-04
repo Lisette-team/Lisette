@@ -68,11 +68,21 @@ export const MAX_IMAGES = 1;
 const BUCKET = "public-media";
 export const FEED_PAGE_SIZE = 20;
 
-export async function feedPage(after?: Pick<PostCard, "createdAt" | "id">): Promise<PostCard[]> {
+// Home: the accounts the person follows. Discover: everyone, optionally only posts containing `query`.
+// Newest first either way, no ranking.
+export type FeedScope = "following" | "everyone";
+
+export async function feedPage(
+  after?: Pick<PostCard, "createdAt" | "id">,
+  scope: FeedScope = "following",
+  query?: string,
+): Promise<PostCard[]> {
   const { data, error } = await supabase.rpc("feed_page", {
     before_at: after?.createdAt ?? null,
     before_id: after?.id ?? null,
     page_size: FEED_PAGE_SIZE,
+    scope,
+    query: query ?? null,
   });
   if (error) throw error;
   return (data ?? []) as PostCard[];

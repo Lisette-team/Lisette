@@ -2,13 +2,14 @@ import { router } from "expo-router";
 import { formatDate } from "@/i18n/format";
 import { useEffect, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
 
 import { CALL_LANGUAGES, listGenres, type Genre } from "@/features/calls/api";
 import { hash } from "@/ui/avatar";
 import { FilterPill } from "@/ui/filter-pill";
 import { Icon, type IconName } from "@/ui/icon";
 import { ErrorText } from "@/ui/screen";
+import { SearchField } from "@/ui/search-field";
 import { Segmented } from "@/ui/segmented";
 import { colors, fonts, radius, space, tints } from "@/ui/theme";
 
@@ -27,6 +28,8 @@ const KINDS: PublisherKind[] = ["publishing_house", "literary_magazine", "indepe
 
 type Props = {
   initialTab: Tab;
+  // In Discover, Discover's own pills and search field replace the catalogue's tabs and field.
+  embedded?: boolean;
   // Only the composer passes this: readers and publications browse without checkboxes. Keyed by call id.
   selectable?: {
     selected: Map<string, OpenCall>;
@@ -119,7 +122,7 @@ function Card({ name, title, subtitle, body, chips, muted, selected, right, onPr
 }
 
 // S-24: open calls (soonest deadline first) and publications, with the same filters.
-export function Catalogue({ initialTab, selectable }: Props) {
+export function Catalogue({ initialTab, selectable, embedded = false }: Props) {
   const { t, i18n } = useTranslation();
   const [tab, setTab] = useState<Tab>(initialTab);
   const [filters, setFilters] = useState<CatalogueFilters>(NO_FILTERS);
@@ -186,27 +189,19 @@ export function Catalogue({ initialTab, selectable }: Props) {
 
   return (
     <View style={styles.wrapper}>
-      <Segmented<Tab>
-        value={tab}
-        onChange={setTab}
-        options={[
-          { value: "calls", label: t("submit.tabOpenCalls") },
-          { value: "publications", label: t("submit.tabPublications") },
-        ]}
-      />
-
-      <View style={styles.search}>
-        <Icon name="search" color={colors.inkMuted} size={20} />
-        <TextInput
-          accessibilityLabel={t("common.search")}
-          placeholder={t("common.search")}
-          placeholderTextColor={colors.inkMuted}
-          value={filters.query}
-          onChangeText={(query) => set({ query })}
-          returnKeyType="search"
-          style={styles.searchInput}
-        />
-      </View>
+      {embedded ? null : (
+        <>
+          <Segmented<Tab>
+            value={tab}
+            onChange={setTab}
+            options={[
+              { value: "calls", label: t("submit.tabOpenCalls") },
+              { value: "publications", label: t("submit.tabPublications") },
+            ]}
+          />
+          <SearchField value={filters.query} onChangeText={(query) => set({ query })} />
+        </>
+      )}
 
       <View style={styles.pills}>
         <FilterPill
@@ -357,24 +352,6 @@ const styles = StyleSheet.create({
   chipBurgundy: { backgroundColor: colors.primarySoft },
   chipText: { fontFamily: fonts.uiMedium, fontSize: 12, color: colors.ink },
   chipTextBurgundy: { color: colors.burgundy },
-  search: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: space.sm,
-    minHeight: 52,
-    paddingHorizontal: space.md,
-    borderRadius: radius.field,
-    borderWidth: 1,
-    borderColor: colors.line,
-    backgroundColor: colors.field,
-  },
-  searchInput: {
-    flex: 1,
-    minHeight: 48,
-    fontFamily: fonts.ui,
-    fontSize: 16,
-    color: colors.ink,
-  },
   pills: { flexDirection: "row", flexWrap: "wrap", alignItems: "flex-start", gap: space.sm, paddingVertical: space.xs },
   note: {
     flexDirection: "row",

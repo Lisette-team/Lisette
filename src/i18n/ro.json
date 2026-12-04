@@ -871,6 +871,23 @@
     "eventCancelled": "{{event}} a fost anulat",
     "alsoByEmail": "Trimis și pe email"
   },
+  "search": {
+    "placeholder": "Caută pe Lisette…",
+    "pill_posts": "Postări",
+    "pill_author": "Scriitori",
+    "pill_reader": "Cititori",
+    "pill_publisher": "Publicații",
+    "pill_work": "Cărți",
+    "pill_call": "Apeluri",
+    "emptyTitle": "Ce vrei să găsești?",
+    "emptyBody_author": "Scrie numele sau pseudonimul unui scriitor.",
+    "emptyBody_reader": "Scrie numele unui cititor.",
+    "emptyBody_publisher": "Scrie numele unei edituri sau al unei reviste.",
+    "emptyBody_work": "Scrie titlul sau autorul unei cărți.",
+    "emptyBody_call": "Scrie titlul unui apel sau numele publicației.",
+    "noPosts": "Încă nu sunt postări.",
+    "nothing": "N-am găsit nimic pentru „{{query}}”."
+  },
   "settings": {
     "title": "Setări",
     "language": "Limbă",
@@ -879,6 +896,8 @@
     "readingThemeAuto": "Adaptează-te la lumina din jur",
     "appLock": "Blochează manuscrisele cu amprentă sau PIN",
     "readingPatterns": "Împărtășește tiparele de citire cu autorii",
+    "hideFromSearch": "Nu mă afișa în căutare",
+    "hideFromSearchNote": "Profilul tău se deschide în continuare din postări și comentarii, iar cărțile și fragmentele tale publice pot fi găsite în continuare.",
     "blocked": "Conturi blocate",
     "unblockNote": "Deblocarea nu reface urmăririle sau reacțiile de dinainte.",
     "exportData": "Exportă-mi datele",
