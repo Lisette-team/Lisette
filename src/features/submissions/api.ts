@@ -20,9 +20,16 @@ export async function checkEligibility(versionId: string, callIds: string[]): Pr
   return data as Eligibility[];
 }
 
-// Read only: the screen to edit the phone belongs to the profile work.
 export async function getContact(): Promise<{ contact_email: string; phone: string | null }> {
   const { data, error } = await supabase.from("private_contacts").select("contact_email, phone").single();
+  if (error) throw error;
+  return data;
+}
+
+// The author's own email or phone for submissions (the table's rules accept only a valid email and an
+// international phone number, and only the owner may change it).
+export async function saveContact(userId: string, patch: { contact_email?: string; phone?: string }): Promise<{ contact_email: string; phone: string | null }> {
+  const { data, error } = await supabase.from("private_contacts").update(patch).eq("user_id", userId).select("contact_email, phone").single();
   if (error) throw error;
   return data;
 }
