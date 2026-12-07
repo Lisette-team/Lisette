@@ -3,19 +3,20 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import { Icon } from "./icon";
 import { colors, fonts, space } from "./theme";
 
-type Props = { label: string; checked: boolean; onChange(next: boolean): void; disabled?: boolean };
+// `radio` draws one choice among several: a round mark, announced as a radio button.
+type Props = { label: string; checked: boolean; onChange(next: boolean): void; disabled?: boolean; radio?: boolean };
 
-export function Checkbox({ label, checked, onChange, disabled = false }: Props) {
+export function Checkbox({ label, checked, onChange, disabled = false, radio = false }: Props) {
   return (
     <Pressable
-      accessibilityRole="checkbox"
+      accessibilityRole={radio ? "radio" : "checkbox"}
       accessibilityLabel={label}
       accessibilityState={{ checked, disabled }}
       disabled={disabled}
       onPress={() => onChange(!checked)}
       style={styles.row}
     >
-      <View style={[styles.box, checked && styles.checked]}>
+      <View style={[styles.box, radio && styles.round, checked && styles.checked]}>
         {checked ? <Icon name="check" color={colors.onBurgundy} size={18} /> : null}
       </View>
       <Text style={styles.label}>{label}</Text>
@@ -35,6 +36,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
+  round: { borderRadius: 12 },
   checked: { backgroundColor: colors.burgundy, borderColor: colors.burgundy },
   label: { flex: 1, fontFamily: fonts.ui, fontSize: 17, lineHeight: 24, color: colors.ink },
 });

@@ -18,6 +18,7 @@ import {
   type ReactionKind,
 } from "@/features/community/api";
 import { FeedCard } from "@/features/community/post-card";
+import { ApprovalNotice } from "@/features/publisher/approval-notice";
 import { Avatar } from "@/ui/avatar";
 import { Button } from "@/ui/button";
 import { Icon, type IconName } from "@/ui/icon";
@@ -143,6 +144,7 @@ export default function Home() {
         />
 
         <View style={styles.column}>
+          <ApprovalNotice />
           {empty ? (
             <View style={styles.empty}>
               <Image source={ASLEEP} style={styles.asleep} contentFit="contain" accessibilityIgnoresInvertColors />

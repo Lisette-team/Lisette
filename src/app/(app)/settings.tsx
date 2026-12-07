@@ -2,6 +2,7 @@ import { useTranslation } from "react-i18next";
 import { StyleSheet, Text, View } from "react-native";
 
 import { useSessionContext } from "@/features/account/session";
+import { AdminLink } from "@/features/admin/admin-link";
 import { LOCALES } from "@/i18n";
 import { Button } from "@/ui/button";
 import { Screen } from "@/ui/screen";
@@ -31,6 +32,7 @@ export default function Settings() {
           />
         ))}
       </View>
+      <AdminLink />
     </Screen>
   );
 }

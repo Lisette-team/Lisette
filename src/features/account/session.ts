@@ -10,10 +10,21 @@ import {
 } from "react";
 
 import i18n, { isLocale, type Locale } from "@/i18n";
+import type { PublisherKind } from "@/features/submissions/catalogue-api";
 import * as storage from "@/lib/storage";
 import { supabase } from "@/lib/supabase";
 
-export type AuthSession = { userId: string; kind: "person" | "publisher"; locale: Locale; authorEnabled: boolean };
+const APPROVAL_STATUSES = ["pending", "approved", "rejected", "suspended"] as const;
+export type ApprovalStatus = (typeof APPROVAL_STATUSES)[number];
+
+export type AuthSession = {
+  userId: string;
+  kind: "person" | "publisher";
+  locale: Locale;
+  authorEnabled: boolean;
+  // Publications only.
+  approvalStatus?: ApprovalStatus;
+};
 
 // "loading" is kept apart from "signedOut" so a restored session never
 // triggers a redirect to the start screen while it is still being read.
@@ -29,6 +40,7 @@ export type AuthErrorKey =
   | "errors.requiredFields"
   | "errors.invalidEmail"
   | "errors.emailTaken"
+  | "errors.publisherKind"
   | "errors.network"
   | "errors.generic";
 
@@ -38,7 +50,8 @@ type SessionContextValue = {
   state: SessionState;
   chooseLocale(locale: Locale): Promise<void>;
   signIn(email: string, password: string): Promise<Result>;
-  signUp(input: { name: string; email: string; password: string }): Promise<Result>;
+  // With a publisher kind, the new account is a publisher request instead of a reader account.
+  signUp(input: { name: string; email: string; password: string; publisherKind?: PublisherKind | null }): Promise<Result>;
   resendVerification(email: string): Promise<Result>;
   // From the email check screen: signs in with the details just used to sign up, once the email is
   // confirmed. False while it is not confirmed yet, or when there is nothing pending.
@@ -67,14 +80,22 @@ async function applyLocale(locale: Locale) {
 // { accountId, kind, locale, authorEnabled, approvalStatus }.
 export function sessionFromContext(data: unknown): AuthSession | null {
   if (!data || typeof data !== "object") return null;
-  const { accountId, kind, locale, authorEnabled } = data as {
+  const { accountId, kind, locale, authorEnabled, approvalStatus } = data as {
     accountId?: unknown;
     kind?: unknown;
     locale?: unknown;
     authorEnabled?: unknown;
+    approvalStatus?: unknown;
   };
   if (typeof accountId !== "string" || !isLocale(locale)) return null;
-  return { userId: accountId, kind: kind === "publisher" ? "publisher" : "person", locale, authorEnabled: authorEnabled === true };
+  const status = APPROVAL_STATUSES.find((value) => value === approvalStatus);
+  return {
+    userId: accountId,
+    kind: kind === "publisher" ? "publisher" : "person",
+    locale,
+    authorEnabled: authorEnabled === true,
+    ...(status ? { approvalStatus: status } : {}),
+  };
 }
 
 async function loadSessionContext(): Promise<AuthSession | null> {
@@ -166,15 +187,24 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         if (!error) pendingSignUp = null;
         return { error: error ? toErrorKey(error) : null };
       },
-      async signUp({ name, email, password }) {
+      async signUp({ name, email, password, publisherKind }) {
         if (!name.trim() || !email.trim() || !password) return { error: "errors.requiredFields" };
+        // null = a publisher request with no kind chosen yet.
+        if (publisherKind === null) return { error: "errors.publisherKind" };
         if (!EMAIL_PATTERN.test(email.trim())) return { error: "errors.invalidEmail" };
         if (password.length < MIN_PASSWORD_LENGTH) return { error: "errors.passwordTooShort" };
         const locale = isLocale(i18n.language) ? i18n.language : "ro";
         const { error } = await supabase.auth.signUp({
           email: email.trim(),
           password,
-          options: { data: { display_name: name.trim(), locale } },
+          // The sign-up trigger reads these once; the account kind never changes afterwards.
+          options: {
+            data: {
+              display_name: name.trim(),
+              locale,
+              ...(publisherKind ? { account_kind: "publisher", publisher_kind: publisherKind } : {}),
+            },
+          },
         });
         pendingSignUp = error ? null : { email: email.trim(), password };
         return { error: error ? toErrorKey(error) : null };
