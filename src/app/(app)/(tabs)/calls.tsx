@@ -8,6 +8,7 @@ import { ProfileButton } from "@/features/account/profile-button";
 import { useSession } from "@/features/account/session";
 import { callStatus, listMyCalls, type Call } from "@/features/calls/api";
 import { StatusBadge } from "@/features/calls/status-badge";
+import { ApprovalNotice } from "@/features/publisher/approval-notice";
 import { Button } from "@/ui/button";
 import { ListRow } from "@/ui/list-row";
 import { ErrorText, Screen } from "@/ui/screen";
@@ -40,6 +41,7 @@ export default function Calls() {
       footer={<Button label={t("publisher.newCall")} onPress={() => router.push("/call/new")} />}
       pinFooter
     >
+      <ApprovalNotice />
       {calls?.length === 0 ? <Text style={styles.empty}>{t("publisher.callsEmpty")}</Text> : null}
       {calls?.length ? (
         <View>

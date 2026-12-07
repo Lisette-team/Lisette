@@ -4,6 +4,7 @@ import { StyleSheet, Text, View } from "react-native";
 
 import { useSession } from "@/features/account/session";
 import { ProfileView } from "@/features/profiles/profile-view";
+import { ApprovalNotice } from "@/features/publisher/approval-notice";
 import { Button } from "@/ui/button";
 import { colors, fonts, space } from "@/ui/theme";
 
@@ -22,9 +23,18 @@ export default function Profile() {
       own
       // Writers and publications open Profile from the header, so they get a way back.
       backLabel={author || session.kind === "publisher" ? t("common.back") : undefined}
-      ownActions={<Button label={t("nav.settings")} variant="secondary" size="compact" onPress={() => router.push("/settings")} />}
+      ownActions={
+        <>
+          {session.kind === "publisher" ? (
+            <Button label={t("publisher.settingsTitle")} variant="secondary" size="compact" onPress={() => router.push("/publisher-settings")} />
+          ) : null}
+          <Button label={t("nav.settings")} variant="secondary" size="compact" onPress={() => router.push("/settings")} />
+        </>
+      }
       extra={
-        canAddWriter ? (
+        session.kind === "publisher" ? (
+          <ApprovalNotice />
+        ) : canAddWriter ? (
           <View style={styles.section}>
             <Text style={styles.body}>{t("roles.writerBody")}</Text>
             <Button label={t("roles.writerTitle")} onPress={() => router.push("/role")} />

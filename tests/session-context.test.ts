@@ -9,7 +9,7 @@ describe("get_session_context response", () => {
 
   test("keeps the account kind of a publication", () => {
     const data = { accountId: "p1", kind: "publisher", locale: "ro", authorEnabled: null, approvalStatus: "approved" };
-    expect(sessionFromContext(data)).toEqual({ userId: "p1", kind: "publisher", locale: "ro", authorEnabled: false });
+    expect(sessionFromContext(data)).toEqual({ userId: "p1", kind: "publisher", locale: "ro", authorEnabled: false, approvalStatus: "approved" });
   });
 
   test("an unknown language or a missing account is not a session", () => {

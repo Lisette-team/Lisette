@@ -39,7 +39,7 @@ export async function deleteUser(id: string) {
 
 export type PublisherKind = "publishing_house" | "literary_magazine" | "independent_editor";
 
-// Publication sign-up is not in the app yet; fixtures create approved publications directly.
+// Fixtures create approved publications directly, skipping the request and its review.
 export async function createApprovedPublisher(kind: PublisherKind = "publishing_house") {
   const admin = adminClient();
   const email = `publisher-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@example.test`;
