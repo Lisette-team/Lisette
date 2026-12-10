@@ -77,6 +77,90 @@ isOneToOne: true
       referencedColumns: ["id"]
     }
                   ]
+                },"author_publisher_associations": {
+                  Row: {
+                    "author_id": string,"created_at": string,"id": string,"publisher_id": string,"responded_at": string | null,"status": Database["public"]['Enums']["link_status"]
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "author_id": string,"created_at"?: string,"id"?: string,"publisher_id": string,"responded_at"?: string | null,"status"?: Database["public"]['Enums']["link_status"]
+                  }
+                  Update: {
+                    "author_id"?: string,"created_at"?: string,"id"?: string,"publisher_id"?: string,"responded_at"?: string | null,"status"?: Database["public"]['Enums']["link_status"]
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "author_publisher_associations_author_id_fkey"
+      columns: ["author_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "author_publisher_associations_publisher_id_fkey"
+      columns: ["publisher_id"]
+isOneToOne: false
+      referencedRelation: "catalogue_publishers"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "author_publisher_associations_publisher_id_fkey"
+      columns: ["publisher_id"]
+isOneToOne: false
+      referencedRelation: "publishers"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"beta_share_readers": {
+                  Row: {
+                    "created_at": string,"reader_id": string,"responded_at": string | null,"revoked_at": string | null,"share_id": string,"status": Database["public"]['Enums']["beta_invite_status"]
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"reader_id": string,"responded_at"?: string | null,"revoked_at"?: string | null,"share_id": string,"status"?: Database["public"]['Enums']["beta_invite_status"]
+                  }
+                  Update: {
+                    "created_at"?: string,"reader_id"?: string,"responded_at"?: string | null,"revoked_at"?: string | null,"share_id"?: string,"status"?: Database["public"]['Enums']["beta_invite_status"]
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "beta_share_readers_reader_id_fkey"
+      columns: ["reader_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "beta_share_readers_share_id_fkey"
+      columns: ["share_id"]
+isOneToOne: false
+      referencedRelation: "beta_shares"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"beta_shares": {
+                  Row: {
+                    "activated_at": string | null,"created_at": string,"derived_path": string | null,"id": string,"page_ranges": unknown,"version_id": string,"work_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "activated_at"?: string | null,"created_at"?: string,"derived_path"?: string | null,"id"?: string,"page_ranges": unknown,"version_id": string,"work_id": string
+                  }
+                  Update: {
+                    "activated_at"?: string | null,"created_at"?: string,"derived_path"?: string | null,"id"?: string,"page_ranges"?: unknown,"version_id"?: string,"work_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "beta_shares_version_id_fkey"
+      columns: ["version_id"]
+isOneToOne: false
+      referencedRelation: "manuscript_versions"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "beta_shares_work_id_fkey"
+      columns: ["work_id"]
+isOneToOne: false
+      referencedRelation: "works"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"blocks": {
                   Row: {
                     "blocked_id": string,"blocker_id": string,"created_at": string
@@ -219,6 +303,148 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"discoveries": {
+                  Row: {
+                    "created_at": string,"creator_id": string,"hidden_at": string | null,"hint": string,"id": string,"location": unknown,"removed_at": string | null,"stopped_at": string | null,"title": string,"updated_at": string,"work_id": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"creator_id": string,"hidden_at"?: string | null,"hint"?: string,"id"?: string,"location": unknown,"removed_at"?: string | null,"stopped_at"?: string | null,"title": string,"updated_at"?: string,"work_id"?: string | null
+                  }
+                  Update: {
+                    "created_at"?: string,"creator_id"?: string,"hidden_at"?: string | null,"hint"?: string,"id"?: string,"location"?: unknown,"removed_at"?: string | null,"stopped_at"?: string | null,"title"?: string,"updated_at"?: string,"work_id"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "discoveries_creator_id_fkey"
+      columns: ["creator_id"]
+isOneToOne: false
+      referencedRelation: "accounts"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "discoveries_work_id_fkey"
+      columns: ["work_id"]
+isOneToOne: false
+      referencedRelation: "works"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"discovery_favorites": {
+                  Row: {
+                    "created_at": string,"discovery_id": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"discovery_id": string,"user_id": string
+                  }
+                  Update: {
+                    "created_at"?: string,"discovery_id"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "discovery_favorites_discovery_id_fkey"
+      columns: ["discovery_id"]
+isOneToOne: false
+      referencedRelation: "discoveries"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "discovery_favorites_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"discovery_unlocks": {
+                  Row: {
+                    "discovery_id": string,"unlocked_at": string,"user_id": string,"variant_version_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "discovery_id": string,"unlocked_at"?: string,"user_id": string,"variant_version_id": string
+                  }
+                  Update: {
+                    "discovery_id"?: string,"unlocked_at"?: string,"user_id"?: string,"variant_version_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "discovery_unlocks_discovery_id_fkey"
+      columns: ["discovery_id"]
+isOneToOne: false
+      referencedRelation: "discoveries"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "discovery_unlocks_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "discovery_unlocks_variant_version_id_fkey"
+      columns: ["variant_version_id"]
+isOneToOne: false
+      referencedRelation: "discovery_variant_versions"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"discovery_variant_versions": {
+                  Row: {
+                    "body": string | null,"created_at": string,"id": string,"image_paths": (string)[],"sharing_request_id": string | null,"text_version_id": string | null,"variant_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "body"?: string | null,"created_at"?: string,"id"?: string,"image_paths"?: (string)[],"sharing_request_id"?: string | null,"text_version_id"?: string | null,"variant_id": string
+                  }
+                  Update: {
+                    "body"?: string | null,"created_at"?: string,"id"?: string,"image_paths"?: (string)[],"sharing_request_id"?: string | null,"text_version_id"?: string | null,"variant_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "discovery_variant_versions_sharing_request_id_fkey"
+      columns: ["sharing_request_id"]
+isOneToOne: false
+      referencedRelation: "sharing_requests"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "discovery_variant_versions_text_version_id_fkey"
+      columns: ["text_version_id"]
+isOneToOne: false
+      referencedRelation: "text_versions"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "discovery_variant_versions_variant_id_fkey"
+      columns: ["variant_id"]
+isOneToOne: false
+      referencedRelation: "discovery_variants"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"discovery_variants": {
+                  Row: {
+                    "active": boolean,"current_version_id": string | null,"discovery_id": string,"id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "active"?: boolean,"current_version_id"?: string | null,"discovery_id": string,"id"?: string
+                  }
+                  Update: {
+                    "active"?: boolean,"current_version_id"?: string | null,"discovery_id"?: string,"id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "discovery_variants_current_version_id_fkey"
+      columns: ["current_version_id"]
+isOneToOne: false
+      referencedRelation: "discovery_variant_versions"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "discovery_variants_discovery_id_fkey"
+      columns: ["discovery_id"]
+isOneToOne: false
+      referencedRelation: "discoveries"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"domain_events": {
                   Row: {
                     "channels": (Database["public"]['Enums']["notification_channel"])[],"created_at": string,"event_key": string,"id": string,"kind": string,"recipient_ids": (string)[],"subject_id": string
@@ -256,6 +482,104 @@ isOneToOne: true
       columns: ["submission_id"]
 isOneToOne: true
       referencedRelation: "submissions"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"event_intents": {
+                  Row: {
+                    "created_at": string,"event_id": string,"intent": Database["public"]['Enums']["event_intent"],"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"event_id": string,"intent": Database["public"]['Enums']["event_intent"],"user_id": string
+                  }
+                  Update: {
+                    "created_at"?: string,"event_id"?: string,"intent"?: Database["public"]['Enums']["event_intent"],"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "event_intents_event_id_fkey"
+      columns: ["event_id"]
+isOneToOne: false
+      referencedRelation: "events"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "event_intents_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"event_participants": {
+                  Row: {
+                    "account_id": string,"event_id": string,"status": Database["public"]['Enums']["link_status"]
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "account_id": string,"event_id": string,"status"?: Database["public"]['Enums']["link_status"]
+                  }
+                  Update: {
+                    "account_id"?: string,"event_id"?: string,"status"?: Database["public"]['Enums']["link_status"]
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "event_participants_account_id_fkey"
+      columns: ["account_id"]
+isOneToOne: false
+      referencedRelation: "accounts"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "event_participants_event_id_fkey"
+      columns: ["event_id"]
+isOneToOne: false
+      referencedRelation: "events"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"event_works": {
+                  Row: {
+                    "event_id": string,"work_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "event_id": string,"work_id": string
+                  }
+                  Update: {
+                    "event_id"?: string,"work_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "event_works_event_id_fkey"
+      columns: ["event_id"]
+isOneToOne: false
+      referencedRelation: "events"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "event_works_work_id_fkey"
+      columns: ["work_id"]
+isOneToOne: false
+      referencedRelation: "works"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"events": {
+                  Row: {
+                    "cancelled_at": string | null,"cover_path": string | null,"created_at": string,"creator_id": string,"description": string | null,"ends_at": string | null,"hidden_at": string | null,"id": string,"location": unknown,"registration_url": string | null,"starts_at": string,"timezone": string,"title": string,"updated_at": string,"venue": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "cancelled_at"?: string | null,"cover_path"?: string | null,"created_at"?: string,"creator_id": string,"description"?: string | null,"ends_at"?: string | null,"hidden_at"?: string | null,"id"?: string,"location": unknown,"registration_url"?: string | null,"starts_at": string,"timezone": string,"title": string,"updated_at"?: string,"venue"?: string | null
+                  }
+                  Update: {
+                    "cancelled_at"?: string | null,"cover_path"?: string | null,"created_at"?: string,"creator_id"?: string,"description"?: string | null,"ends_at"?: string | null,"hidden_at"?: string | null,"id"?: string,"location"?: unknown,"registration_url"?: string | null,"starts_at"?: string,"timezone"?: string,"title"?: string,"updated_at"?: string,"venue"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "events_creator_id_fkey"
+      columns: ["creator_id"]
+isOneToOne: false
+      referencedRelation: "accounts"
       referencedColumns: ["id"]
     }
                   ]
@@ -357,6 +681,20 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"literary_places": {
+                  Row: {
+                    "address": string | null,"city": string | null,"confidence": number | null,"created_at": string,"hidden_at": string | null,"id": string,"kind": Database["public"]['Enums']["literary_place_kind"],"license": string,"location": unknown,"name": string,"source": string,"source_id": string,"source_version": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "address"?: string | null,"city"?: string | null,"confidence"?: number | null,"created_at"?: string,"hidden_at"?: string | null,"id"?: string,"kind": Database["public"]['Enums']["literary_place_kind"],"license": string,"location": unknown,"name": string,"source": string,"source_id": string,"source_version": string
+                  }
+                  Update: {
+                    "address"?: string | null,"city"?: string | null,"confidence"?: number | null,"created_at"?: string,"hidden_at"?: string | null,"id"?: string,"kind"?: Database["public"]['Enums']["literary_place_kind"],"license"?: string,"location"?: unknown,"name"?: string,"source"?: string,"source_id"?: string,"source_version"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
                 },"manuscript_versions": {
                   Row: {
                     "byte_size": number,"id": string,"label": string | null,"page_count": number,"sha256": string,"storage_path": string,"uploaded_at": string,"work_id": string
@@ -371,6 +709,32 @@ isOneToOne: false
                   Relationships: [
                     {
       foreignKeyName: "manuscript_versions_work_id_fkey"
+      columns: ["work_id"]
+isOneToOne: false
+      referencedRelation: "works"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"portfolio_entries": {
+                  Row: {
+                    "author_id": string,"created_at": string,"id": string,"kind": Database["public"]['Enums']["portfolio_kind"],"outlet": string | null,"title": string,"url": string | null,"work_id": string | null,"year": number | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "author_id": string,"created_at"?: string,"id"?: string,"kind": Database["public"]['Enums']["portfolio_kind"],"outlet"?: string | null,"title": string,"url"?: string | null,"work_id"?: string | null,"year"?: number | null
+                  }
+                  Update: {
+                    "author_id"?: string,"created_at"?: string,"id"?: string,"kind"?: Database["public"]['Enums']["portfolio_kind"],"outlet"?: string | null,"title"?: string,"url"?: string | null,"work_id"?: string | null,"year"?: number | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "portfolio_entries_author_id_fkey"
+      columns: ["author_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "portfolio_entries_work_id_fkey"
       columns: ["work_id"]
 isOneToOne: false
       referencedRelation: "works"
@@ -445,14 +809,14 @@ isOneToOne: true
                   ]
                 },"profiles": {
                   Row: {
-                    "author_activated_at": string | null,"author_enabled": boolean,"avatar_path": string | null,"bio": string | null,"display_name": string,"id": string,"links": NonNullable<Json>,"pen_name": string | null
+                    "author_activated_at": string | null,"author_enabled": boolean,"avatar_path": string | null,"backdrop": string | null,"bio": string | null,"display_name": string,"hidden_from_search": boolean,"id": string,"links": NonNullable<Json>,"pen_name": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "author_activated_at"?: string | null,"author_enabled"?: boolean,"avatar_path"?: string | null,"bio"?: string | null,"display_name": string,"id": string,"links"?: NonNullable<Json>,"pen_name"?: string | null
+                    "author_activated_at"?: string | null,"author_enabled"?: boolean,"avatar_path"?: string | null,"backdrop"?: string | null,"bio"?: string | null,"display_name": string,"hidden_from_search"?: boolean,"id": string,"links"?: NonNullable<Json>,"pen_name"?: string | null
                   }
                   Update: {
-                    "author_activated_at"?: string | null,"author_enabled"?: boolean,"avatar_path"?: string | null,"bio"?: string | null,"display_name"?: string,"id"?: string,"links"?: NonNullable<Json>,"pen_name"?: string | null
+                    "author_activated_at"?: string | null,"author_enabled"?: boolean,"avatar_path"?: string | null,"backdrop"?: string | null,"bio"?: string | null,"display_name"?: string,"hidden_from_search"?: boolean,"id"?: string,"links"?: NonNullable<Json>,"pen_name"?: string | null
                   }
                   Relationships: [
                     {
@@ -497,14 +861,14 @@ isOneToOne: false
                   ]
                 },"publishers": {
                   Row: {
-                    "approval_status": Database["public"]['Enums']["approval_status"],"created_at": string,"id": string,"intro": string | null,"kind": Database["public"]['Enums']["publisher_kind"],"logo_path": string | null,"name": string,"resubmission_allowed": boolean,"reviewed_at": string | null,"reviewed_by": string | null,"sharing_policy": Database["public"]['Enums']["sharing_policy"],"verification_method": Database["public"]['Enums']["verification_method"] | null,"website": string | null
+                    "approval_status": Database["public"]['Enums']["approval_status"],"backdrop": string | null,"banner_path": string | null,"created_at": string,"id": string,"intro": string | null,"kind": Database["public"]['Enums']["publisher_kind"],"logo_path": string | null,"name": string,"resubmission_allowed": boolean,"reviewed_at": string | null,"reviewed_by": string | null,"sharing_policy": Database["public"]['Enums']["sharing_policy"],"verification_method": Database["public"]['Enums']["verification_method"] | null,"website": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "approval_status"?: Database["public"]['Enums']["approval_status"],"created_at"?: string,"id": string,"intro"?: string | null,"kind": Database["public"]['Enums']["publisher_kind"],"logo_path"?: string | null,"name": string,"resubmission_allowed"?: boolean,"reviewed_at"?: string | null,"reviewed_by"?: string | null,"sharing_policy"?: Database["public"]['Enums']["sharing_policy"],"verification_method"?: Database["public"]['Enums']["verification_method"] | null,"website"?: string | null
+                    "approval_status"?: Database["public"]['Enums']["approval_status"],"backdrop"?: string | null,"banner_path"?: string | null,"created_at"?: string,"id": string,"intro"?: string | null,"kind": Database["public"]['Enums']["publisher_kind"],"logo_path"?: string | null,"name": string,"resubmission_allowed"?: boolean,"reviewed_at"?: string | null,"reviewed_by"?: string | null,"sharing_policy"?: Database["public"]['Enums']["sharing_policy"],"verification_method"?: Database["public"]['Enums']["verification_method"] | null,"website"?: string | null
                   }
                   Update: {
-                    "approval_status"?: Database["public"]['Enums']["approval_status"],"created_at"?: string,"id"?: string,"intro"?: string | null,"kind"?: Database["public"]['Enums']["publisher_kind"],"logo_path"?: string | null,"name"?: string,"resubmission_allowed"?: boolean,"reviewed_at"?: string | null,"reviewed_by"?: string | null,"sharing_policy"?: Database["public"]['Enums']["sharing_policy"],"verification_method"?: Database["public"]['Enums']["verification_method"] | null,"website"?: string | null
+                    "approval_status"?: Database["public"]['Enums']["approval_status"],"backdrop"?: string | null,"banner_path"?: string | null,"created_at"?: string,"id"?: string,"intro"?: string | null,"kind"?: Database["public"]['Enums']["publisher_kind"],"logo_path"?: string | null,"name"?: string,"resubmission_allowed"?: boolean,"reviewed_at"?: string | null,"reviewed_by"?: string | null,"sharing_policy"?: Database["public"]['Enums']["sharing_policy"],"verification_method"?: Database["public"]['Enums']["verification_method"] | null,"website"?: string | null
                   }
                   Relationships: [
                     {
@@ -670,6 +1034,12 @@ isOneToOne: false
                   }
                   Relationships: [
                     {
+      foreignKeyName: "sharing_requests_beta_share_id_fkey"
+      columns: ["beta_share_id"]
+isOneToOne: true
+      referencedRelation: "beta_shares"
+      referencedColumns: ["id"]
+    },{
       foreignKeyName: "sharing_requests_requested_by_fkey"
       columns: ["requested_by"]
 isOneToOne: false
@@ -929,14 +1299,14 @@ isOneToOne: false
                   ]
                 },"works": {
                   Row: {
-                    "author_names": (string)[],"cover_path": string | null,"cover_title_color": number | null,"created_at": string,"description": string | null,"external_id": string | null,"genre_id": string | null,"id": string,"is_published": boolean,"isbn": string | null,"language": string | null,"owner_id": string | null,"publisher_name": string | null,"source": Database["public"]['Enums']["work_source"],"title": string,"updated_at": string,"visibility": Database["public"]['Enums']["work_visibility"],"work_card": Json | null
+                    "author_names": (string)[],"cover_path": string | null,"cover_title_color": number | null,"created_at": string,"description": string | null,"external_id": string | null,"genre_id": string | null,"id": string,"is_published": boolean,"isbn": string | null,"language": string | null,"owner_id": string | null,"publisher_name": string | null,"source": Database["public"]['Enums']["work_source"],"spine_color": number | null,"title": string,"updated_at": string,"visibility": Database["public"]['Enums']["work_visibility"],"work_card": Json | null
                   }
                   ComputedFields: "work_card"
                   Insert: {
-                    "author_names"?: (string)[],"cover_path"?: string | null,"cover_title_color"?: number | null,"created_at"?: string,"description"?: string | null,"external_id"?: string | null,"genre_id"?: string | null,"id"?: string,"is_published"?: boolean,"isbn"?: string | null,"language"?: string | null,"owner_id"?: string | null,"publisher_name"?: string | null,"source": Database["public"]['Enums']["work_source"],"title": string,"updated_at"?: string,"visibility"?: Database["public"]['Enums']["work_visibility"]
+                    "author_names"?: (string)[],"cover_path"?: string | null,"cover_title_color"?: number | null,"created_at"?: string,"description"?: string | null,"external_id"?: string | null,"genre_id"?: string | null,"id"?: string,"is_published"?: boolean,"isbn"?: string | null,"language"?: string | null,"owner_id"?: string | null,"publisher_name"?: string | null,"source": Database["public"]['Enums']["work_source"],"spine_color"?: number | null,"title": string,"updated_at"?: string,"visibility"?: Database["public"]['Enums']["work_visibility"]
                   }
                   Update: {
-                    "author_names"?: (string)[],"cover_path"?: string | null,"cover_title_color"?: number | null,"created_at"?: string,"description"?: string | null,"external_id"?: string | null,"genre_id"?: string | null,"id"?: string,"is_published"?: boolean,"isbn"?: string | null,"language"?: string | null,"owner_id"?: string | null,"publisher_name"?: string | null,"source"?: Database["public"]['Enums']["work_source"],"title"?: string,"updated_at"?: string,"visibility"?: Database["public"]['Enums']["work_visibility"]
+                    "author_names"?: (string)[],"cover_path"?: string | null,"cover_title_color"?: number | null,"created_at"?: string,"description"?: string | null,"external_id"?: string | null,"genre_id"?: string | null,"id"?: string,"is_published"?: boolean,"isbn"?: string | null,"language"?: string | null,"owner_id"?: string | null,"publisher_name"?: string | null,"source"?: Database["public"]['Enums']["work_source"],"spine_color"?: number | null,"title"?: string,"updated_at"?: string,"visibility"?: Database["public"]['Enums']["work_visibility"]
                   }
                   Relationships: [
                     {
@@ -1005,11 +1375,17 @@ isOneToOne: false
 "activate_author":
 { Args: Record<PropertyKey, never>; Returns: undefined
                            },
+"activate_beta_share":
+{ Args: { "share_id": string }; Returns: undefined
+                           },
 "add_comment":
 { Args: { "body": string,"content_id": string,"parent_id": string }; Returns: string
                            },
 "approve_publisher":
 { Args: { "method": Database["public"]['Enums']["verification_method"],"publisher_id": string }; Returns: undefined
+                           },
+"attach_beta_pages":
+{ Args: { "derived_path": string,"share_id": string }; Returns: undefined
                            },
 "attach_isbn":
 { Args: { "isbn": string,"work_id": string }; Returns: boolean
@@ -1022,11 +1398,29 @@ isOneToOne: false
               "opened": boolean,"submission_id": string
             }[]
                            },
+"beta_approval_requests":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"beta_invitations":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"beta_missing_approvals":
+{ Args: { "share_id": string }; Returns: number
+                           },
+"beta_page_list":
+{ Args: { "page_ranges": unknown }; Returns: Json
+                           },
+"beta_workspace":
+{ Args: { "work_id": string }; Returns: Json
+                           },
 "cache_isbn_work":
 { Args: { "author_names": (string)[],"external_id": string,"isbn": string,"publisher_name": string,"title": string }; Returns: Json
                            },
 "call_is_open":
 { Args: { "at"?: string,"c": Omit<Database["public"]['Tables']["calls"]['Row'], Database["public"]['Tables']["calls"]['ComputedFields']> }; Returns: boolean
+                           },
+"can_read_beta_share":
+{ Args: { "share_id": string }; Returns: boolean
                            },
 "can_read_shared_pages":
 { Args: { "version_id": string }; Returns: boolean
@@ -1036,6 +1430,9 @@ isOneToOne: false
                            },
 "can_review_work":
 { Args: { "work_id": string }; Returns: boolean
+                           },
+"can_view_beta_share":
+{ Args: { "share_id": string }; Returns: boolean
                            },
 "can_view_content":
 { Args: { "content_id": string }; Returns: boolean
@@ -1049,11 +1446,26 @@ isOneToOne: false
 "cancel_call":
 { Args: { "call_id": string }; Returns: undefined
                            },
+"cancel_event":
+{ Args: { "id": string }; Returns: undefined
+                           },
 "clean_isbn":
 { Args: { "isbn": string }; Returns: string
                            },
+"confirm_association":
+{ Args: { "accept": boolean,"association_id": string }; Returns: undefined
+                           },
+"confirm_event_participant":
+{ Args: { "accept": boolean,"event_id": string }; Returns: undefined
+                           },
+"create_beta_share":
+{ Args: { "page_ranges": unknown,"reader_ids": (string)[],"version_id": string,"work_id": string }; Returns: string
+                           },
 "create_catalogue_work":
 { Args: { "authors": (string)[],"title": string }; Returns: string
+                           },
+"create_event":
+{ Args: { "input": Json }; Returns: string
                            },
 "create_excerpt":
 { Args: { "audience": Database["public"]['Enums']["audience"],"body": string,"share_kind": Database["public"]['Enums']["share_kind"],"source": Database["public"]['Enums']["excerpt_source"],"submission_id": string,"work_id": string }; Returns: string
@@ -1079,11 +1491,20 @@ isOneToOne: false
 "delete_manuscript_version":
 { Args: { "version_id": string }; Returns: string
                            },
+"delete_portfolio_entry":
+{ Args: { "entry_id": string }; Returns: undefined
+                           },
 "delete_post":
 { Args: { "content_id": string }; Returns: undefined
                            },
 "delete_review":
 { Args: { "work_id": string }; Returns: undefined
+                           },
+"discovery_content":
+{ Args: { "id": string }; Returns: Json
+                           },
+"discovery_preview":
+{ Args: { "id": string }; Returns: Json
                            },
 "edit_comment":
 { Args: { "body": string,"comment_id": string }; Returns: undefined
@@ -1094,11 +1515,17 @@ isOneToOne: false
 "enqueue_event":
 { Args: { "channels": (Database["public"]['Enums']["notification_channel"])[],"event_key": string,"kind": string,"recipient_ids": (string)[],"subject_id": string }; Returns: undefined
                            },
+"event_actor":
+{ Args: Record<PropertyKey, never>; Returns: string
+                           },
+"event_detail":
+{ Args: { "id": string }; Returns: Json
+                           },
 "export_my_data":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },
 "feed_page":
-{ Args: { "before_at"?: string,"before_id"?: string,"page_size"?: number }; Returns: Json[]
+{ Args: { "before_at"?: string,"before_id"?: string,"page_size"?: number,"query"?: string,"scope"?: string }; Returns: Json[]
                            },
 "find_similar_works":
 { Args: { "author"?: string,"title": string }; Returns: Json[]
@@ -1111,6 +1538,9 @@ isOneToOne: false
                            },
 "get_post":
 { Args: { "content_id": string }; Returns: Json
+                           },
+"get_profile":
+{ Args: { "account_id": string }; Returns: Json
                            },
 "get_session_context":
 { Args: Record<PropertyKey, never>; Returns: Json
@@ -1126,6 +1556,11 @@ isOneToOne: false
                            },
 "is_valid_isbn13":
 { Args: { "isbn": string }; Returns: boolean
+                           },
+"literary_places":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "address": string,"id": string,"kind": string,"lat": number,"lng": number,"name": string
+            }[]
                            },
 "lock_own_call":
 { Args: { "call_id": string }; Returns: {
@@ -1155,6 +1590,26 @@ isOneToOne: false
 "lookup_isbn":
 { Args: { "isbn": string }; Returns: Json
                            },
+"map_items":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "cancelled": boolean,"creator_id": string,"creator_name": string,"followed": boolean,"hint": string,"id": string,"kind": string,"lat": number,"lng": number,"starts_at": string,"timezone": string,"title": string,"unlocked": boolean,"venue": string
+            }[]
+                           },
+"my_discoveries":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "creator_name": string,"favorite": boolean,"id": string,"removed": boolean,"title": string,"unlocked_at": string
+            }[]
+                           },
+"my_event_invitations":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "creator_name": string,"id": string,"starts_at": string,"timezone": string,"title": string
+            }[]
+                           },
+"my_public_excerpts":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "body": string,"text_version_id": string,"title": string
+            }[]
+                           },
 "my_submissions":
 { Args: Record<PropertyKey, never>; Returns: {
               "call_title": string,"id": string,"publisher_kind": Database["public"]['Enums']["publisher_kind"],"publisher_name": string,"status": Database["public"]['Enums']["submission_status"],"status_changed_at": string,"submitted_at": string,"version_id": string,"version_label": string,"work_title": string
@@ -1168,6 +1623,18 @@ isOneToOne: false
                            },
 "post_card":
 { Args: { "content_id": string,"with_source"?: boolean }; Returns: Json
+                           },
+"profile_posts":
+{ Args: { "account_id": string,"before_at"?: string,"before_id"?: string,"page_size"?: number }; Returns: Json[]
+                           },
+"profile_shares":
+{ Args: { "account_id": string,"before_at"?: string,"before_id"?: string,"kind"?: string,"page_size"?: number }; Returns: Json[]
+                           },
+"profile_works":
+{ Args: { "account_id": string }; Returns: Json
+                           },
+"propose_association":
+{ Args: { "author_id": string }; Returns: string
                            },
 "publish_call":
 { Args: { "call_id": string }; Returns: undefined
@@ -1201,6 +1668,9 @@ isOneToOne: false
 "remove_book":
 { Args: { "work_id": string }; Returns: undefined
                            },
+"remove_discovery":
+{ Args: { "id": string }; Returns: undefined
+                           },
 "rename_work":
 { Args: { "title": string,"work_id": string }; Returns: undefined
                            },
@@ -1210,8 +1680,14 @@ isOneToOne: false
 "request_sharing":
 { Args: { "text_version_id": string }; Returns: string
                            },
+"respond_beta_invite":
+{ Args: { "accept": boolean,"share_id": string }; Returns: undefined
+                           },
 "revise_excerpt":
 { Args: { "body": string,"excerpt_id": string,"image_path"?: string }; Returns: string
+                           },
+"revoke_beta_share":
+{ Args: { "reader_id"?: string,"share_id": string }; Returns: undefined
                            },
 "save_book":
 { Args: { "shelf": Database["public"]['Enums']["shelf"],"work_id": string }; Returns: undefined
@@ -1219,14 +1695,31 @@ isOneToOne: false
 "save_call":
 { Args: { "accepted_languages": (string)[],"call_id": string,"closes_at": string,"description": string,"genre_ids": (string)[],"opens_at": string,"req_author_intro": boolean,"req_full_manuscript": boolean,"req_genre": boolean,"req_sample": boolean,"req_synopsis": boolean,"title": string }; Returns: string
                            },
+"save_discovery":
+{ Args: { "input": Json }; Returns: string
+                           },
+"save_portfolio_entry":
+{ Args: { "entry_id": string,"kind": Database["public"]['Enums']["portfolio_kind"],"outlet": string,"title": string,"url": string,"work_id": string,"year": number }; Returns: string
+                           },
 "save_submission_evaluation":
 { Args: { "evaluation": Json,"submission_id": string }; Returns: undefined
+                           },
+"search_catalogue":
+{ Args: { "categories"?: (string)[],"page_offset"?: number,"page_size"?: number,"query": string }; Returns: {
+              "body": string,"category": string,"id": string,"subtitle": string,"title": string
+            }[]
                            },
 "set_block":
 { Args: { "blocked": boolean,"target_id": string }; Returns: undefined
                            },
+"set_discovery_favorite":
+{ Args: { "discovery_id": string,"favorite": boolean }; Returns: undefined
+                           },
 "set_entry_public":
 { Args: { "public": boolean,"work_id": string }; Returns: undefined
+                           },
+"set_event_intent":
+{ Args: { "event_id": string,"intent": Database["public"]['Enums']["event_intent"] }; Returns: undefined
                            },
 "set_follow":
 { Args: { "following": boolean,"target_id": string }; Returns: undefined
@@ -1249,6 +1742,9 @@ isOneToOne: false
 "set_work_cover":
 { Args: { "path": string,"title_color"?: number,"work_id": string }; Returns: undefined
                            },
+"set_work_spine_color":
+{ Args: { "color": number,"work_id": string }; Returns: undefined
+                           },
 "set_work_starred":
 { Args: { "starred": boolean,"work_id": string }; Returns: undefined
                            },
@@ -1257,6 +1753,9 @@ isOneToOne: false
                            },
 "sharing_workspace":
 { Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"stop_unlocks":
+{ Args: { "id": string }; Returns: undefined
                            },
 "submission_block_reason":
 { Args: { "at": string,"author": string,"c": Omit<Database["public"]['Tables']["calls"]['Row'], Database["public"]['Tables']["calls"]['ComputedFields']>,"work_id": string }; Returns: string
@@ -1275,6 +1774,12 @@ isOneToOne: false
 "transition_submission":
 { Args: { "evaluation"?: Json,"submission_id": string,"target": Database["public"]['Enums']["submission_status"] }; Returns: undefined
                            },
+"unlock_discovery":
+{ Args: { "accuracy_m": number,"captured_at": string,"discovery_id": string,"lat": number,"lng": number }; Returns: Json
+                           },
+"update_event":
+{ Args: { "id": string,"input": Json }; Returns: undefined
+                           },
 "update_work_page":
 { Args: { "description": string,"work_id": string }; Returns: undefined
                            },
@@ -1292,10 +1797,13 @@ isOneToOne: false
                            },
 "work_reviews":
 { Args: { "work_id": string }; Returns: Json
+                           },
+"write_event":
+{ Args: { "event_id": string,"input": Json }; Returns: undefined
                            }
           }
           Enums: {
-            "account_kind": "person"|"publisher","app_locale": "ro"|"en","approval_status": "pending"|"approved"|"rejected"|"suspended","audience": "public"|"followers","content_kind": "post"|"excerpt","decision": "pending"|"approved"|"refused","deletion_status": "requested"|"in_review"|"completed","excerpt_source": "own_work"|"own_book"|"received_manuscript","link_status": "pending"|"confirmed"|"declined","material_kind": "synopsis"|"sample"|"author_intro","notification_channel": "in_app"|"email","publisher_kind": "publishing_house"|"literary_magazine"|"independent_editor","reaction_kind": "love"|"okay"|"dislike","share_kind": "synopsis"|"excerpt"|"beta_pages","sharing_policy": "author_controlled"|"synopsis_approval"|"synopsis_and_excerpt_approval","shelf": "to_read"|"reading"|"read","submission_status": "submitted"|"in_review"|"on_hold"|"selected"|"rejected"|"withdrawn","verification_method": "official_email"|"direct_confirmation","work_source": "author"|"isbn_lookup"|"manual","work_visibility": "private"|"public"
+            "account_kind": "person"|"publisher","app_locale": "ro"|"en","approval_status": "pending"|"approved"|"rejected"|"suspended","audience": "public"|"followers","beta_invite_status": "invited"|"accepted"|"declined"|"revoked","content_kind": "post"|"excerpt","decision": "pending"|"approved"|"refused","deletion_status": "requested"|"in_review"|"completed","event_intent": "interested"|"going","excerpt_source": "own_work"|"own_book"|"received_manuscript","link_status": "pending"|"confirmed"|"declined","literary_place_kind": "bookshop"|"library"|"cafe","material_kind": "synopsis"|"sample"|"author_intro","notification_channel": "in_app"|"email","portfolio_kind": "book"|"newspaper"|"magazine"|"anthology","publisher_kind": "publishing_house"|"literary_magazine"|"independent_editor","reaction_kind": "love"|"okay"|"dislike","share_kind": "synopsis"|"excerpt"|"beta_pages","sharing_policy": "author_controlled"|"synopsis_approval"|"synopsis_and_excerpt_approval","shelf": "to_read"|"reading"|"read","submission_status": "submitted"|"in_review"|"on_hold"|"selected"|"rejected"|"withdrawn","verification_method": "official_email"|"direct_confirmation","work_source": "author"|"isbn_lookup"|"manual","work_visibility": "private"|"public"
           }
           CompositeTypes: {
             [_ in never]: never
@@ -1415,7 +1923,7 @@ export const Constants = {
           }
         },"public": {
           Enums: {
-            "account_kind": ["person", "publisher"],"app_locale": ["ro", "en"],"approval_status": ["pending", "approved", "rejected", "suspended"],"audience": ["public", "followers"],"content_kind": ["post", "excerpt"],"decision": ["pending", "approved", "refused"],"deletion_status": ["requested", "in_review", "completed"],"excerpt_source": ["own_work", "own_book", "received_manuscript"],"link_status": ["pending", "confirmed", "declined"],"material_kind": ["synopsis", "sample", "author_intro"],"notification_channel": ["in_app", "email"],"publisher_kind": ["publishing_house", "literary_magazine", "independent_editor"],"reaction_kind": ["love", "okay", "dislike"],"share_kind": ["synopsis", "excerpt", "beta_pages"],"sharing_policy": ["author_controlled", "synopsis_approval", "synopsis_and_excerpt_approval"],"shelf": ["to_read", "reading", "read"],"submission_status": ["submitted", "in_review", "on_hold", "selected", "rejected", "withdrawn"],"verification_method": ["official_email", "direct_confirmation"],"work_source": ["author", "isbn_lookup", "manual"],"work_visibility": ["private", "public"]
+            "account_kind": ["person", "publisher"],"app_locale": ["ro", "en"],"approval_status": ["pending", "approved", "rejected", "suspended"],"audience": ["public", "followers"],"beta_invite_status": ["invited", "accepted", "declined", "revoked"],"content_kind": ["post", "excerpt"],"decision": ["pending", "approved", "refused"],"deletion_status": ["requested", "in_review", "completed"],"event_intent": ["interested", "going"],"excerpt_source": ["own_work", "own_book", "received_manuscript"],"link_status": ["pending", "confirmed", "declined"],"literary_place_kind": ["bookshop", "library", "cafe"],"material_kind": ["synopsis", "sample", "author_intro"],"notification_channel": ["in_app", "email"],"portfolio_kind": ["book", "newspaper", "magazine", "anthology"],"publisher_kind": ["publishing_house", "literary_magazine", "independent_editor"],"reaction_kind": ["love", "okay", "dislike"],"share_kind": ["synopsis", "excerpt", "beta_pages"],"sharing_policy": ["author_controlled", "synopsis_approval", "synopsis_and_excerpt_approval"],"shelf": ["to_read", "reading", "read"],"submission_status": ["submitted", "in_review", "on_hold", "selected", "rejected", "withdrawn"],"verification_method": ["official_email", "direct_confirmation"],"work_source": ["author", "isbn_lookup", "manual"],"work_visibility": ["private", "public"]
           }
         }
 } as const
