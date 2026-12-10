@@ -104,6 +104,7 @@ Column-level types, nullability, defaults and proposed limits for every table ar
 | `noise_level` | `quiet`, `moderate`, `loud` |
 | `shelf` | `to_read`, `reading`, `read` |
 | `event_intent` | `interested`, `going` |
+| `literary_place_kind` | `bookshop`, `library`, `cafe` |
 | `notification_channel` | `in_app`, `email` |
 | `delivery_status` | `pending`, `sent`, `failed` |
 | `report_target` | `profile`, `publisher`, `post`, `excerpt`, `comment`, `review`, `event`, `discovery` |
@@ -221,7 +222,6 @@ erDiagram
   events ||--o{ event_works : ""
   events ||--o{ event_intents : ""
   accounts ||--o{ discoveries : creates
-  events |o--o{ discoveries : "optional link"
   discoveries ||--o{ discovery_variants : ""
   discovery_variants ||--o{ discovery_variant_versions : ""
   discoveries ||--o{ discovery_unlocks : ""
@@ -233,19 +233,27 @@ erDiagram
 | `library_entries` | `user_id`, `work_id` (PK both), `shelf`, `is_public` default false, `is_inspiration` default false, `added_at`, `updated_at` | Private by default; public per entry, only for a public work. Others see an entry only when it is public and no block exists either way. Inspirations are entries the author marks. Removing an entry never deletes the work. Public entries of followed accounts feed "What the authors you follow are reading" (04.1). No followers-only visibility (open question). |
 | `ratings` | `user_id`, `work_id` (PK both), `value smallint` check 1–5 | Individual ratings are visible to others only beside a review; authors cannot rate their own book. From five ratings, show the average and per-star percentages. |
 | `reviews` | `id`, `user_id`, `work_id`, `body`, `created_at`, `updated_at`, `hidden_at`; unique (`user_id`, `work_id`) | Public, reportable, follows blocks; authors cannot review their own book. |
-| `events` | `id`, `creator_id` → `accounts`, `title`, `description`, `starts_at`, `ends_at`, `timezone`, `venue`, `location geography`, `registration_url`, `cancelled_at`, `hidden_at` | Cancelled events keep their page. |
+| `events` | `id`, `creator_id` → `accounts`, `title`, `description`, `starts_at`, `ends_at`, `timezone`, `venue`, `location geography`, `registration_url`, `cover_path` null (an image in the creator's own public-media folder; a check refuses another folder), `cancelled_at`, `hidden_at` | Cancelled events keep their page. |
 | `event_participants` | `event_id`, `account_id` (PK both), `status` (`link_status`) | Creator row is `confirmed`; others are public only once `confirmed`. |
 | `event_works` | `event_id`, `work_id` (PK both) | Drives "events about this book". |
 | `event_intents` | `event_id`, `user_id` (PK both), `intent` (`interested`/`going`) | Not a ticket. |
-| `discoveries` | `id`, `creator_id` → `accounts`, `title`, `hint`, `location geography`, `event_id` null, `work_id` null, `stopped_at`, `removed_at`, `hidden_at` | Map preview reads only title, creator, hint, location. |
+| `literary_places` | `id`, `source` (`overture`/`osm`), `source_id` (unique with `source`), `name`, `kind` (`literary_place_kind`), `location geography`, `address` null, `city` null, `confidence` null, `source_version`, `license`, `hidden_at` null, `created_at` | Bookshops, libraries and cafés shown on the map (05.3). Filled by `scripts/literary-places.py` (Overture Maps, CDLA-Permissive-2.0, plus OpenStreetMap places Overture lacks, ODbL-1.0); never written by clients and not readable directly (no policy, no grant). `hidden_at` takes a wrong place off the map. |
+| `discoveries` | `id`, `creator_id` → `accounts`, `title`, `hint`, `location geography`, `work_id` null, `stopped_at`, `removed_at`, `hidden_at` | Map preview reads only title, creator, hint, location. |
 | `discovery_variants` | `id`, `discovery_id`, `current_version_id`, `active` | |
 | `discovery_variant_versions` | `id`, `variant_id`, `body` null, `image_paths text[]`, `sharing_request_id` null, `created_at` | Immutable; private bucket. Manuscript excerpts need an approved sharing request before activation. |
 | `discovery_unlocks` | `discovery_id`, `user_id` (PK both), `variant_version_id`, `unlocked_at` | Created only by `unlock_discovery`, which checks distance and picks a random active variant once. Removal of the discovery makes content unavailable while the row stays. |
+| `discovery_favorites` | `discovery_id`, `user_id` (PK both), `created_at` | A reader's favourite discoveries (2026-12-11). Written only by `set_discovery_favorite(discovery_id, favorite)`, which accepts a discovery the caller has unlocked and that is not removed or hidden; removing a favourite is always allowed. No client policy: `my_discoveries()` reports it as `favorite`. |
 | `domain_events` | `id`, `event_key` unique, `kind`, `subject_id`, `recipient_ids uuid[]`, `channels notification_channel[]`, `created_at` | Written inside mutation functions only, through `enqueue_event` (created in task 01.3). |
 | `notifications` | `id`, `event_id`, `recipient_id`, `channel` (`in_app`/`email`), `locale`, `status`, `attempts`, `sent_at`, `read_at`; unique (`event_id`, `recipient_id`, `channel`) | In-app inbox and email outbox in one table. |
 | `reports` | `id`, `reporter_id`, `target_type` (`profile`, `publisher`, `post`, `excerpt`, `comment`, `review`, `event`, `discovery`), `target_id`, `reason`, `details`, `status`, `created_at` | Polymorphic target; resolved by admins only. |
 | `moderation_actions` | `id`, `report_id` null, `admin_id`, `action` (`dismiss`/`hide`/`suspend`/`remove`), `target_type`, `target_id`, `note`, `created_at` | Audit trail. Admin rights never include the manuscript gateway. |
 | `account_deletion_requests` | `account_id` PK, `requested_at`, `status` | Queue only; retention rules are undecided. |
+
+Functions (05.1): `create_event(input)`, `update_event(id, input)`, `cancel_event(id)`, `confirm_event_participant(event_id, accept)`, `set_event_intent(event_id, intent)` write events; `event_detail(id)`, `map_items()` and `my_event_invitations()` read them. `events.venue` is at most 300 characters (proposal). Participants listed by someone else stay `pending` until they confirm and get one `event_invited` domain event; a real edit or a cancellation notifies Interested/Going people once.
+
+Functions (05.2, 2026-12-10): `save_discovery(input)` creates or edits a discovery with its variants (an edit adds a version; variants left out become inactive, never deleted; images must sit in the creator's own `discovery-assets` folder; a picked excerpt must be the creator's own, published to everyone, and is copied unchanged with its approval link), `stop_unlocks(id)` and `remove_discovery(id)` (creator only) write; `discovery_preview(id)` (no text, no image path), `discovery_content(id)` (the creator's variants, or the one variant a person unlocked; `{unavailable: true}` once removed), `unlock_discovery(discovery_id, lat, lng, accuracy_m, captured_at)`, `my_discoveries()` (now with `favorite`, still newest unlock first), `set_discovery_favorite(discovery_id, favorite)` and `my_public_excerpts()` read or write; `map_items()` now also returns open, unstopped discoveries (title, creator, hint). Unlock thresholds: 100 m, accuracy at most 50 m, fix at most 30 s old; refusals are `22023` with `too_far`, `inaccurate`, `stale`, `stopped`, `removed` or `no_variant`; publication accounts cannot unlock (`42501`). `discovery_variant_versions.text_version_id` records the published excerpt a text came from. Writers and publications can both create discoveries; a discovery has no event link. Event covers: `create_event`/`update_event` accept `coverPath` and `event_detail` returns it. The `discovery-assets` bucket is private: creators upload into their own folder, nobody reads directly, and the `discovery-asset` Edge Function signs 300-second URLs.
+
+Functions (05.3): `literary_places()` returns `id`, `name`, `kind`, `lat`, `lng`, `address` of the places that are not hidden, to signed-in people only.
 
 Functions (04.3): `can_review_work(work_id)` checks eligibility; `set_rating(work_id, value)` saves or clears a rating; `upsert_review(work_id, body)` saves a review; `delete_review(work_id)` deletes the caller’s review; `work_reviews(work_id)` returns visible reviews and the caller’s own state.
 
