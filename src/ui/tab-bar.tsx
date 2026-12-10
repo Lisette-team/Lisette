@@ -2,18 +2,10 @@ import type { BottomTabBarProps } from "expo-router/tabs";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import Svg, { Path } from "react-native-svg";
 
+import { SPARKLES, sparklePath } from "./frame-ornaments";
 import { Icon } from "./icon";
 import { colors, fonts, space } from "./theme";
 
-// Gold sparkles around the selected icon, as drawn in the v6 screens: [x, y, radius] from the icon centre.
-const SPARKLES = [
-  [19, -22, 9],
-  [-20, -19, 5],
-  [24, 0, 4],
-  [-24, 3, 3],
-] as const;
-const star = ([x, y, r]: readonly number[]) =>
-  `M${x} ${y - r}Q${x} ${y} ${x + r} ${y}Q${x} ${y} ${x} ${y + r}Q${x} ${y} ${x - r} ${y}Q${x} ${y} ${x} ${y - r}Z`;
 
 // The bottom bar from the v6 designs. The route named "create" is drawn as the round + button;
 // `hidden` lists the tabs this account doesn't get (see the tabs layout).
@@ -52,7 +44,7 @@ export function TabBar({ state, descriptors, emitter, navigateToTab, insets, hid
               {focused ? (
                 <Svg width={64} height={64} viewBox="-32 -32 64 64" style={styles.sparkles} pointerEvents="none">
                   {SPARKLES.map((sparkle) => (
-                    <Path key={sparkle.join()} d={star(sparkle)} fill={colors.gold} />
+                    <Path key={sparkle.join()} d={sparklePath(sparkle)} fill={colors.gold} />
                   ))}
                 </Svg>
               ) : null}

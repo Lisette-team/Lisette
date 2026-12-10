@@ -4,21 +4,22 @@ import { StyleSheet, TextInput, View } from "react-native";
 import { Icon } from "./icon";
 import { colors, fonts, radius, space } from "./theme";
 
-type Props = { value: string; onChangeText(value: string): void; placeholder?: string };
+type Props = { value: string; onChangeText(value: string): void; placeholder?: string; onSubmit?(): void; label?: string };
 
 // The field with a search icon used by Discover and the publisher catalogue.
-export function SearchField({ value, onChangeText, placeholder }: Props) {
+export function SearchField({ value, onChangeText, placeholder, onSubmit, label }: Props) {
   const { t } = useTranslation();
   return (
     <View style={styles.search}>
       <Icon name="search" color={colors.inkMuted} size={20} />
       <TextInput
-        accessibilityLabel={t("common.search")}
+        accessibilityLabel={label ?? t("common.search")}
         placeholder={placeholder ?? t("common.search")}
         placeholderTextColor={colors.inkMuted}
         value={value}
         onChangeText={onChangeText}
         returnKeyType="search"
+        onSubmitEditing={onSubmit}
         style={styles.searchInput}
       />
     </View>

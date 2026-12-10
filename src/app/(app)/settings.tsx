@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { StyleSheet, Text, View } from "react-native";
 
 import { useSessionContext } from "@/features/account/session";
+import { locationAccess, setLocationAccess } from "@/features/map/location-access";
 import { hiddenFromSearch, setHiddenFromSearch } from "@/features/search/api";
 import { LOCALES } from "@/i18n";
 import { Button } from "@/ui/button";
@@ -21,10 +22,30 @@ export default function Settings() {
   const personId = session?.kind === "person" ? session.userId : null;
   const [hidden, setHidden] = useState<boolean | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [mapLocation, setMapLocation] = useState<boolean | null>(null);
 
   useEffect(() => {
     if (personId) hiddenFromSearch(personId).then(setHidden, () => setError(t("errors.network")));
   }, [personId, t]);
+
+  useEffect(() => {
+    locationAccess().then(setMapLocation, () => setMapLocation(false));
+  }, []);
+
+  function changeMapLocation(value: boolean) {
+    setMapLocation(value);
+    setError(null);
+    setLocationAccess(value).then(
+      (now) => {
+        setMapLocation(now);
+        if (value && !now) setError(t("settings.mapLocationDenied"));
+      },
+      () => {
+        setMapLocation(!value);
+        setError(t("errors.generic"));
+      },
+    );
+  }
 
   function changeHidden(value: boolean) {
     if (!personId) return;
@@ -53,6 +74,15 @@ export default function Settings() {
           />
         ))}
       </View>
+      {mapLocation !== null ? (
+        <View style={styles.setting}>
+          <View style={styles.settingText}>
+            <Text style={styles.label}>{t("settings.mapLocation")}</Text>
+            <Text style={styles.note}>{t("settings.mapLocationNote")}</Text>
+          </View>
+          <Toggle accessibilityLabel={t("settings.mapLocation")} value={mapLocation} onValueChange={changeMapLocation} />
+        </View>
+      ) : null}
       {hidden !== null ? (
         <View style={styles.setting}>
           <View style={styles.settingText}>

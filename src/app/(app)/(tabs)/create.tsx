@@ -37,7 +37,8 @@ export default function Create() {
   if (currentParams !== lastParams) { setLastParams(currentParams); if (params.mode === "fragment") setMode("fragment"); }
   // Fragments come from a writer's own work or a publication's books and received manuscripts: a reader only posts.
   if (session?.kind !== "publisher" && !session?.authorEnabled) return <PostComposer switcher={null} />;
-  const switcher = <Segmented<"post" | "fragment"> value={mode} onChange={setMode} options={[{ value: "post", label: t("sharing.postTab") }, { value: "fragment", label: t("sharing.fragmentTab") }]} />;
+  // "Event" opens no composer here: it sends the writer to the event editor, which finds the place itself, and the tab stays on what it showed.
+  const switcher = <Segmented<"post" | "fragment" | "event"> value={mode} onChange={(value) => (value === "event" ? router.push("/event/edit") : setMode(value))} options={[{ value: "post", label: t("sharing.postTab") }, { value: "fragment", label: t("sharing.fragmentTab") }, { value: "event", label: t("sharing.eventTab") }]} />;
   return mode === "fragment" ? <FragmentComposer switcher={switcher} workId={params.workId} submissionId={params.submissionId} /> : <PostComposer switcher={switcher} />;
 }
 

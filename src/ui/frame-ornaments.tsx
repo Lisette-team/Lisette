@@ -7,6 +7,17 @@ import { colors, radius, space } from "@/ui/theme";
 export const STAR = `<svg viewBox="0 0 24 24"><path d="M12 1C13 8.5 15.5 11 23 12C15.5 13 13 15.5 12 23C11 15.5 8.5 13 1 12C8.5 11 11 8.5 12 1Z" fill="${colors.gold}" stroke="${colors.paper}" stroke-width="1.5" stroke-linejoin="round"/></svg>`;
 export const STAR_SIZE = 18;
 
+// Gold sparkles around a selected item (the tab bar's icon, a map marker), as drawn in the v6 screens:
+// [x, y, radius] from the item's centre.
+export const SPARKLES = [
+  [19, -22, 9],
+  [-20, -19, 5],
+  [24, 0, 4],
+  [-24, 3, 3],
+] as const;
+export const sparklePath = ([x, y, r]: readonly number[]) =>
+  `M${x} ${y - r}Q${x} ${y} ${x + r} ${y}Q${x} ${y} ${x} ${y + r}Q${x} ${y} ${x - r} ${y}Q${x} ${y} ${x} ${y - r}Z`;
+
 // The card border for shared work, after the logo: a Burgundy cover edge (use with FrameOrnaments).
 export const framed = { borderWidth: 1.5, borderColor: colors.burgundy, borderRadius: radius.card } as const;
 

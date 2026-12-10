@@ -6,6 +6,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { ProfileButton } from "@/features/account/profile-button";
+import { MapButton } from "@/features/map/map-button";
 import { useSession } from "@/features/account/session";
 import {
   FEED_PAGE_SIZE,
@@ -132,7 +133,10 @@ export default function Home() {
             <Text style={styles.wordmark}>Lisette</Text>
           </View>
         )}
-        <ProfileButton />
+        <View style={styles.actions}>
+          <MapButton />
+          <ProfileButton />
+        </View>
       </TopBar>
       <ScrollView contentContainerStyle={styles.scroll}>
         <Image
@@ -219,6 +223,7 @@ const styles = StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: colors.paper },
   scroll: { flexGrow: 1, alignItems: "center", paddingBottom: space.xl },
   brand: { flexDirection: "row", alignItems: "center", gap: space.sm },
+  actions: { flexDirection: "row", alignItems: "center", gap: space.xs },
   newPost: {
     flexDirection: "row",
     alignItems: "center",

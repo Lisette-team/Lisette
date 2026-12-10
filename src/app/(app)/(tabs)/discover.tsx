@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { StyleSheet, Text, View } from "react-native";
 
 import { ProfileButton } from "@/features/account/profile-button";
+import { MapButton } from "@/features/map/map-button";
 import { useSession } from "@/features/account/session";
 import { EveryoneFeed } from "@/features/community/everyone-feed";
 import { MIN_QUERY, type SearchCategory } from "@/features/search/api";
@@ -62,7 +63,7 @@ export default function Discover() {
     );
 
   return (
-    <Screen title={t("nav.discover")} action={<ProfileButton />}>
+    <Screen title={t("nav.discover")} action={<View style={styles.actions}><MapButton /><ProfileButton /></View>}>
       <SearchField value={query} onChangeText={setQuery} placeholder={t("search.placeholder")} />
       <ChoiceChips<Pill>
         value={pill}
@@ -75,6 +76,7 @@ export default function Discover() {
 }
 
 const styles = StyleSheet.create({
+  actions: { flexDirection: "row", alignItems: "center", gap: space.xs },
   // As Home's empty feed.
   empty: { alignItems: "center", gap: space.md, paddingVertical: space.xxl },
   mascot: { width: 130, height: 130 },
