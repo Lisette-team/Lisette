@@ -26,7 +26,8 @@ jobs:
       # gateway) with config.toml and applies every migration from scratch: the clean rebuild check.
       # Dashboard, realtime, mail, image and logging containers are not needed and slow the start.
       - run: supabase start -x studio,postgres-meta,realtime,mailpit,imgproxy,logflare,vector,supavisor
-      - run: supabase db lint --fail-on error
+      # Lints our own schema only: PostGIS (the map) adds functions to `extensions` that fail the linter, and we do not own them.
+      - run: supabase db lint --schema public --fail-on error
       - run: supabase test db
       # HTTP tests against the running Edge Functions, with the local stack's keys.
       - uses: actions/setup-node@v4

@@ -10,7 +10,7 @@ import { SafeArea } from "./helpers/safe-area";
 const mockRpc = jest.fn();
 const mockInvoke = jest.fn();
 const mockReader = jest.fn();
-jest.mock("expo-router", () => ({ router: { back: jest.fn(), canGoBack: () => false, push: jest.fn() }, useFocusEffect: (fn: () => void) => require("react").useEffect(fn, [fn]) }));
+jest.mock("expo-router", () => ({ useCanGoBack: () => false, router: { back: jest.fn(), canGoBack: () => false, push: jest.fn() }, useFocusEffect: (fn: () => void) => require("react").useEffect(fn, [fn]) }));
 jest.mock("@/lib/supabase", () => ({ supabase: { rpc: (...args: unknown[]) => mockRpc(...args), functions: { invoke: (...args: unknown[]) => mockInvoke(...args) } } }));
 jest.mock("@/features/manuscripts/book-reader", () => ({ BookReader: (props: unknown) => { mockReader(props); return null; } }));
 

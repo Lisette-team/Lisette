@@ -5,7 +5,7 @@ import { ActivityIndicator, AppState, Modal, StyleSheet, Text, View } from "reac
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { BookReader } from "@/features/manuscripts/book-reader";
-import { WorkCover } from "@/features/manuscripts/work-cover";
+import { WorkCover } from "@/ui/work-cover";
 import { Banner } from "@/ui/banner";
 import { Button } from "@/ui/button";
 import { PageSection } from "@/ui/page-section";

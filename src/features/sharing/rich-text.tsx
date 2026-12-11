@@ -6,7 +6,7 @@ import { Linking, StyleSheet, Text, useWindowDimensions, View } from "react-nati
 import RenderHtml from "react-native-render-html";
 import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
 
-import { WorkCover } from "@/features/manuscripts/work-cover";
+import { WorkCover } from "@/ui/work-cover";
 import { supabase } from "@/lib/supabase";
 import { FrameOrnaments, FrameRule, framed } from "@/ui/frame-ornaments";
 import { Icon } from "@/ui/icon";

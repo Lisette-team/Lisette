@@ -13,6 +13,10 @@ let mockSupabase: FakeSupabase;
 type Permission = { granted: boolean; canAskAgain: boolean; status: string };
 let mockPermission: Permission | null;
 const mockRequestPermission = jest.fn();
+const mockCoverPicker = jest.fn();
+const mockPrepareCover = jest.fn();
+const mockCropCover = jest.fn();
+const mockUploadCover = jest.fn();
 let mockOnScan: ((result: { data: string; type: string }) => void) | undefined;
 let mockCameraProps: { barcodeScannerSettings?: { barcodeTypes?: string[] } } | undefined;
 
@@ -27,6 +31,10 @@ jest.mock("@/lib/supabase", () => ({
     return mockSupabase;
   },
 }));
+jest.mock("@/features/community/api", () => ({ ...jest.requireActual("@/features/community/api"), imageUrl: (path: string) => `https://example.test/${path}`, prepareImage: (...args: unknown[]) => mockPrepareCover(...args), cropImage: (...args: unknown[]) => mockCropCover(...args), uploadImage: (...args: unknown[]) => mockUploadCover(...args) }));
+jest.mock("expo-image-picker", () => ({ launchImageLibraryAsync: (...args: unknown[]) => mockCoverPicker(...args) }));
+jest.mock("@/features/manuscripts/api", () => ({ ...jest.requireActual("@/features/manuscripts/api"), renameWork: jest.fn() }));
+jest.mock("@/features/manuscripts/pdf-reader", () => ({ PdfReader: () => null }));
 jest.mock("@/ui/launch-video", () => ({ LaunchVideo: () => null }));
 // Phone layout unless a test switches to the wide (web/tablet) one.
 let mockWide = false;
@@ -48,6 +56,9 @@ jest.mock("expo-camera", () => ({
 // check what the screens send and show.
 jest.mock("@/features/library/api", () => ({
   ...jest.requireActual("@/features/library/api"),
+  getWorkConnections: jest.fn(),
+  updateWorkPage: jest.fn(),
+  setWorkCover: jest.fn(),
   myLibrary: jest.fn(),
   followedLibrary: jest.fn(),
   getBook: jest.fn(),
@@ -57,6 +68,7 @@ jest.mock("@/features/library/api", () => ({
   createWithIsbn: jest.fn(),
   saveBook: jest.fn(),
   setEntryPublic: jest.fn(),
+  setWorkVisibility: jest.fn(),
   setInspiration: jest.fn(),
   removeBook: jest.fn(),
 }));
@@ -92,6 +104,14 @@ beforeEach(() => {
   mockPermission = { granted: true, canAskAgain: true, status: "granted" };
   mockOnScan = undefined;
   mockWide = false;
+  api.getWorkConnections.mockResolvedValue(null);
+  api.updateWorkPage.mockResolvedValue(undefined);
+  api.setWorkCover.mockResolvedValue(undefined);
+  mockCoverPicker.mockResolvedValue({ canceled: false, assets: [{ uri: "file://picked.jpg", width: 600, height: 800 }] });
+  mockPrepareCover.mockResolvedValue({ uri: "file://prepared.jpg" });
+  mockCropCover.mockResolvedValue({ uri: "file://framed.jpg" });
+  mockUploadCover.mockResolvedValue("user-1/covers/photo.jpg");
+  jest.mocked(require("@/features/manuscripts/api").renameWork).mockResolvedValue(undefined);
   api.myLibrary.mockResolvedValue([]);
   api.followedLibrary.mockResolvedValue([]);
   api.getBook.mockResolvedValue(FOX);
@@ -100,6 +120,7 @@ beforeEach(() => {
   api.createWithIsbn.mockResolvedValue({ status: "created", workId: "w-new", isbnKept: true });
   api.saveBook.mockResolvedValue(undefined);
   api.setEntryPublic.mockResolvedValue(undefined);
+  api.setWorkVisibility.mockResolvedValue(undefined);
   api.setInspiration.mockResolvedValue(undefined);
   api.removeBook.mockResolvedValue(undefined);
 });
@@ -125,6 +146,181 @@ describe("library_is_private_and_scans_recover", () => {
     expect(screen.getByText("Your library is private. You choose which books appear on your profile.")).toBeOnTheScreen();
     expect(screen.getByText("Private")).toBeOnTheScreen();
     expect(screen.queryByText("On profile")).toBeNull();
+  });
+
+  test("the owner sees a framed book page with collapsible posts and events", async () => {
+    api.getWorkConnections.mockResolvedValue({ work: { id: "w1", title: "Test book", description: null, authorNames: [], publisherName: null, isPublished: false, visibility: "public", coverPath: null, isOwner: true, entry: null }, authors: [], publishers: [], events: [], excerpts: [], posts: [] });
+    await signedIn("/book/w1");
+    expect(await screen.findByText("Test book")).toBeOnTheScreen();
+    expect(screen.queryByText("In my library")).toBeNull();
+    expect(screen.queryByText("On Lisette")).toBeNull();
+    expect(screen.getAllByTestId("frame-star", { includeHiddenElements: true })).toHaveLength(2);
+    expect(screen.getByRole("button", { name: /Events/ })).toBeOnTheScreen();
+    expect(screen.queryByText("There are no events linked to this book yet.")).toBeNull();
+    await fireEvent.press(screen.getByRole("button", { name: /Events/ }));
+    expect(screen.getByText("There are no events linked to this book yet.")).toBeOnTheScreen();
+  });
+
+  test("editing stays in the header, can be discarded, and saves both changed fields", async () => {
+    api.getWorkConnections.mockResolvedValue({ work: { id: "w1", title: "Original title", description: "Original description", authorNames: [], publisherName: null, isPublished: false, visibility: "private", coverPath: null, isOwner: true, entry: null }, authors: [], publishers: [], events: [], posts: [] });
+    await signedIn("/book/w1");
+    await fireEvent.press(await screen.findByRole("button", { name: "Edit" }));
+    expect(screen.getAllByTestId("frame-star", { includeHiddenElements: true })).toHaveLength(2);
+    expect(screen.getByRole("button", { name: "Only me" })).toBeOnTheScreen();
+    await fireEvent.changeText(screen.getByLabelText("Title"), "Discarded title");
+    await fireEvent.changeText(screen.getByLabelText("Description"), "Discarded description");
+    await fireEvent.press(screen.getByRole("button", { name: "Discard" }));
+    expect(screen.getByText("Original title")).toBeOnTheScreen();
+    expect(screen.getByText("Original description")).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole("button", { name: "Edit" }));
+    expect(screen.getByLabelText("Title")).toHaveProp("value", "Original title");
+    expect(screen.getByLabelText("Description")).toHaveProp("value", "Original description");
+    await fireEvent.changeText(screen.getByLabelText("Title"), "New title");
+    await fireEvent.changeText(screen.getByLabelText("Description"), "New description");
+    await fireEvent.press(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(require("@/features/manuscripts/api").renameWork).toHaveBeenCalledWith("w1", "New title"));
+    expect(api.updateWorkPage).toHaveBeenCalledWith("w1", "New description");
+  });
+
+  test("a picked cover is framed under a cover-shaped outline, then previewed and saved with the page", async () => {
+    api.getWorkConnections.mockResolvedValue({ work: { id: "w1", title: "Original title", description: null, authorNames: [], publisherName: null, isPublished: false, visibility: "private", coverPath: null, isOwner: true, entry: null }, authors: [], publishers: [], events: [], posts: [] });
+    await signedIn("/book/w1");
+    await fireEvent.press(await screen.findByRole("button", { name: "Edit" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Change cover" }));
+    expect(await screen.findByTestId("crop-screen")).toBeOnTheScreen();
+    expect(screen.getByTestId("crop-cover-outline")).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole("button", { name: "Use this cover" }));
+    // The part inside the outline is what is kept: a 600 x 800 photo is cut to the cover's shape (1 : 1.36).
+    await waitFor(() => expect(mockCropCover).toHaveBeenCalledWith({ uri: "file://picked.jpg", width: 600, height: 800 }, { originX: 6, originY: 0, width: 588, height: 800 }));
+    expect(await screen.findByTestId("uploaded-work-cover", { includeHiddenElements: true })).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole("button", { name: "Discard" }));
+    expect(mockUploadCover).not.toHaveBeenCalled();
+    await fireEvent.press(screen.getByRole("button", { name: "Edit" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Change cover" }));
+    await fireEvent.press(await screen.findByRole("button", { name: "Use this cover" }));
+    await screen.findByTestId("uploaded-work-cover", { includeHiddenElements: true });
+    await fireEvent.press(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(api.setWorkCover).toHaveBeenCalledWith("w1", "user-1/covers/photo.jpg", null));
+  });
+
+  test("the title can be written over the cover in a colour from the set, and it saves with the cover", async () => {
+    api.getWorkConnections.mockResolvedValue({ work: { id: "w1", title: "Original title", description: null, authorNames: [], publisherName: null, isPublished: false, visibility: "private", coverPath: null, isOwner: true, entry: null }, authors: [], publishers: [], events: [], posts: [] });
+    await signedIn("/book/w1");
+    await fireEvent.press(await screen.findByRole("button", { name: "Edit" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Change cover" }));
+    await screen.findByTestId("crop-screen");
+    // No title over the image until one is asked for.
+    expect(screen.queryByTestId("crop-title")).toBeNull();
+    await fireEvent.press(screen.getByRole("button", { name: "Title colour 3" }));
+    expect(screen.getByTestId("crop-title")).toHaveTextContent("Original title");
+    await fireEvent.press(screen.getByRole("button", { name: "No title" }));
+    expect(screen.queryByTestId("crop-title")).toBeNull();
+    await fireEvent.press(screen.getByRole("button", { name: "Title colour 3" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Use this cover" }));
+    await screen.findByTestId("uploaded-work-cover", { includeHiddenElements: true });
+    await fireEvent.press(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(api.setWorkCover).toHaveBeenCalledWith("w1", "user-1/covers/photo.jpg", 2));
+  });
+
+  test("leaving the framing page changes nothing", async () => {
+    api.getWorkConnections.mockResolvedValue({ work: { id: "w1", title: "Original title", description: null, authorNames: [], publisherName: null, isPublished: false, visibility: "private", coverPath: null, isOwner: true, entry: null }, authors: [], publishers: [], events: [], posts: [] });
+    await signedIn("/book/w1");
+    await fireEvent.press(await screen.findByRole("button", { name: "Edit" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Change cover" }));
+    await fireEvent.press(await screen.findByRole("button", { name: "Cancel" }));
+    expect(screen.queryByTestId("crop-screen")).toBeNull();
+    expect(mockCropCover).not.toHaveBeenCalled();
+    expect(screen.queryByTestId("uploaded-work-cover", { includeHiddenElements: true })).toBeNull();
+  });
+
+  test("owner can make a private page public after seeing what becomes visible", async () => {
+    const work = { id: "w1", title: "Test book", description: null, authorNames: [], publisherName: null, isPublished: false, visibility: "private", coverPath: null, isOwner: true, entry: null };
+    api.getWorkConnections.mockResolvedValue({ work, authors: [], publishers: [], events: [], posts: [] });
+    await signedIn("/book/w1");
+    const visibility = await screen.findByRole("switch", { name: "Who sees it" });
+    expect(visibility.props.value).toBe(false);
+    expect(screen.getByText("If you make it public, others will see the title, description and cover, never the manuscript.")).toBeOnTheScreen();
+    expect(api.setWorkVisibility).not.toHaveBeenCalled();
+    await fireEvent(visibility, "valueChange", true);
+    await waitFor(() => expect(api.setWorkVisibility).toHaveBeenCalledWith("w1", "public"));
+  });
+
+  test("owner can make a public page private without another confirmation", async () => {
+    api.getWorkConnections.mockResolvedValue({ work: { id: "w1", title: "Test book", description: null, authorNames: [], publisherName: null, isPublished: true, visibility: "public", coverPath: null, isOwner: true, entry: null }, authors: [], publishers: [], events: [], posts: [] });
+    await signedIn("/book/w1");
+    const visibility = await screen.findByRole("switch", { name: "Who sees it" });
+    expect(visibility.props.value).toBe(true);
+    expect(screen.queryByText("If you make it public, others will see the title, description and cover, never the manuscript.")).toBeNull();
+    await fireEvent(visibility, "valueChange", false);
+    await waitFor(() => expect(api.setWorkVisibility).toHaveBeenCalledWith("w1", "private"));
+  });
+
+  test("the two options beside the switch can be tapped too, like on a post", async () => {
+    const work = { id: "w1", title: "Test book", description: null, authorNames: [], publisherName: null, isPublished: false, visibility: "private", coverPath: null, isOwner: true, entry: null };
+    api.getWorkConnections.mockResolvedValue({ work, authors: [], publishers: [], events: [], posts: [] });
+    await signedIn("/book/w1");
+    await fireEvent.press(await screen.findByRole("button", { name: "Everyone on Lisette" }));
+    await waitFor(() => expect(api.setWorkVisibility).toHaveBeenCalledWith("w1", "public"));
+  });
+
+  test("a non-owner does not see the visibility control", async () => {
+    api.getWorkConnections.mockResolvedValue({ work: { id: "w1", title: "Test book", description: null, authorNames: [], publisherName: null, isPublished: true, visibility: "public", coverPath: null, isOwner: false, entry: null }, authors: [], publishers: [], events: [], posts: [] });
+    await signedIn("/book/w1");
+    await screen.findByText("Test book");
+    expect(screen.queryByRole("switch", { name: "Who sees it" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Everyone on Lisette" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Only me" })).toBeNull();
+  });
+
+  test("a project still in progress is never described as published by a publisher", async () => {
+    const publishers = [{ id: "p1", name: "Editura Test", logoPath: null }];
+    api.getWorkConnections.mockResolvedValue({ work: { id: "w1", title: "Test book", description: null, authorNames: [], publisherName: null, isPublished: false, visibility: "public", coverPath: null, isOwner: true, entry: null }, authors: [], publishers, events: [], posts: [] });
+    await signedIn("/book/w1");
+    expect(await screen.findByText("Unpublished project")).toBeOnTheScreen();
+    expect(screen.queryByText(/Published by/)).toBeNull();
+  });
+
+  test("a published book names its publisher", async () => {
+    const publishers = [{ id: "p1", name: "Editura Test", logoPath: null }];
+    api.getWorkConnections.mockResolvedValue({ work: { id: "w1", title: "Test book", description: null, authorNames: [], publisherName: null, isPublished: true, visibility: "public", coverPath: null, isOwner: true, entry: null }, authors: [], publishers, events: [], posts: [] });
+    await signedIn("/book/w1");
+    expect(await screen.findByText("Published by Editura Test")).toBeOnTheScreen();
+  });
+
+  test("opening the add sheet waits for a shelf choice before saving", async () => {
+    api.getWorkConnections.mockResolvedValue({ work: { id: "w1", title: "Test book", description: null, authorNames: [], publisherName: null, isPublished: true, visibility: "public", coverPath: null, isOwner: false, entry: null }, authors: [], publishers: [], events: [], excerpts: [], posts: [] });
+    await signedIn("/book/w1");
+    await fireEvent.press(await screen.findByRole("button", { name: "Add to library" }));
+    expect(api.saveBook).not.toHaveBeenCalled();
+    await fireEvent.press(screen.getByRole("button", { name: "Save" }));
+    expect(api.saveBook).toHaveBeenCalledWith("w1", "to_read");
+  });
+
+  test("followed books use their uploaded cover", async () => {
+    api.followedLibrary.mockResolvedValue([{ accountId: "a", name: "Ana", workId: "w1", title: "A book", authorNames: [], shelf: "reading", updatedAt: "2026-01-01", coverPath: "a/covers/book.jpg" }]);
+    await signedIn("/library");
+    expect(await screen.findByTestId("uploaded-work-cover")).toBeOnTheScreen();
+  });
+
+  // The words on the screen, top to bottom.
+  const textsInOrder = (node: unknown): string[] => {
+    if (typeof node === "string") return [node];
+    if (Array.isArray(node)) return node.flatMap(textsInOrder);
+    return node && typeof node === "object" ? textsInOrder((node as { children?: unknown }).children ?? []) : [];
+  };
+  const positionOf = (text: string) => textsInOrder(screen.toJSON()).findIndex((words) => words.includes(text));
+
+  test("the shelves come first, then the scan card, and the note that the library is private comes last", async () => {
+    await signedIn("/library");
+    await screen.findByText("This shelf is empty");
+    const shelves = positionOf("To read");
+    const scan = positionOf("Point the camera at the ISBN barcode on the back of the book.");
+    const rows = positionOf("This shelf is empty");
+    const note = positionOf("Your library is private. You choose which books appear on your profile.");
+    expect(shelves).toBeGreaterThanOrEqual(0);
+    expect(scan).toBeGreaterThan(shelves);
+    expect(rows).toBeGreaterThan(scan);
+    expect(note).toBeGreaterThan(rows);
   });
 
   test("an empty shelf invites a scan or a manual add", async () => {

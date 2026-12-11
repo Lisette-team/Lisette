@@ -67,6 +67,39 @@ describe("language_persists_and_private_routes_redirect", () => {
     expect(app.getPathname()).toBe("/");
   });
 
+  test("the books on the sign-in shelf grow into the room left above the buttons, and no more", async () => {
+    mockDeviceStorage.set("lisette.locale", "ro");
+    await startApp("/sign-in");
+    const tallest = () => Math.max(...screen.getAllByTestId("spine", { includeHiddenElements: true }).map((spine) => Object.assign({}, ...[spine.props.style].flat(3).filter(Boolean)).height as number));
+    const room = (height: number) => fireEvent(screen.getByTestId("shelf-area", { includeHiddenElements: true }), "layout", { nativeEvent: { layout: { x: 0, y: 0, width: 320, height } } });
+
+    await room(120);
+    const short = tallest();
+    await room(330);
+    const long = tallest();
+    expect(long).toBeGreaterThan(short);
+    // The shelf (its top padding, the tallest book and the board) fits the room it was given, so the page does not scroll.
+    expect(24 + long + 14).toBeLessThanOrEqual(330);
+    expect(24 + short + 14).toBeLessThanOrEqual(120);
+  });
+
+  test("pressing 'I already have an account' opens sign-in with its back arrow already there", async () => {
+    mockDeviceStorage.set("lisette.locale", "ro");
+    await startApp("/");
+
+    await fireEvent.press(await screen.findByRole("button", { name: "Am deja un cont" }));
+    expect(await screen.findByLabelText("Email")).toBeOnTheScreen();
+    expect(screen.getByRole("button", { name: "Înapoi" })).toBeOnTheScreen();
+  });
+
+  test("the sign-in page ends with a shelf of books under the form", async () => {
+    mockDeviceStorage.set("lisette.locale", "ro");
+    await startApp("/sign-in");
+
+    expect(await screen.findByTestId("shelf-drawing", { includeHiddenElements: true })).toBeOnTheScreen();
+    expect(screen.queryByText("Aripi", { includeHiddenElements: true })).toBeNull();
+  });
+
   test("signing in loads the account's saved language", async () => {
     mockDeviceStorage.set("lisette.locale", "ro");
     mockSupabase.addVerifiedUser("reader@example.test", "correct-horse-1", "en");

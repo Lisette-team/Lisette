@@ -1,3 +1,4 @@
+import { WorkCover } from "@/ui/work-cover";
 import { Image } from "expo-image";
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { useCallback, useState } from "react";
@@ -21,7 +22,7 @@ import {
 } from "@/features/library/api";
 import { BetaInvitationsLink } from "@/features/beta/invitations";
 import { EntrySheet } from "@/features/library/entry-sheet";
-import { BookCover, Bookcase, PrivacyBanner, ShelfChips, ShelfDrawing, authorLine } from "@/features/library/parts";
+import { Bookcase, PrivacyBanner, ShelfChips, ShelfDrawing, authorLine } from "@/features/library/parts";
 import { Button } from "@/ui/button";
 import { Dialog } from "@/ui/dialog";
 import { Icon } from "@/ui/icon";
@@ -206,8 +207,6 @@ export default function Library() {
 
   const shelfContent = (
     <>
-      <ShelfChips value={shelf} onChange={setShelf} />
-
       {entries && onShelf.length === 0 ? (
         <View style={styles.empty}>
           <Image source={READING} style={styles.emptyArt} contentFit="contain" accessibilityIgnoresInvertColors />
@@ -232,7 +231,7 @@ export default function Library() {
                 }}
                 style={styles.row}
               >
-                <BookCover title={entry.title} width={46} />
+                <WorkCover title={entry.title} size={46} coverPath={entry.coverPath} />
                 <View style={styles.rowText}>
                   <Text style={styles.rowTitle} numberOfLines={2}>
                     {entry.title}
@@ -263,17 +262,8 @@ export default function Library() {
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.strip}>
         {followed.map((item) => (
           <View key={`${item.accountId}-${item.workId}`} style={styles.stripItem}>
-            <View style={styles.stripCover}>
-              <View style={styles.stripFrame}>
-                <Text style={styles.stripTitle} numberOfLines={3}>
-                  {item.title}
-                </Text>
-                <View style={styles.badge}>
-                  <Icon name="globe" color={colors.ink} size={16} />
-                  <Text style={styles.badgeLabel}>{t("library.publicBadge")}</Text>
-                </View>
-              </View>
-            </View>
+            <WorkCover title={item.title} size={140} coverPath={item.coverPath} titleColor={item.coverTitleColor} />
+            <Text style={styles.followedBadge}>{t("library.publicBadge")}</Text>
             <Text style={styles.muted} numberOfLines={2}>
               {t(
                 item.shelf === "read"
@@ -340,14 +330,16 @@ export default function Library() {
             </View>
           </View>
         ) : (
+          // The shelves first, then the scan card; the note that the library is private closes the page.
           <View style={styles.column}>
-            <PrivacyBanner />
+            <ShelfChips value={shelf} onChange={setShelf} />
             {addActions}
             {notices}
             <BetaInvitationsLink />
             {shelfContent}
             {readCard}
             {followedStrip}
+            <PrivacyBanner />
           </View>
         )}
       </ScrollView>
@@ -356,6 +348,7 @@ export default function Library() {
         entry={open}
         author={Boolean(session?.authorEnabled)}
         onClose={() => setOpen(null)}
+        onBookPage={(entry) => { setOpen(null); router.push(`/book/${entry.workId}`); }}
         error={sheetError}
         onShelf={(entry, next) =>
           runInSheet(() => saveBook(entry.workId, next), () => change(entry.workId, { shelf: next }))
@@ -470,26 +463,6 @@ const styles = StyleSheet.create({
   section: { fontFamily: fonts.heading, fontSize: 22, color: colors.ink },
   strip: { gap: space.md },
   stripItem: { width: 140, gap: space.sm },
-  stripCover: { height: 190, padding: 6, borderRadius: 4, backgroundColor: colors.burgundy },
-  stripFrame: {
-    flex: 1,
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingVertical: space.md,
-    paddingHorizontal: space.sm,
-    borderWidth: 1,
-    borderTopWidth: 3,
-    borderColor: colors.gold,
-  },
-  stripTitle: { fontFamily: fonts.heading, fontSize: 18, lineHeight: 22, color: colors.paper, textAlign: "center" },
-  badge: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 4,
-    paddingHorizontal: space.sm + 2,
-    paddingVertical: 4,
-    borderRadius: radius.pill,
-    backgroundColor: colors.surface,
-  },
-  badgeLabel: { fontFamily: fonts.ui, fontSize: 13, color: colors.ink },
+  followedBadge: { alignSelf: "flex-start", color: colors.inkMuted, fontFamily: fonts.ui, fontSize: 13 },
+
 });

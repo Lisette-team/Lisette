@@ -1,15 +1,37 @@
 import { fireEvent, render } from "@testing-library/react-native";
+import { Text } from "react-native";
 
 import { Banner } from "@/ui/banner";
+import { Button } from "@/ui/button";
 import { FilterPill } from "@/ui/filter-pill";
 import { ListRow } from "@/ui/list-row";
+import { PageSection } from "@/ui/page-section";
 import { Screen } from "@/ui/screen";
 import { Segmented } from "@/ui/segmented";
 import { Steps } from "@/ui/steps";
+import { colors, space } from "@/ui/theme";
 
 import { SafeArea } from "./helpers/safe-area";
 
 describe("ui kit", () => {
+  test("a secondary button has its own fill, so it stays visible over a profile backdrop", async () => {
+    const view = await render(<Button label="Setări" variant="secondary" onPress={() => {}} />);
+    expect(view.getByRole("button", { name: "Setări" })).toHaveStyle({ backgroundColor: colors.paper });
+  });
+
+  test("a section's action sits level with its title, not under it", async () => {
+    const view = await render(<PageSection title="Shelf" action={<Text>Edit</Text>} />);
+    expect(view.getByTestId("section-title-row")).toHaveStyle({ flexDirection: "row", alignItems: "center" });
+    expect(view.getByText("Edit")).toBeOnTheScreen();
+  });
+
+  test("a compact section opens closer to what is above it", async () => {
+    const view = await render(<><PageSection title="A" compact /><PageSection title="B" /></>);
+    const [compact, roomy] = view.getAllByTestId("page-section");
+    expect(compact).toHaveStyle({ marginTop: space.md });
+    expect(roomy).toHaveStyle({ marginTop: space.xxl });
+  });
+
   test("Segmented marks the chosen side and reports a change", async () => {
     const onChange = jest.fn();
     const view = await render(
@@ -90,6 +112,14 @@ describe("ui kit", () => {
 
     expect(view.getByText("Primește manuscrise acum.")).toBeOnTheScreen();
     expect(view.getByText("Pasul 2 din 4")).toBeOnTheScreen();
+  });
+
+  test("screen titles stay on one line and shrink to fit", async () => {
+    const view = await render(<Screen title="A very long manuscript title"><></></Screen>, { wrapper: SafeArea });
+    const title = view.getByRole("header", { name: "A very long manuscript title" });
+    expect(title.props.numberOfLines).toBe(1);
+    expect(title.props.adjustsFontSizeToFit).toBe(true);
+    expect(title.props.minimumFontScale).toBeGreaterThan(0);
   });
 
   test("a title header stays outside the scrolling content", async () => {

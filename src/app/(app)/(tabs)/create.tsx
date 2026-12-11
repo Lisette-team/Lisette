@@ -29,12 +29,16 @@ import { colors, fonts, radius, space } from "@/ui/theme";
 
 export default function Create() {
   const { t } = useTranslation();
+  const session = useSession();
   const params = useLocalSearchParams<{ mode?: string; workId?: string; submissionId?: string }>();
   const [mode, setMode] = useState<"post" | "fragment">(params.mode === "fragment" ? "fragment" : "post");
   const [lastParams, setLastParams] = useState(`${params.mode ?? ""}:${params.workId ?? ""}:${params.submissionId ?? ""}`);
   const currentParams = `${params.mode ?? ""}:${params.workId ?? ""}:${params.submissionId ?? ""}`;
   if (currentParams !== lastParams) { setLastParams(currentParams); if (params.mode === "fragment") setMode("fragment"); }
-  const switcher = <Segmented<"post" | "fragment"> value={mode} onChange={setMode} options={[{ value: "post", label: t("sharing.postTab") }, { value: "fragment", label: t("sharing.fragmentTab") }]} />;
+  // Fragments come from a writer's own work or a publication's books and received manuscripts: a reader only posts.
+  if (session?.kind !== "publisher" && !session?.authorEnabled) return <PostComposer switcher={null} />;
+  // "Event" opens no composer here: it sends the writer to the event editor, which finds the place itself, and the tab stays on what it showed.
+  const switcher = <Segmented<"post" | "fragment" | "event"> value={mode} onChange={(value) => (value === "event" ? router.push("/event/edit") : setMode(value))} options={[{ value: "post", label: t("sharing.postTab") }, { value: "fragment", label: t("sharing.fragmentTab") }, { value: "event", label: t("sharing.eventTab") }]} />;
   return mode === "fragment" ? <FragmentComposer switcher={switcher} workId={params.workId} submissionId={params.submissionId} /> : <PostComposer switcher={switcher} />;
 }
 

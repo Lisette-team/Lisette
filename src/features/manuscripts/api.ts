@@ -17,6 +17,9 @@ export type ManuscriptVersion = {
 export type Work = {
   id: string;
   title: string;
+  cover_path?: string | null;
+  cover_title_color?: number | null;
+  is_published?: boolean;
   is_starred: boolean;
   main_version_id: string | null;
   versions: (Pick<ManuscriptVersion, "id" | "label" | "page_count" | "uploaded_at"> & { sent: boolean })[];
@@ -33,7 +36,7 @@ export async function activateAuthor(): Promise<void> {
 export async function listWorks(userId: string): Promise<Work[]> {
   const { data, error } = await supabase
     .from("works")
-    .select("id, title, preferences:work_preferences(is_starred, main_version_id), versions:manuscript_versions(id, label, page_count, uploaded_at, submissions(id))")
+    .select("id, title, cover_path, cover_title_color, is_published, preferences:work_preferences(is_starred, main_version_id), versions:manuscript_versions(id, label, page_count, uploaded_at, submissions(id))")
     .eq("owner_id", userId)
     .order("created_at", { ascending: false })
     .order("uploaded_at", { referencedTable: "versions", ascending: false });

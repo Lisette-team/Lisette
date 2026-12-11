@@ -1,3 +1,4 @@
+import { WorkCover } from "@/ui/work-cover";
 import { useTranslation } from "react-i18next";
 import { Modal, Pressable, StyleSheet, Text, View } from "react-native";
 
@@ -7,7 +8,7 @@ import { colors, fonts, radius, space } from "@/ui/theme";
 import { Toggle } from "@/ui/toggle";
 
 import type { LibraryEntry, Shelf } from "./api";
-import { BookCover, ShelfChips, authorLine } from "./parts";
+import { ShelfChips, authorLine } from "./parts";
 
 type Props = {
   entry: LibraryEntry | null;
@@ -15,15 +16,17 @@ type Props = {
   // Shown inside the sheet when a change is refused; the switch keeps its saved value.
   error: string | null;
   onClose: () => void;
+  isNew?: boolean;
+  onAdd?: () => void;
+  onBookPage?: (entry: LibraryEntry) => void;
   onShelf: (entry: LibraryEntry, shelf: Shelf) => void;
   onPublic: (entry: LibraryEntry, value: boolean) => void;
   onInspiration: (entry: LibraryEntry, value: boolean) => void;
   onRemove: (entry: LibraryEntry) => void;
 };
 
-// The entry's own controls: shelf, public switch, inspiration (authors) and remove. The book page
-// itself comes in 04.2.
-export function EntrySheet({ entry, author, error, onClose, onShelf, onPublic, onInspiration, onRemove }: Props) {
+// The entry's controls, or shelf selection before adding a book.
+export function EntrySheet({ entry, author, error, onClose, isNew = false, onAdd, onBookPage, onShelf, onPublic, onInspiration, onRemove }: Props) {
   const { t } = useTranslation();
 
   return (
@@ -33,7 +36,7 @@ export function EntrySheet({ entry, author, error, onClose, onShelf, onPublic, o
         {entry ? (
           <View style={styles.sheet}>
             <View style={styles.book}>
-              <BookCover title={entry.title} width={52} />
+              <WorkCover title={entry.title} size={52} coverPath={entry.coverPath} />
               <View style={styles.bookText}>
                 <Text style={styles.title}>{entry.title}</Text>
                 {entry.authorNames.length ? <Text style={styles.muted}>{authorLine(entry.authorNames)}</Text> : null}
@@ -43,7 +46,7 @@ export function EntrySheet({ entry, author, error, onClose, onShelf, onPublic, o
             <Text style={styles.heading}>{t("library.shelfHeading")}</Text>
             <ShelfChips value={entry.shelf} onChange={(shelf) => onShelf(entry, shelf)} />
 
-            <View style={styles.switchRow}>
+            {!isNew ? <><View style={styles.switchRow}>
               <View style={styles.switchText}>
                 <Text style={styles.label}>{t("library.showOnProfile")}</Text>
                 <Text style={styles.muted}>
@@ -71,10 +74,13 @@ export function EntrySheet({ entry, author, error, onClose, onShelf, onPublic, o
               </View>
             ) : null}
 
+            </> : null}
+
             {error ? <ErrorText>{error}</ErrorText> : null}
 
             <View style={styles.actions}>
-              <Button label={t("library.remove")} variant="link" onPress={() => onRemove(entry)} />
+              {onBookPage ? <Button label={t("library.bookPage")} variant="secondary" onPress={() => onBookPage(entry)} /> : null}
+              {isNew && onAdd ? <Button label={t("library.bookSave")} onPress={onAdd} /> : <Button label={t("library.remove")} variant="link" onPress={() => onRemove(entry)} />}
               <Button label={t("common.close")} variant="secondary" onPress={onClose} />
             </View>
           </View>
