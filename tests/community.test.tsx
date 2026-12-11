@@ -106,12 +106,24 @@ describe("home feed", () => {
     expect(screen.queryByText("Linked book: Gurmandul")).toBeNull();
   });
 
+  test("a page share shows the book's current cover, with its title in the chosen colour, and the generated one when there is none", async () => {
+    const share = { body: "<p>p. 3–7</p>", shareKind: "beta_pages" as const, shareVersionId: "tv", pageStart: 3, pageEnd: 7, workId: "w", workTitle: "Gurmandul" };
+    api.feedPage.mockResolvedValue([post({ ...share, coverPath: "ana/covers/new.jpg", coverTitleColor: 2 }), post({ ...share, id: "p2", shareVersionId: "tv2" })]);
+    await signedIn("/home");
+
+    await screen.findAllByRole("button", { name: "Read pages: Gurmandul, Pages 3–7" });
+    // One card has an uploaded cover, with the title written over it; the other keeps the generated one.
+    expect(screen.getAllByTestId("uploaded-work-cover", { includeHiddenElements: true })).toHaveLength(1);
+    expect(screen.getAllByText("Gurmandul", { includeHiddenElements: true }).length).toBeGreaterThan(1);
+  });
+
   test("suggests following people when the feed is empty", async () => {
     await signedIn("/home");
 
     expect(await screen.findByText("All quiet on the shelf for now")).toBeOnTheScreen();
     expect(screen.getByRole("button", { name: "Discover accounts" })).toBeOnTheScreen();
   });
+
 });
 
 describe("feed reactions", () => {
@@ -183,6 +195,19 @@ describe("post composer", () => {
 
     await waitFor(() => expect(app.getPathname()).toBe("/post/new-post"));
     expect(api.createPost).toHaveBeenCalledWith(ME, { body: "Salut", images: [], workId: null });
+  });
+
+  test("a reader only posts: no Fragment tab, so no talk of manuscripts", async () => {
+    await signedIn("/create");
+
+    expect(await screen.findByLabelText("What do you want to say?")).toBeOnTheScreen();
+    expect(screen.queryByRole("tab", { name: "Fragment" })).toBeNull();
+  });
+
+  test("a reader sent to the fragment composer gets the post composer", async () => {
+    await signedIn("/create?mode=fragment");
+
+    expect(await screen.findByLabelText("What do you want to say?")).toBeOnTheScreen();
   });
 
   test("links the work the poster picks", async () => {

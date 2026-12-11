@@ -12,7 +12,7 @@ import { Toggle } from "@/ui/toggle";
 import { ErrorText, Screen, TopBar } from "@/ui/screen";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Icon, type IconName } from "@/ui/icon";
-import { WorkCover } from "@/features/manuscripts/work-cover";
+import { WorkCover } from "@/ui/work-cover";
 import { coverColumns } from "./formatting";
 import { RichEditor } from "./rich-editor";
 import { ImageTiles } from "@/features/community/image-tiles";

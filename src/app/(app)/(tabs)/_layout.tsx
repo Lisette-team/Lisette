@@ -22,15 +22,16 @@ export default function TabsLayout() {
   const wide = useWide();
   const hidden =
     session?.kind === "publisher"
-      ? ["library", "manuscripts", "profile"]
+      ? ["library", "manuscripts", "profile", "discover"]
       : session?.authorEnabled
-        ? ["calls", "profile", "submissions"]
-        : ["calls", "manuscripts", "submissions"];
+        ? ["calls", "profile", "submissions", "authors"]
+        : ["calls", "manuscripts", "submissions", "authors"];
 
   return (
     <InTabsContext.Provider value>
     <Tabs screenOptions={{ headerShown: false }} tabBar={(props) => (wide ? null : <TabBar {...props} hidden={hidden} />)}>
       <Tabs.Screen name="home" options={{ title: t("nav.home"), tabBarIcon: icon("home") }} />
+      <Tabs.Screen name="authors" options={{ title: t("library.authorsTab"), tabBarIcon: icon("users") }} />
       <Tabs.Screen name="discover" options={{ title: t("nav.discover"), tabBarIcon: icon("compass") }} />
       <Tabs.Screen name="create" options={{ title: t("nav.create") }} />
       <Tabs.Screen name="library" options={{ title: t("nav.library"), tabBarIcon: icon("library") }} />

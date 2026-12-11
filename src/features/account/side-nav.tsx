@@ -11,10 +11,11 @@ import { colors, fonts } from "@/ui/theme";
 
 import { useSession } from "./session";
 
-type Item = { name: string; href: "/home" | "/discover" | "/library" | "/manuscripts" | "/calls" | "/profile" | "/submissions"; icon: IconName };
+type Item = { name: string; href: "/home" | "/discover" | "/library" | "/manuscripts" | "/calls" | "/profile" | "/submissions" | "/authors"; icon: IconName };
 
 const ITEMS: Item[] = [
   { name: "home", href: "/home", icon: "home" },
+  { name: "authors", href: "/authors", icon: "users" },
   { name: "discover", href: "/discover", icon: "compass" },
   { name: "library", href: "/library", icon: "library" },
   { name: "manuscripts", href: "/manuscripts", icon: "manuscript" },
@@ -27,6 +28,7 @@ const ITEMS: Item[] = [
 // belongs to none, so nothing is highlighted there.
 const SECTION: Record<string, string> = {
   book: "library",
+  "publisher-author": "authors",
   post: "home",
   reader: "manuscripts",
   call: "calls",
@@ -75,8 +77,8 @@ export function SideNav() {
   const first = pathname.split("/").filter(Boolean)[0] ?? "home";
   const current = SECTION[first] ?? first;
   const items = ITEMS.filter((item) => {
-    if (session?.kind === "publisher") return item.name !== "library" && item.name !== "manuscripts" && item.name !== "profile";
-    return item.name !== "calls" && item.name !== "submissions" && (item.name !== "manuscripts" || session?.authorEnabled);
+    if (session?.kind === "publisher") return item.name !== "library" && item.name !== "manuscripts" && item.name !== "profile" && item.name !== "discover";
+    return item.name !== "authors" && item.name !== "calls" && item.name !== "submissions" && (item.name !== "manuscripts" || session?.authorEnabled);
   });
 
   return (
@@ -97,13 +99,13 @@ export function SideNav() {
             <Pressable
               key={item.name}
               accessibilityRole="tab"
-              accessibilityLabel={t(`nav.${item.name}`)}
+              accessibilityLabel={t(item.name === "authors" ? "library.authorsTab" : `nav.${item.name}`)}
               accessibilityState={{ selected: focused }}
               onPress={() => router.navigate(item.href)}
               style={({ pressed }) => [styles.item, pressed && styles.pressed]}
             >
               <Icon name={item.icon} color={tint} size={20} />
-              <Text style={[styles.label, { color: tint }]}>{t(`nav.${item.name}`)}</Text>
+              <Text style={[styles.label, { color: tint }]}>{t(item.name === "authors" ? "library.authorsTab" : `nav.${item.name}`)}</Text>
               {focused ? (
                 <Svg width={28} height={28} viewBox="0 0 28 28" pointerEvents="none">
                   {SPARKLES.map((sparkle) => (

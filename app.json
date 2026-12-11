@@ -49,6 +49,12 @@
           "cameraPermission": "Lisette uses the camera to scan the barcode of a book.",
           "recordAudioAndroid": false
         }
+      ],
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Lisette uses your location only when you ask, to show the map around you."
+        }
       ]
     ]
   }

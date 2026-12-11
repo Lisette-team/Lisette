@@ -28,26 +28,14 @@ Stack (approved 2026-10-21): React Native + Expo (Expo Router, React Native Web)
 
 ## Tasks
 
-Done and merged: 01.1–01.3 accounts, roles, works, events log; 02.1 PDF upload and reader; 02.2 calls, catalogue, submissions; manuscripts screens (stars, main version, deletion); 03.3 posts, reactions, comments, follows; 04.1 library and ISBN scan.
+Done and merged: 01.1–01.3 accounts, roles, works, events log; 02.1 PDF upload and reader; 02.2 calls, catalogue, submissions; 02.3 review and withdrawal; 03.1 approvals, quotes, page shares, rich text; manuscripts screens (stars, main version, deletion); 03.2 profiles and portfolio; 03.3 posts, reactions, comments, follows; 03.4 beta-readers; 04.1 library and ISBN scan.
 
-### First: merge the current branch (blocks everything below)
-
-**M0. Merge `task/02-apeluri_catalog_inscrieri`** (02.3 review and withdrawal, 03.1 approvals, quotes, page shares, rich text). Manual checks in Expo Go, recorded in `docs/technical/02-manuscripts-pdf-validation.md`:
-- manuscripts: upload a manuscript and a second version; star it; send with and without a main version; delete an unsent version; try to delete a sent one; open Submissions;
-- review: Unopened/Opened marker for the publication, the author sees only "opened"; opening does not change status; on hold reads but does not download; selection requires an evaluation; evaluation edits; rejection; withdrawal with its confirmation copy; two independent submissions to two publications;
-- sharing: author requests approval, revises and publishes after approval; publication approves or refuses and requests a manuscript quote that the author decides; PDF text and page selection on Android; the earlier published version stays visible during revision;
-- phone and tablet widths, both languages.
-
-Then run every command under "Commands", commit, open the PR and merge.
-
-### In parallel, once M0 is merged
+### In parallel
 
 None of these depends on another. "Touches" lists what is shared with other tasks.
 
 | Task | Scope | Spec | Touches |
 |---|---|---|---|
-| 03.2 Profiles and portfolio | S-10–S-13, S-15; profile editing, follow and block buttons | [03](2026-10-17-lisette-03-community.md) | profile tab, catalogue link to S-13 |
-| 03.4 Beta-readers | S-58, S-59, `beta_read` gateway purpose | [03](2026-10-17-lisette-03-community.md) | `manuscript-file` gateway |
 | 03.5 Reading patterns | consent, excerpt reader S-53, heatmap S-57, motion and noise sensors | [03](2026-10-17-lisette-03-community.md) | `settings.tsx` |
 | 04.2 Book page | S-54, S-63 | [04](2026-10-17-lisette-04-library.md) | creates `get_work_connections` |
 | 04.3 Reviews and ratings | S-64; place it on the book page once 04.2 is merged | [04](2026-10-17-lisette-04-library.md) | book page (last step) |
@@ -58,6 +46,8 @@ None of these depends on another. "Touches" lists what is shared with other task
 | G2 Publication onboarding | pending-approval notice, S-14 publication settings, S-90 admin approval (web, restricted); the functions exist | requirements "Account Roles", "Public Publisher Profile" | – |
 | G3 Editor on web | the rich text editor of the composer does not run on web (AC-22) | screens S-51 | `src/features/sharing/` |
 | G4 Builds | EAS development profile and release APK installed on phone and tablet | 06.4 | `eas.json`, `app.json` |
+
+For 05.1: publisher accounts no longer have the Discover tab; the map needs a place for them.
 
 ### After their dependencies
 
@@ -92,9 +82,9 @@ Criteria AC-01 to AC-27 are listed in `docs/product/requirements.md`.
 | Criteria | Task |
 |---|---|
 | AC-01–03 language, roles, publisher approval | done (01), G2 |
-| AC-04–09, AC-27 PDF versions, submissions, evaluation, access, opened marker | done (02), M0 |
-| AC-10–14, AC-16 approvals, visibility, reactions, work links, associations | M0, 03.2 |
-| AC-23 reading patterns; AC-24 audiences and beta | 03.5, 03.4 |
+| AC-04–09, AC-27 PDF versions, submissions, evaluation, access, opened marker | done (02, 02.3) |
+| AC-10–14, AC-16 approvals, visibility, reactions, work links, associations | done (03.1, 03.2) |
+| AC-23 reading patterns; AC-24 audiences and beta | 03.5, done (03.4) |
 | AC-15 library and book connections; AC-25 reviews | 04.2, 04.3, 05.1b |
 | AC-17–19 events, unlocks, collection | 05.1, 05.2 |
 | AC-20–21 notifications, moderation; AC-26 follower notices | 06.1, 06.2 |

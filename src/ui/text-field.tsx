@@ -1,21 +1,41 @@
-import type { Ref } from "react";
-import { StyleSheet, Text, TextInput, View, type TextInputInstance, type TextInputProps } from "react-native";
+import { useState, type Ref } from "react";
+import { useTranslation } from "react-i18next";
+import { Pressable, StyleSheet, Text, TextInput, View, type TextInputInstance, type TextInputProps } from "react-native";
 
+import { Icon } from "./icon";
 import { colors, fonts, radius, space } from "./theme";
 
 type Props = Omit<TextInputProps, "style"> & { label: string; hint?: string; inputRef?: Ref<TextInputInstance> };
 
 export function TextField({ label, hint, inputRef, ...inputProps }: Props) {
+  const { t } = useTranslation();
+  // A password field gets an eye that shows the letters while they are being typed, and hides them again.
+  const isPassword = inputProps.secureTextEntry === true;
+  const [shown, setShown] = useState(false);
   return (
     <View style={styles.wrapper}>
       <Text style={styles.label}>{label}</Text>
-      <TextInput
-        ref={inputRef}
-        accessibilityLabel={label}
-        placeholderTextColor={colors.inkMuted}
-        style={[styles.input, inputProps.multiline && styles.multiline]}
-        {...inputProps}
-      />
+      <View>
+        <TextInput
+          ref={inputRef}
+          accessibilityLabel={label}
+          placeholderTextColor={colors.inkMuted}
+          style={[styles.input, inputProps.multiline && styles.multiline, isPassword && styles.withEye]}
+          {...inputProps}
+          secureTextEntry={isPassword && !shown}
+        />
+        {isPassword ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={t(shown ? "auth.hidePassword" : "auth.showPassword")}
+            hitSlop={4}
+            onPress={() => setShown(!shown)}
+            style={styles.eye}
+          >
+            <Icon name={shown ? "eyeOff" : "eye"} color={colors.inkMuted} size={22} />
+          </Pressable>
+        ) : null}
+      </View>
       {hint ? <Text style={styles.hint}>{hint}</Text> : null}
     </View>
   );
@@ -39,6 +59,8 @@ const styles = StyleSheet.create({
     fontSize: 17,
     color: colors.ink,
   },
+  withEye: { paddingRight: 52 },
+  eye: { position: "absolute", right: 0, top: 0, width: 52, height: 52, alignItems: "center", justifyContent: "center" },
   // Several lines: taller, text from the top.
   multiline: { minHeight: 120, paddingVertical: space.md, textAlignVertical: "top" },
   hint: { fontFamily: fonts.ui, fontSize: 14, color: colors.inkMuted },

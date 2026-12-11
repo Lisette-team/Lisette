@@ -11,4 +11,10 @@
 - Do not reopen settled brand decisions or treat a candidate feature list as a finalized MVP. Flag a material conflict with an approved decision briefly, then follow the user's latest explicit instruction.
 - Do not claim planned features, publisher partnerships, security guarantees or outcomes already exist. Verifying an upload or device credential is not proof of authorship.
 - When an approved decision changes, update its canonical reference and affected guides together and keep `brand/brand.yaml` consistent. Functional decisions go in `docs/product/requirements.md`; brand identity stays in `brand/`.
-- Expo / React Native work: use the `expo` plugin skills, starting with `expo:expo-overview`. Write tests first (`superpowers:test-driven-development`). Native-only modules use an EAS development build, never a local Android SDK.
+- Expo / React Native work: follow the patterns already in `src/`. Load an `expo:` skill only for what the code does not show yet (a new native package, EAS, config plugins, an SDK upgrade). Native-only modules use an EAS development build, never a local Android SDK.
+
+## Quality and context
+- Write the failing test first, then the code. Fix bugs at the root cause after reproducing them in a test.
+- Before saying work is done, run the affected tests, `npm run typecheck` and `npm run lint`, and report the real output.
+- Find code with grep, then read only the line ranges you need; do not reread a file already read in this session.
+- Use subagents only when the user asks for them.

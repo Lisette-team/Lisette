@@ -65,6 +65,11 @@ jest.mock("@/features/calls/api", () => ({
   listGenres: jest.fn(async () => [{ id: "g-novel", code: "novel", name_ro: "Roman", name_en: "Novel" }]),
 }));
 
+jest.mock("@/features/community/api", () => ({
+  ...jest.requireActual("@/features/community/api"),
+  feedPage: jest.fn(async () => []),
+}));
+
 const api = jest.requireMock("@/features/submissions/catalogue-api");
 
 beforeEach(async () => {
@@ -72,7 +77,10 @@ beforeEach(async () => {
   mockDeviceStorage.clear();
   mockDeviceStorage.set("lisette.locale", "en");
   mockSupabase = createFakeSupabase();
-  const user = mockSupabase.addVerifiedUser("reader@example.test", "correct-horse-1", "en");
+  // A writer: in Discover only writers browse the catalogue, from the Publications and Calls pills
+  // (readers: tests/search.test.tsx).
+  const user = mockSupabase.addVerifiedUser("writer@example.test", "correct-horse-1", "en");
+  user.authorEnabled = true;
   mockSupabase.signInAs(user.email);
   await renderRouter("./src/app", { initialUrl: "/discover" });
 });
@@ -80,16 +88,18 @@ beforeEach(async () => {
 const filtersOf = (mock: jest.Mock) => mock.mock.calls.at(-1)[0];
 
 describe("catalogue", () => {
-  test("Discover opens on Publications, with each publication's genres", async () => {
+  test("Discover's Publications pill lists publications, with each one's genres", async () => {
+    await fireEvent.press(await screen.findByRole("button", { name: "Publications" }));
     expect(await screen.findByText("Publicăm proză contemporană.")).toBeOnTheScreen();
     expect(await screen.findByText("2 open calls")).toBeOnTheScreen();
     expect(screen.getByText("Novel")).toBeOnTheScreen();
     expect(screen.getByText("Romanian")).toBeOnTheScreen();
-    expect(screen.getByRole("tab", { name: "Publications", selected: true })).toBeOnTheScreen();
+    // Discover's pills stand in for the catalogue's own tabs.
+    expect(screen.queryByRole("tab", { name: "Publications" })).toBeNull();
   });
 
   test("Open calls keeps the server's order and says when a call takes any genre", async () => {
-    await fireEvent.press(await screen.findByRole("tab", { name: "Open calls" }));
+    await fireEvent.press(await screen.findByRole("button", { name: "Calls" }));
 
     const titles = await screen.findAllByText(/Concurs de debut|Manuscrise de roman/);
     expect(titles.map((node) => node.props.children)).toEqual(["Concurs de debut", "Manuscrise de roman"]);
@@ -98,14 +108,14 @@ describe("catalogue", () => {
   });
 
   test("a call opens its own page", async () => {
-    await fireEvent.press(await screen.findByRole("tab", { name: "Open calls" }));
+    await fireEvent.press(await screen.findByRole("button", { name: "Calls" }));
     await fireEvent.press(await screen.findByRole("button", { name: /^Concurs de debut/ }));
 
     expect(screen).toHavePathname("/open-call/c1");
   });
 
   test("filters are compact pills; choosing in a pill's sheet asks again with that filter", async () => {
-    await fireEvent.press(await screen.findByRole("tab", { name: "Open calls" }));
+    await fireEvent.press(await screen.findByRole("button", { name: "Calls" }));
     expect(screen.queryByRole("radio", { name: "English" })).toBeNull();
     await fireEvent.press(screen.getByRole("button", { name: "Language" }));
     await fireEvent.press(screen.getByRole("radio", { name: "English" }));
@@ -115,13 +125,14 @@ describe("catalogue", () => {
   });
 
   test("a publication opens its profile", async () => {
+    await fireEvent.press(await screen.findByRole("button", { name: "Publications" }));
     await fireEvent.press(await screen.findByRole("button", { name: /^Editura Pagina Albă/ }));
 
     await waitFor(() => expect(screen).toHavePathname("/account/pub-1"));
   });
 
-  test("a reader browses without checkboxes", async () => {
-    await fireEvent.press(await screen.findByRole("tab", { name: "Open calls" }));
+  test("browsing from Discover shows no checkboxes", async () => {
+    await fireEvent.press(await screen.findByRole("button", { name: "Calls" }));
     await screen.findByText("Concurs de debut");
 
     expect(screen.queryAllByRole("checkbox")).toHaveLength(0);

@@ -17,6 +17,12 @@ export function hash(id: string) {
   return value;
 }
 
+// The picture an account without a photo shows, and the tint behind it.
+export function defaultAvatar(id: string) {
+  const value = hash(id);
+  return { source: VARIANTS[value % VARIANTS.length], tint: tints[value % tints.length] };
+}
+
 export function Avatar({ id, size = 44, uri }: { id: string; size?: number; uri?: string | null }) {
   const value = hash(id);
   if (uri) {

@@ -27,6 +27,10 @@ export type PostCard = {
   pageEnd?: number | null;
   workId: string | null;
   workTitle: string | null;
+  // The book's cover as it is now, read when the card is drawn (so a changed cover shows in older posts too).
+  coverPath?: string | null;
+  coverTitleColor?: number | null;
+  workPageVisible?: boolean;
   images: string[];
   reactions: Partial<Record<ReactionKind, number>>;
   myReaction: ReactionKind | null;
@@ -67,11 +71,21 @@ export const MAX_IMAGES = 1;
 const BUCKET = "public-media";
 export const FEED_PAGE_SIZE = 20;
 
-export async function feedPage(after?: Pick<PostCard, "createdAt" | "id">): Promise<PostCard[]> {
+// Home: the accounts the person follows. Discover: everyone, optionally only posts containing `query`.
+// Newest first either way, no ranking.
+export type FeedScope = "following" | "everyone";
+
+export async function feedPage(
+  after?: Pick<PostCard, "createdAt" | "id">,
+  scope: FeedScope = "following",
+  query?: string,
+): Promise<PostCard[]> {
   const { data, error } = await supabase.rpc("feed_page", {
     before_at: after?.createdAt ?? null,
     before_id: after?.id ?? null,
     page_size: FEED_PAGE_SIZE,
+    scope,
+    query: query ?? null,
   });
   if (error) throw error;
   return (data ?? []) as PostCard[];
@@ -113,6 +127,17 @@ export async function prepareImage(asset: ImagePickerAsset): Promise<PreparedIma
       ? [{ resize: asset.width >= asset.height ? { width: MAX_IMAGE_SIDE } : { height: MAX_IMAGE_SIDE } }]
       : [];
   const result = await manipulateAsync(asset.uri, resize, { compress: 0.8, format: SaveFormat.JPEG });
+  return { uri: result.uri };
+}
+
+// A profile photo: the square the person positioned under the circle, cut from the original and scaled down.
+const AVATAR_SIDE = 800;
+export async function cropImage(asset: ImagePickerAsset, region: { originX: number; originY: number; width: number; height: number }): Promise<PreparedImage> {
+  const result = await manipulateAsync(
+    asset.uri,
+    [{ crop: region }, ...(region.width > AVATAR_SIDE ? [{ resize: { width: AVATAR_SIDE } }] : [])],
+    { compress: 0.8, format: SaveFormat.JPEG },
+  );
   return { uri: result.uri };
 }
 

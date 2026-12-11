@@ -1,4 +1,4 @@
-import { router } from "expo-router";
+import { router, useCanGoBack } from "expo-router";
 import { createContext, useContext, type ReactNode, type Ref } from "react";
 import {
   KeyboardAvoidingView,
@@ -28,30 +28,24 @@ type Props = {
   scrollRef?: Ref<ScrollViewInstance>;
   // Pin actions for lists and multi-step flows that do not open the keyboard.
   pinFooter?: boolean;
+  // A drawing that fills the screen behind the content, under the top bar.
+  behind?: ReactNode;
 };
 
 // Set around the tab navigator: its tab bar already pads the bottom inset, so tab screens skip it.
 export const InTabsContext = createContext(false);
 
-export function Screen({ title, backLabel, action, children, footer, scrollRef, pinFooter = false }: Props) {
+export function Screen({ title, backLabel, action, children, footer, scrollRef, pinFooter = false, behind }: Props) {
   const inTabs = useContext(InTabsContext);
   return (
     <SafeAreaView style={styles.safeArea} edges={inTabs ? ["top", "left", "right"] : undefined}>
       {/* Android draws edge to edge, so the window no longer shrinks for the keyboard: make room here. */}
       <KeyboardAvoidingView style={styles.fill} behavior={Platform.OS === "web" ? undefined : "padding"}>
+        {behind}
         {title ? (
           <TopBar>
-            {backLabel && router.canGoBack() ? (
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={backLabel}
-                hitSlop={12}
-                onPress={() => router.back()}
-              >
-                <Icon name="arrowLeft" color={colors.ink} size={28} />
-              </Pressable>
-            ) : null}
-            <Text accessibilityRole="header" style={titleStyle}>{title}</Text>
+            {backLabel ? <BackArrow label={backLabel} /> : null}
+            <Text accessibilityRole="header" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={titleStyle}>{title}</Text>
             {action}
           </TopBar>
         ) : null}
@@ -72,6 +66,17 @@ export function Screen({ title, backLabel, action, children, footer, scrollRef, 
   );
 }
 
+// Its own component so that it follows the navigation history: reading `router.canGoBack()` while a page renders
+// missed a page just opened, and the arrow only appeared once something else redrew the page.
+function BackArrow({ label }: { label: string }) {
+  if (!useCanGoBack()) return null;
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={label} hitSlop={12} onPress={() => router.back()}>
+      <Icon name="arrowLeft" color={colors.ink} size={28} />
+    </Pressable>
+  );
+}
+
 export function TopBar({ children }: { children: ReactNode }) {
   return (
     <View testID="screen-header" style={styles.topBar}>
@@ -80,7 +85,7 @@ export function TopBar({ children }: { children: ReactNode }) {
   );
 }
 
-export const titleStyle = { flex: 1, fontFamily: fonts.heading, fontSize: 28, color: colors.ink } as const;
+export const titleStyle = { flex: 1, minWidth: 0, fontFamily: fonts.heading, fontSize: 28, color: colors.ink } as const;
 
 export function ErrorText({ children }: { children: ReactNode }) {
   return (
