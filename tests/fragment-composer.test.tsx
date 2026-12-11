@@ -13,7 +13,7 @@ jest.mock("@/features/manuscripts/pdf-reader", () => ({ PdfReader: ({ onMessage,
  return React.createElement(Pressable, { accessibilityRole: "button", accessibilityLabel: "Use selection", onPress: () => onMessage({ type: "selection", text: `page ${mockReaderPage} text`, page: mockReaderPage }) }, React.createElement(Text, null, "Use selection"));
 } }));
 jest.mock("@/features/account/session", () => ({ useSession: () => ({ userId: "u" }) }));
-jest.mock("expo-router", () => ({ router: { canGoBack: () => false, push: jest.fn(), back: jest.fn(), replace: jest.fn() }, useFocusEffect: (fn: () => void) => require("react").useEffect(fn, [fn]) }));
+jest.mock("expo-router", () => ({ useCanGoBack: () => false, router: { canGoBack: () => false, push: jest.fn(), back: jest.fn(), replace: jest.fn() }, useFocusEffect: (fn: () => void) => require("react").useEffect(fn, [fn]) }));
 jest.mock("@/lib/supabase", () => ({ supabase: { rpc: async () => ({ data: { works: mockNoWorks ? [] : [{ id: "w", title: "My manuscript", source: "own_work", submissionId: null, versions: [{ id: "v", label: "First", pages: 5 }], restrictions: mockRestrictions }], requests: [] }, error: null }), functions: { invoke: (...args: unknown[]) => mockInvoke(...args) } } }));
 beforeAll(() => i18n.changeLanguage("en"));
 beforeEach(() => { mockReaderPage = 1; mockRestrictions = []; mockNoWorks = false; mockInvoke.mockReset().mockResolvedValue({ data: { id: "e" }, error: null }); });

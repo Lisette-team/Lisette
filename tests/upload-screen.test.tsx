@@ -6,7 +6,7 @@ const mockPush = jest.fn();
 const mockReplace = jest.fn();
 const mockConfirm = jest.fn();
 let mockWorkId: string | undefined;
-jest.mock("expo-router", () => ({ router: { push: mockPush, replace: mockReplace, back: jest.fn(), canGoBack: () => false }, useLocalSearchParams: () => ({ workId: mockWorkId }) }));
+jest.mock("expo-router", () => ({ useCanGoBack: () => false, router: { push: mockPush, replace: mockReplace, back: jest.fn(), canGoBack: () => false }, useLocalSearchParams: () => ({ workId: mockWorkId }) }));
 jest.mock("@/features/account/session", () => ({ useSession: () => ({ userId: "user", authorEnabled: true }) }));
 jest.mock("@/features/manuscripts/api");
 jest.mock("@/features/manuscripts/device-auth", () => ({ confirmPrivateAction: () => mockConfirm() }));

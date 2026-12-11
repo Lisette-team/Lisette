@@ -76,6 +76,7 @@ jest.mock("@/features/submissions/api", () => ({
     callIds.map((id) => ({ call_id: id, reason: null, submission_id: null })),
   ),
   getContact: jest.fn(async () => ({ contact_email: "ana@example.test", phone: "+40712345678" })),
+  saveContact: jest.fn(async (_userId: string, patch: { contact_email?: string; phone?: string }) => ({ contact_email: "ana@example.test", phone: "+40712345678", ...patch })),
 }));
 jest.mock("@/features/submissions/batch", () => ({
   ...jest.requireActual("@/features/submissions/batch"),
@@ -146,6 +147,57 @@ describe("submit_flow", () => {
 
     expect(screen.getByText("Add a phone number to your contact details before sending.")).toBeOnTheScreen();
     expect(screen.queryByRole("button", { name: /^Send to/ })).toBeNull();
+  });
+
+  test("the contact details are a mail row and a phone row, each with a pencil to change it", async () => {
+    await toReview();
+
+    expect(screen.getByText("ana@example.test")).toBeOnTheScreen();
+    expect(screen.getByText("+40712345678")).toBeOnTheScreen();
+    expect(screen.getByRole("button", { name: "Edit email" })).toBeOnTheScreen();
+    expect(screen.getByRole("button", { name: "Edit phone number" })).toBeOnTheScreen();
+    expect(screen.getByTestId("contact-mail-icon")).toBeOnTheScreen();
+    expect(screen.getByTestId("contact-phone-icon")).toBeOnTheScreen();
+  });
+
+  test("without a phone number the phone row opens for typing, and saving a good one unlocks sending", async () => {
+    api.getContact.mockResolvedValueOnce({ contact_email: "ana@example.test", phone: null });
+    await toReview();
+    await tickEverything();
+    expect(screen.queryByRole("button", { name: /^Send to/ })).toBeNull();
+
+    // A Romanian mobile number written the usual way is stored in the international form the server wants.
+    await fireEvent.changeText(screen.getByLabelText("Phone number"), "0712 345 678");
+    await fireEvent.press(screen.getByRole("button", { name: "Save phone number" }));
+
+    await waitFor(() => expect(api.saveContact).toHaveBeenCalledWith(expect.any(String), { phone: "+40712345678" }));
+    expect(await screen.findByRole("button", { name: "Send to 2 publications" })).toBeOnTheScreen();
+    expect(screen.queryByText("Add a phone number to your contact details before sending.")).toBeNull();
+  });
+
+  test("a number that cannot be right is refused with a note, and nothing is saved", async () => {
+    api.getContact.mockResolvedValueOnce({ contact_email: "ana@example.test", phone: null });
+    await toReview();
+
+    await fireEvent.changeText(screen.getByLabelText("Phone number"), "123");
+    await fireEvent.press(screen.getByRole("button", { name: "Save phone number" }));
+
+    expect(await screen.findByText("Write the number in the international form, for example +40 712 345 678.")).toBeOnTheScreen();
+    expect(api.saveContact).not.toHaveBeenCalled();
+  });
+
+  test("the email can be changed from its pencil, and a wrong one is refused", async () => {
+    await toReview();
+    await fireEvent.press(screen.getByRole("button", { name: "Edit email" }));
+    await fireEvent.changeText(screen.getByLabelText("Email"), "nu-e-email");
+    await fireEvent.press(screen.getByRole("button", { name: "Save email" }));
+    expect(await screen.findByText("That doesn't look like an email address.")).toBeOnTheScreen();
+    expect(api.saveContact).not.toHaveBeenCalled();
+
+    await fireEvent.changeText(screen.getByLabelText("Email"), "nou@example.test");
+    await fireEvent.press(screen.getByRole("button", { name: "Save email" }));
+    await waitFor(() => expect(api.saveContact).toHaveBeenCalledWith(expect.any(String), { contact_email: "nou@example.test" }));
+    expect(await screen.findByText("nou@example.test")).toBeOnTheScreen();
   });
 
   test("cancelling the fingerprint sends nothing", async () => {

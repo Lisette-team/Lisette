@@ -61,6 +61,12 @@
         {
           "enableAndroidGpuLibraries": true
         }
+      ],
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Lisette uses your location only when you ask, to show the map around you."
+        }
       ]
     ],
     "owner": "alexia1103s-team",

@@ -4,14 +4,14 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import { formatDate } from "@/i18n/format";
 import { colors, fonts, radius, space } from "@/ui/theme";
 import type { Work } from "./api";
-import { WorkCover } from "./work-cover";
+import { WorkCover } from "@/ui/work-cover";
 
 type Version = Work["versions"][number];
-type Props = { work: Work; selectedId?: string | null; onSelect(version: Version): void; mode: "radio" | "reader"; action?: (version: Version) => ReactNode };
-export function VersionTree({ work, selectedId, onSelect, mode, action }: Props) {
+type Props = { work: Work; selectedId?: string | null; onSelect(version: Version): void; mode: "radio" | "reader"; action?: (version: Version) => ReactNode; heading?: boolean };
+export function VersionTree({ work, selectedId, onSelect, mode, action, heading = true }: Props) {
   const { t, i18n } = useTranslation();
   return <View style={styles.tree}>
-    <View style={styles.heading}><WorkCover title={work.title} /><Text style={styles.title}>{work.title}</Text></View>
+    {heading ? <View style={styles.heading}><WorkCover title={work.title} coverPath={work.cover_path} /><Text style={styles.title}>{work.title}</Text></View> : null}
     {work.versions.map((version, index) => {
       const line = t("submit.versionTreeLine", { number: work.versions.length - index, pages: version.page_count, date: formatDate(version.uploaded_at, i18n.language) });
       const isSelected = selectedId === version.id;

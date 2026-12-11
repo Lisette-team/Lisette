@@ -3,7 +3,7 @@ import { fireEvent, render, screen } from "@testing-library/react-native";
 import { SharingRequests } from "@/features/sharing/requests";
 import i18n from "@/i18n";
 const mockRpc = jest.fn();
-jest.mock("expo-router", () => ({ useFocusEffect: (fn: () => void) => require("react").useEffect(fn, [fn]) }));
+jest.mock("expo-router", () => ({ useCanGoBack: () => false, useFocusEffect: (fn: () => void) => require("react").useEffect(fn, [fn]) }));
 jest.mock("@/features/account/session", () => ({ useSession: () => ({ userId: "p" }) }));
 jest.mock("@/features/manuscripts/pdf-reader", () => ({ PdfReader: () => null }));
 jest.mock("@/lib/supabase", () => ({ supabase: { rpc: (...args: unknown[]) => mockRpc(...args) } }));

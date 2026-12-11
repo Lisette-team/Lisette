@@ -6,7 +6,7 @@ let mockPublisher = false;
 let mockStatus = "submitted";
 const mockRpc = jest.fn();
 const mockPush = jest.fn();
-jest.mock("expo-router", () => ({ router: { canGoBack: () => false, push: (...args: unknown[]) => mockPush(...args) }, useLocalSearchParams: () => ({ id: "s" }), useFocusEffect: (fn: () => void) => require("react").useEffect(fn, [fn]) }));
+jest.mock("expo-router", () => ({ useCanGoBack: () => false, router: { canGoBack: () => false, push: (...args: unknown[]) => mockPush(...args) }, useLocalSearchParams: () => ({ id: "s" }), useFocusEffect: (fn: () => void) => require("react").useEffect(fn, [fn]) }));
 jest.mock("@/features/account/session", () => ({ useSession: () => ({ kind: mockPublisher ? "publisher" : "person" }) }));
 jest.mock("@/features/manuscripts/pdf-reader", () => ({ PdfReader: () => null }));
 jest.mock("@/lib/supabase", () => ({ supabase: { rpc: (...args: unknown[]) => mockRpc(...args) } }));

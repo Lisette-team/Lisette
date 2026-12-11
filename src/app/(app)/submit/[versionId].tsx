@@ -9,7 +9,8 @@ import { useSession } from "@/features/account/session";
 import { listGenres, type Genre } from "@/features/calls/api";
 import { listWorks, type Work } from "@/features/manuscripts/api";
 import { confirmPrivateAction } from "@/features/manuscripts/device-auth";
-import { checkEligibility, getContact, uploadMaterial } from "@/features/submissions/api";
+import { checkEligibility, getContact, saveContact, uploadMaterial } from "@/features/submissions/api";
+import { ContactCard } from "@/features/submissions/contact-card";
 import {
   newIdempotencyKey,
   retryItems,
@@ -489,13 +490,8 @@ export default function Submit() {
           <Checkbox label={t("submit.acceptRules")} checked={rules} onChange={setRules} />
           <View style={styles.section}>
             <Text style={styles.heading}>{t("submit.contactTitle")}</Text>
-            <View style={styles.panel}>
-              <Text style={styles.body}>
-                {contact?.phone
-                  ? t("submit.contactBody", { email: contact.contact_email, phone: contact.phone })
-                  : contact?.contact_email}
-              </Text>
-            </View>
+            {contact ? <ContactCard contact={contact} onSave={async (patch) => setContact(await saveContact(session?.userId ?? "", patch))} /> : null}
+            <Text style={styles.muted}>{t("submit.contactNote")}</Text>
             <Checkbox label={t("submit.agreeContact")} checked={contactConsent} onChange={setContactConsent} />
           </View>
           <Checkbox label={t("submit.declaration")} checked={rights} onChange={setRights} />
@@ -562,7 +558,6 @@ const styles = StyleSheet.create({
   entry: { gap: space.xs, paddingVertical: space.lg, borderBottomWidth: 1, borderBottomColor: colors.hairline },
   receives: { gap: 2, paddingVertical: space.xs },
   resultTop: { flexDirection: "row", alignItems: "flex-start", gap: space.md, marginBottom: space.xs },
-  panel: { padding: space.md, borderRadius: radius.field, backgroundColor: colors.field },
   confirmation: { alignItems: "center", gap: space.sm, paddingVertical: space.xl },
   confirmationTitle: { fontFamily: fonts.heading, fontSize: 24, lineHeight: 30, color: colors.ink, textAlign: "center" },
   title: { fontFamily: fonts.heading, fontSize: 21, lineHeight: 27, color: colors.ink },
