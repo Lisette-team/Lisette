@@ -335,13 +335,14 @@ function MenuItem({
 }
 
 // How much of an excerpt's text shows inside its decorated frame in a list, before it is opened.
-const TEASER_TEXT_HEIGHT = 150;
+export const TEASER_TEXT_HEIGHT = 150;
 
 const isReading = (post: PostCard) => post.shareKind === "excerpt" || post.shareKind === "synopsis";
 
 // An excerpt or synopsis in a list (the Home feed, a profile): the decorated frame whole, with only the
-// opening lines, so a long text does not have to be scrolled past. Tapping it opens the whole text in a
-// reading window; from there the post's own page has reactions and comments.
+// opening lines, so a long text does not have to be scrolled past. Tapping an excerpt opens it straight in
+// the full-screen reader (S-53), where its reading counts; a synopsis opens whole in a reading window. From
+// either, the post's own page (reactions and comments) is the rest of the card.
 export function ExcerptTeaser({ post }: { post: PostCard }) {
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
@@ -351,7 +352,7 @@ export function ExcerptTeaser({ post }: { post: PostCard }) {
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={t("profile.readExcerpt", { title: post.workTitle ?? "" })}
-        onPress={() => setOpen(true)}
+        onPress={() => (post.shareKind === "excerpt" ? router.push(`/read/${post.id}`) : setOpen(true))}
         style={({ pressed }) => pressed && styles.teaserPressed}
       >
         {/* The fade at the bottom of the frame already says there is more: no "Read it all" cue. */}

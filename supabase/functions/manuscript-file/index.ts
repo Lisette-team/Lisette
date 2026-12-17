@@ -1,5 +1,5 @@
 // Serves manuscript bytes from the private bucket after checking the caller on every request.
-// Request: POST {versionId, submissionId?, purpose: "read" | "download"}; {betaShareId, purpose: "beta_read"};
+// Request: POST {versionId, submissionId?, purpose: "read" | "download"}; {betaShareId, purpose: "beta_read" | "beta_text"};
 // {purpose: "create_beta_share", workId, versionId, pageRanges, readerIds}.
 import { admin, caller, cors, json, UUID } from "../_shared/caller.ts";
 
@@ -13,6 +13,10 @@ Deno.serve(async (req) => {
   const body = await req.json().catch(() => null);
   const { versionId, submissionId, materialId, purpose, shareVersionId, textVersionId, betaShareId } = body ?? {};
   // Beta pages are read in the app only: any other purpose naming a beta share (a download) is refused.
+  if (purpose === "beta_text") {
+    const { readBetaText } = await import("../_shared/beta-share.ts");
+    return readBetaText(who, betaShareId);
+  }
   if (purpose === "beta_read" || betaShareId != null) {
     if (purpose !== "beta_read") return json(403, { error: "forbidden" });
     const { readBetaShare } = await import("../_shared/beta-share.ts");

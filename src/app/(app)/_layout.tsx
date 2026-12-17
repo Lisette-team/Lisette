@@ -1,4 +1,4 @@
-import { Redirect, Stack } from "expo-router";
+import { Redirect, Stack, usePathname } from "expo-router";
 import { StyleSheet, View } from "react-native";
 
 import { useSessionContext } from "@/features/account/session";
@@ -13,6 +13,10 @@ import { colors } from "@/ui/theme";
 export default function AppLayout() {
   const { state } = useSessionContext();
   const wide = useWide();
+  // Reading an excerpt and calibrating the camera use the whole screen: the camera's estimates are in
+  // window coordinates, and a side menu would shift the page under them.
+  const pathname = usePathname();
+  const fullScreen = pathname.startsWith("/read/") || pathname === "/gaze-calibration";
 
   if (state.status === "loading") return null;
   if (state.status === "signedOut") return <Redirect href="/" />;
@@ -20,7 +24,7 @@ export default function AppLayout() {
   return (
     <ReactionPickerProvider>
       <View style={styles.row}>
-        {wide ? <SideNav /> : null}
+        {wide && !fullScreen ? <SideNav /> : null}
         <View style={styles.main}>
           <Stack screenOptions={{ headerShown: false }} />
         </View>
