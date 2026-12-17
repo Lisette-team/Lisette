@@ -15,7 +15,7 @@ import i18n from "@/i18n";
 import * as ImagePicker from "expo-image-picker";
 import { Modal, StyleSheet, Text } from "react-native";
 import Profile from "@/app/(app)/(tabs)/profile";
-import { colors, fonts } from "@/ui/theme";
+import { colors, fonts, space } from "@/ui/theme";
 
 const mockPush = jest.fn();
 const mockBack = jest.fn();
@@ -176,6 +176,7 @@ test("following from the profile", async () => {
   // The screen reloads the profile from the server after following.
   mockApi.getProfile.mockResolvedValueOnce(ana).mockResolvedValue({ ...ana, following: true });
   await render(<AccountProfile />);
+  expect(await screen.findByTestId("profile-actions")).toHaveStyle({ justifyContent: "center" });
   await fireEvent.press(await screen.findByRole("button", { name: "Follow" }));
   await waitFor(() => expect(mockCommunity.setFollow).toHaveBeenCalledWith("ana", true));
   // Following reads as a state: a tick on the button.
@@ -585,7 +586,7 @@ test("a publication's website must be a link, and nothing is saved until it is",
   expect(mockApi.savePublisherProfile).not.toHaveBeenCalled();
 });
 
-test("a publication's profile opens with an editorial banner and its framed logo", async () => {
+test("a visitor sees the publication name and kind above the banner and framed logo", async () => {
   mockApi.getProfile.mockResolvedValue({ ...pagina, avatarPath: "pagina/avatars/logo.jpg" });
   mockApi.profileLook.mockResolvedValue({ backdrop: "waves", bannerPath: "pagina/banners/b.jpg" });
   mockParams = { id: "pagina" };
@@ -596,7 +597,19 @@ test("a publication's profile opens with an editorial banner and its framed logo
   expect(within(banner).queryByTestId("profile-backdrop", { includeHiddenElements: true })).toBeNull();
   expect(screen.getByTestId("profile-backdrop", { includeHiddenElements: true })).toBeOnTheScreen();
   expect(screen.getByTestId("profile-avatar", { includeHiddenElements: true })).toBeOnTheScreen();
-  expect(screen.getAllByRole("header", { name: "Pagina Albă" }).at(-1)).toHaveStyle({ textAlign: "left" });
+  const header = screen.getByTestId("publisher-masthead");
+  const name = within(header).getByRole("header", { name: "Pagina Albă" });
+  expect(screen.getAllByRole("header", { name: "Pagina Albă" })).toHaveLength(1);
+  expect(within(screen.getByTestId("screen-header")).getByRole("button", { name: "Back" })).toBeOnTheScreen();
+  expect(header).toHaveStyle({ alignItems: "center", gap: space.md });
+  expect(name).toHaveStyle({ textAlign: "center" });
+  const media = within(header).getByTestId("publisher-media");
+  expect(header.children.slice(0, 3)).toEqual([name, within(header).getByTestId("imprint-plate"), media]);
+  expect(within(media).getByTestId("publisher-banner", { includeHiddenElements: true })).toBe(banner);
+  const actions = screen.getByTestId("profile-actions");
+  expect(actions).toHaveStyle({ justifyContent: "center" });
+  expect(within(actions).getByRole("button", { name: "Follow" })).toBeOnTheScreen();
+  expect(within(actions).getByRole("button", { name: "Block" })).toBeOnTheScreen();
 });
 
 test("without a banner image there is no banner block, and the backdrop still covers the page", async () => {

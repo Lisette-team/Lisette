@@ -7,7 +7,7 @@ const BADGE = 32;
 
 // The biography (or a publication's introduction) is the voice of the page, so it is set apart like a
 // quotation: a paper card with a fine line, a gold quote mark sitting on its top edge, and italic serif text.
-// A person's is centred under the name; a publication's is left-aligned like its masthead.
+// A person's is centred under the name; a publication's reads as a left-aligned introduction.
 export function ProfileBio({ text, centered }: { text: string; centered: boolean }) {
   return (
     <View testID="profile-bio" style={styles.card}>

@@ -218,8 +218,8 @@ export function ProfileView({
       ? profile.publisher ? t(`community.kind.${profile.publisher.kind}`) : null
       : profile.isAuthor ? t("profile.writer") : t("profile.reader");
 
-  // A publication is laid out like a masthead, left-aligned; a person's top is a centred card.
   const editorial = profile.kind === "publisher" && !profile.unavailable;
+  const visitorMasthead = editorial && !profile.isMe;
   const header = editorial ? (
     <PublisherHeader
       id={profile.id}
@@ -227,6 +227,7 @@ export function ProfileView({
       kindLabel={kindLabel}
       logoUri={avatarUri}
       bannerUri={look.bannerPath ? imageUrl(look.bannerPath) : null}
+      visitor={visitorMasthead}
     />
   ) : (
     <View style={styles.header}>
@@ -255,7 +256,7 @@ export function ProfileView({
   const bio = profile.kind === "publisher" ? profile.publisher?.intro : profile.bio;
 
   return (
-    <Screen title={title} backLabel={backLabel} action={topActions} behind={look.backdrop ? <PageBackdrop name={look.backdrop} /> : undefined}>
+    <Screen title={title} hideTitle={visitorMasthead} backLabel={backLabel} action={topActions} behind={look.backdrop ? <PageBackdrop name={look.backdrop} /> : undefined}>
       {header}
       {bio ? <ProfileBio text={bio} centered={!editorial} /> : null}
       {profile.kind === "person" && profile.links?.length ? (
@@ -270,19 +271,17 @@ export function ProfileView({
       ) : null}
 
       {profile.isMe ? null : (
-        <View style={styles.actions}>
-          <View style={[styles.row, !editorial && styles.rowCentered]}>
-            <Button
-              // Following reads as a state with a tick; pressing it again stops following.
-              label={profile.following ? `✓ ${t("common.following")}` : t("common.follow")}
-              // On a publication, submitting a manuscript is the primary action.
-              variant={profile.following || profile.kind === "publisher" ? "secondary" : "primary"}
-              size="compact"
-              busy={busy}
-              onPress={() => void run(() => setFollow(profile.id, !profile.following))}
-            />
-            <Button label={t("profile.block")} variant="link" size="compact" onPress={() => setConfirmBlock(true)} />
-          </View>
+        <View testID="profile-actions" style={[styles.row, styles.rowCentered]}>
+          <Button
+            // Following reads as a state with a tick; pressing it again stops following.
+            label={profile.following ? `✓ ${t("common.following")}` : t("common.follow")}
+            // On a publication, submitting a manuscript is the primary action.
+            variant={profile.following || profile.kind === "publisher" ? "secondary" : "primary"}
+            size="compact"
+            busy={busy}
+            onPress={() => void run(() => setFollow(profile.id, !profile.following))}
+          />
+          <Button label={t("profile.block")} variant="link" size="compact" onPress={() => setConfirmBlock(true)} />
         </View>
       )}
 
