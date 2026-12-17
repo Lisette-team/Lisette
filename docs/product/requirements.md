@@ -134,7 +134,7 @@ Status: approved functional baseline with subsequent decisions incorporated; det
 Decided 2026-12-04 after trying it in the app; first version.
 - Discover is a tab for readers and writers. Publication accounts have no Discover; their tab is Authors (see Confirmed Personal Library and Book Discovery).
 - Discover opens with a search field and, under it, one row of pills with icons, as wide as the page: Posts, Writers, Readers, Publications, Books and Calls. The chosen pill stretches over the rest of the row and shows its name; the others are small round icons. **Calls appears only for writers.**
-- **Posts** is chosen by default and shows the posts and published excerpts of everyone, newest first, without ranking, with reactions and a "Show older posts" control (20 per page). It respects blocks, followers-only excerpts for non-followers and private books. Home does not change: it keeps showing only the followed accounts and the person's own posts. A switch on Home between followed accounts and everyone was tried and rejected.
+- **Posts** is chosen by default and shows the posts and published excerpts of everyone, newest first, without ranking, with reactions and a "Show older posts" control (20 per page). It respects blocks, followers-only excerpts for non-followers and posts linked to private books; an excerpt shared from a private book is shown, because the person chose to share it. Home does not change: it keeps showing only the followed accounts and the person's own posts. A switch on Home between followed accounts and everyone was tried and rejected.
 - **Typing.** A search needs 2 to 100 characters and starts after a 300 ms pause in typing. `%` and `_` are matched as the characters they are. On Posts it looks in the text of posts, in the text of published excerpts and in the title of the linked book. On any other pill it looks only in that category, at most 50 results, ordered by name: writers and readers by name or pen name; publications (approved ones only) by name; books (public ones only) by title, author or author's name; open calls by title or publication. A result opens its own page: the account, the book or the call.
 - **No text typed.** For a writer, Publications and Calls show the publisher catalogue (S-24) with its filters; its own tabs and search field are hidden because Discover's pills and field take their place. The other pills, and Publications for a reader, show the magnifier mascot with "What are you looking for?" and a hint suited to the pill. A reader never sees a list of publishers at the start.
 - Events cannot be searched yet; the events table arrives with 05.1.
@@ -224,8 +224,8 @@ Decided 2026-12-04 after trying it in the app; first version.
 - The literary-event map and location-based literary surprises are important product features, not optional extras. The exact first-release scope still needs planning.
 - The map supports discovery of all public literary events listed on Lisette, not only events from followed accounts. Highlight events associated with followed authors or publishers by default and provide a filter for those followed accounts. People can also discover events involving accounts they do not follow.
 - Both authors and publishers can create literary events. Events can be associated with participating authors, publishers and relevant books, supporting discovery from a scanned or saved book as well as followed profiles.
-- Readers can mark an event Interested ("Mă interesează") or Going ("Particip"). These are expressions of interest or intent, not tickets, confirmed reservations or verified physical attendance.
-- Event creators may add an external registration link when needed. Ticketing, payments and reservation management are outside the first-version scope.
+- An event asks readers "Are you coming?" ("Participi?") with three answers: Going ("Particip", a tick), Maybe ("Poate", a question mark) and Not going ("Nu particip", a cross). Pressing the chosen one again clears it (changed 2026-12-17). These are expressions of interest or intent, not tickets, confirmed reservations or verified physical attendance.
+- Events have no external registration link (removed 2026-12-17): people answer on the event page. Ticketing, payments and reservation management are outside the first-version scope.
 
 - Participants linked by others must confirm before public listing; detailed association management remains to be designed; creating a link must not imply an unconfirmed endorsement.
 - Location-based discoveries can exist independently of literary events, at places selected by their creator. Creating or unlocking one does not require an associated event, and a discovery is never linked to an event (decided 2026-12-10); the only shared link is an optional book. Exact publication duration and retention after removal remain to be defined.
@@ -289,7 +289,7 @@ Decided 2026-12-04 after trying it in the app; first version.
 
 ### Event participation and cancellation
 - Authors or publishers linked by someone else as event participants must confirm before they appear publicly as participants. The creator's own participation does not require a separate invitation.
-- Event creators can modify or cancel events. Notify people marked Interested or Going in-app when an event changes or is cancelled; delivery and grouping details remain implementation design.
+- Event creators can modify or cancel events. Notify people marked Maybe or Going in-app when an event changes or is cancelled; delivery and grouping details remain implementation design.
 - Cancelled events retain a clearly marked Cancelled page instead of silently disappearing.
 
 ### Discovery unlocks and updates
