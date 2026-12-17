@@ -1,8 +1,10 @@
 import type { ReactNode } from "react";
 import { Pressable, StyleSheet, Text, View, type AccessibilityRole, type AccessibilityState } from "react-native";
 
+import { isHovered } from "./hover";
 import { Icon } from "./icon";
-import { colors, fonts, space } from "./theme";
+import { useWide } from "./layout";
+import { colors, desk, fonts, space } from "./theme";
 
 type Props = {
   title: string;
@@ -26,29 +28,31 @@ type Props = {
 // One entry of a list, in the style of the v6 catalogue and profile screens. Rows are set apart by their
 // spacing and pressed state, not by lines, so long pages do not fill up with rules.
 export function ListRow({ title, subtitle, body, meta, onPress, selected, muted, right, ...a11y }: Props) {
+  const wide = useWide();
+  const row = [styles.row, wide && styles.deskRow, wide && selected && styles.deskSelected];
   const content = (
     <>
-      {selected ? <View style={styles.bar} /> : null}
+      {selected && !wide ? <View style={styles.bar} /> : null}
       <View style={styles.text}>
-        <Text style={[styles.title, muted && styles.mutedText]}>{title}</Text>
-        {subtitle ? <Text style={[styles.subtitle, muted && styles.mutedText]}>{subtitle}</Text> : null}
+        <Text style={[styles.title, wide && styles.deskTitle, muted && styles.mutedText]}>{title}</Text>
+        {subtitle ? <Text style={[styles.subtitle, wide && styles.deskSubtitle, muted && styles.mutedText]}>{subtitle}</Text> : null}
         {body ? (
-          <Text style={[styles.body, muted && styles.mutedText]} numberOfLines={2}>
+          <Text style={[styles.body, wide && styles.deskSubtitle, muted && styles.mutedText]} numberOfLines={2}>
             {body}
           </Text>
         ) : null}
-        {meta ? <Text style={[styles.meta, muted && styles.mutedText]}>{meta}</Text> : null}
+        {meta ? <Text style={[styles.meta, wide && styles.deskMeta, muted && styles.mutedText]}>{meta}</Text> : null}
       </View>
       {right ?? (onPress ? <Icon name="chevron" color={colors.inkMuted} size={20} /> : null)}
     </>
   );
-  if (!onPress) return <View style={styles.row}>{content}</View>;
+  if (!onPress) return <View style={row}>{content}</View>;
   return (
     <Pressable
       accessibilityRole="button"
       {...a11y}
       onPress={onPress}
-      style={({ pressed }) => [styles.row, pressed && styles.pressed]}
+      style={(state) => [row, isHovered(state) && styles.hover, state.pressed && styles.pressed]}
     >
       {content}
     </Pressable>
@@ -62,6 +66,13 @@ const styles = StyleSheet.create({
     gap: space.md,
     paddingVertical: space.sm + space.xs,
   },
+  // Laptops: a tighter row that lights up under the pointer; the chosen one stays filled.
+  deskRow: { gap: 10, paddingVertical: 10, paddingHorizontal: 10, marginHorizontal: -10, borderRadius: desk.radius },
+  deskSelected: { backgroundColor: desk.frame },
+  deskTitle: { fontFamily: fonts.uiSemiBold, fontSize: 14, lineHeight: 20 },
+  deskSubtitle: { fontSize: 13, lineHeight: 18 },
+  deskMeta: { fontSize: 12, lineHeight: 17 },
+  hover: { backgroundColor: colors.surfaceMuted },
   pressed: { backgroundColor: colors.pressed },
   bar: { alignSelf: "stretch", width: 3, borderRadius: 2, backgroundColor: colors.burgundy },
   text: { flex: 1, gap: 2 },

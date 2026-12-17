@@ -7,6 +7,7 @@ import { Platform, StyleSheet, Text, View } from "react-native";
 
 import { useSessionContext } from "@/features/account/session";
 import { Button } from "@/ui/button";
+import { useWide } from "@/ui/layout";
 import { ErrorText, Screen } from "@/ui/screen";
 import { colors, fonts, space } from "@/ui/theme";
 
@@ -15,6 +16,7 @@ const CONFIRMATION_CHECK_MS = 3000;
 
 export default function VerifyEmail() {
   const { t } = useTranslation();
+  const wide = useWide();
   const { resendVerification, signInAfterConfirmation } = useSessionContext();
   const { email = "" } = useLocalSearchParams<{ email?: string }>();
   const [notice, setNotice] = useState<"sent" | "failed" | null>(null);
@@ -64,7 +66,7 @@ export default function VerifyEmail() {
       }
     >
       <View style={styles.center}>
-        <Image source={mark} style={styles.mark} contentFit="contain" accessibilityIgnoresInvertColors />
+        {wide ? null : <Image source={mark} style={styles.mark} contentFit="contain" accessibilityIgnoresInvertColors />}
         <Text style={styles.heading}>{t("auth.linkSent")}</Text>
         <Text style={styles.body}>{t("auth.verifyBody", { email })}</Text>
         <Text style={styles.note}>{t("auth.verifyExpiry")}</Text>

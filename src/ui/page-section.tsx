@@ -2,7 +2,8 @@ import type { ReactNode } from "react";
 import { StyleSheet, Text, View } from "react-native";
 
 import { FrameDivider } from "./frame-ornaments";
-import { colors, fonts, space } from "./theme";
+import { useWide } from "./layout";
+import { colors, desk, fonts, space } from "./theme";
 
 type Props = {
   title: string;
@@ -15,12 +16,29 @@ type Props = {
   framed?: boolean;
   // Closer to what is above it, for a form of a few short sections.
   compact?: boolean;
+  // Laptops: the name and explanation in a column of their own, as on a settings page.
+  side?: boolean;
 };
 
 // One section inside a long page, set apart without full-width lines or cards: a wide gap above, a serif
 // title larger than the items under it, and a short burgundy accent beneath the title, as in a printed
 // book's chapter opening. Sections read as clearly separate while the page stays open.
-export function PageSection({ title, hint, action, children, framed, compact }: Props) {
+export function PageSection({ title, hint, action, children, framed, compact, side = false }: Props) {
+  const wide = useWide();
+  if (wide) {
+    return (
+      <View style={[styles.deskSection, side && styles.deskSide]}>
+        <View style={side ? styles.deskTitles : styles.deskStacked}>
+          <Text accessibilityRole="header" style={styles.deskTitle}>{title}</Text>
+          {hint ? <Text style={styles.deskHint}>{hint}</Text> : null}
+        </View>
+        <View style={side ? styles.deskBody : styles.deskStack}>
+          {action}
+          {children}
+        </View>
+      </View>
+    );
+  }
   return (
     <View testID="page-section" style={[styles.section, (framed || compact) && styles.sectionTight]}>
       {framed ? <FrameDivider /> : null}
@@ -50,6 +68,14 @@ const styles = StyleSheet.create({
   accent: { width: 32, height: 3, borderRadius: 2, backgroundColor: colors.burgundy },
   hint: { fontFamily: fonts.ui, fontSize: 14, lineHeight: 20, color: colors.inkMuted },
   body: { gap: space.xs },
+  deskSection: { gap: space.sm, paddingVertical: space.md, borderTopWidth: 1, borderTopColor: desk.rule },
+  deskSide: { flexDirection: "row", flexWrap: "wrap", columnGap: space.xl, rowGap: space.md, paddingVertical: space.lg },
+  deskStacked: { gap: space.xs },
+  deskStack: { gap: space.sm },
+  deskTitles: { width: 240, gap: space.xs },
+  deskTitle: { fontFamily: fonts.uiSemiBold, fontSize: 15, lineHeight: 20, color: colors.ink },
+  deskHint: { fontFamily: fonts.ui, fontSize: 13, lineHeight: 19, color: colors.inkMuted },
+  deskBody: { flex: 1, minWidth: 280, gap: space.sm, alignItems: "flex-start" },
 });
 
 // A section of the profile page.

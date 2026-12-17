@@ -19,7 +19,9 @@ import {
 import { toIsbn13 } from "@/features/library/isbn";
 import { SHELF_LABEL, ShelfChips, authorLine } from "@/features/library/parts";
 import { Button } from "@/ui/button";
+import { Columns } from "@/ui/columns";
 import { Icon } from "@/ui/icon";
+import { useWide } from "@/ui/layout";
 import { ErrorText, Screen } from "@/ui/screen";
 import { TextField } from "@/ui/text-field";
 import { colors, fonts, radius, space } from "@/ui/theme";
@@ -33,6 +35,7 @@ type Params = { workId?: string; isbn?: string; reason?: string };
 export default function AddBook() {
   const { t } = useTranslation();
   const userId = useSession()?.userId ?? "";
+  const wide = useWide();
   const params = useLocalSearchParams<Params>();
   const [book, setBook] = useState<Book | null>(null);
   const [title, setTitle] = useState("");
@@ -188,12 +191,8 @@ export default function AddBook() {
   const notice =
     params.reason === "not_found" ? "library.isbnNotFound" : params.reason === "unavailable" ? "library.isbnUnavailable" : null;
 
-  return (
-    <Screen
-      title={t("library.addTitle")}
-      backLabel={t("common.back")}
-      footer={<Button label={t("common.save")} busy={busy} onPress={save} />}
-    >
+  const fields = (
+    <>
       {notice ? (
         <View style={styles.notice}>
           <Icon name="alert" color={colors.burgundy} size={22} />
@@ -219,8 +218,9 @@ export default function AddBook() {
       <Text style={styles.heading}>{t("library.shelfHeading")}</Text>
       <ShelfChips value={shelf} onChange={setShelf} />
       <Text style={styles.muted}>{t("library.staysPrivate")}</Text>
-
-      {preview ? (
+    </>
+  );
+  const cover = preview ? (
         <View style={styles.preview}>
           <WorkCover title={preview.title} size={72} coverPath={book?.coverPath} titleColor={book?.coverTitleColor} />
           <View style={styles.previewText}>
@@ -234,18 +234,34 @@ export default function AddBook() {
             </View>
           </View>
         </View>
-      ) : null}
+  ) : null;
+
+  return (
+    <Screen
+      width="form"
+      title={t("library.addTitle")}
+      backLabel={t("common.back")}
+      footer={<Button label={t("common.save")} size={wide ? "compact" : "default"} busy={busy} onPress={save} />}
+    >
+      {wide ? (
+        <Columns side={cover} sideWidth={300}>{fields}</Columns>
+      ) : (
+        <>
+          {fields}
+          {cover}
+        </>
+      )}
 
       {error ? <ErrorText>{error}</ErrorText> : null}
 
-      <Modal visible={matches !== null} transparent animationType="slide" onRequestClose={() => setMatches(null)}>
-        <View style={styles.backdrop}>
+      <Modal visible={matches !== null} transparent animationType={wide ? "fade" : "slide"} onRequestClose={() => setMatches(null)}>
+        <View style={[styles.backdrop, wide && styles.deskBackdrop]}>
           <Pressable
             style={StyleSheet.absoluteFill}
             onPress={() => setMatches(null)}
             accessibilityLabel={t("common.close")}
           />
-          <View style={styles.sheet}>
+          <View style={[styles.sheet, wide && styles.deskSheet]}>
             <Text accessibilityRole="header" style={styles.sheetTitle}>
               {t("library.similarTitle")}
             </Text>
@@ -315,6 +331,8 @@ const styles = StyleSheet.create({
     borderTopRightRadius: radius.sheet,
     backgroundColor: colors.paper,
   },
+  deskBackdrop: { justifyContent: "center", padding: space.lg },
+  deskSheet: { borderRadius: 12, paddingBottom: space.lg },
   sheetTitle: { fontFamily: fonts.heading, fontSize: 26, color: colors.ink },
   matches: { flexGrow: 0 },
   match: {

@@ -20,7 +20,11 @@ jest.mock("@/lib/supabase", () => ({
 // The launch clip has its own tests; here the app starts without it.
 jest.mock("@/ui/launch-video", () => ({ LaunchVideo: () => null }));
 
+let mockWide = false;
+jest.mock("@/ui/layout", () => ({ ...jest.requireActual("@/ui/layout"), useWide: () => mockWide }));
+
 beforeEach(() => {
+  mockWide = false;
   mockDeviceStorage.clear();
   mockSupabase = createFakeSupabase();
 });
@@ -199,4 +203,12 @@ describe("language_persists_and_private_routes_redirect", () => {
     expect(await screen.findByRole("button", { name: "Creează contul" })).toBeOnTheScreen();
     expect(app.getPathname()).toBe("/");
   });
+});
+
+test("a wide screen puts the brand beside the sign-in form", async () => {
+  mockWide = true;
+  mockDeviceStorage.set("lisette.locale", "ro");
+  await startApp("/sign-in");
+  expect(await screen.findByTestId("brand-panel")).toBeOnTheScreen();
+  expect(screen.getByText("Unde editurile își găsesc autorii, iar cărțile, cititorii.")).toBeOnTheScreen();
 });

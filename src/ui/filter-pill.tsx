@@ -3,7 +3,8 @@ import { Modal, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, Vi
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Icon } from "./icon";
-import { colors, fonts, radius, space } from "./theme";
+import { useWide } from "./layout";
+import { colors, desk, fonts, radius, space } from "./theme";
 
 type Option<T extends string> = { value: T; label: string };
 
@@ -22,6 +23,7 @@ export function FilterPill<T extends string>({ label, allLabel, closeLabel, valu
   const [anchor, setAnchor] = useState<{ x: number; y: number } | null>(null);
   const pill = useRef<ComponentRef<typeof Pressable>>(null);
   const screen = useWindowDimensions();
+  const wide = useWide();
   const insets = useSafeAreaInsets();
   const current = options.find((option) => option.value === value);
   const pillLabel = current ? `${label}: ${current.label}` : label;
@@ -47,9 +49,9 @@ export function FilterPill<T extends string>({ label, allLabel, closeLabel, valu
         accessibilityState={{ expanded: !!anchor }}
         hitSlop={4}
         onPress={open}
-        style={[styles.pill, current && styles.pillActive]}
+        style={[styles.pill, wide && styles.deskPill, current && styles.pillActive]}
       >
-        <Text style={[styles.pillText, current && styles.pillTextActive]} numberOfLines={1}>
+        <Text style={[styles.pillText, wide && styles.deskText, current && styles.pillTextActive]} numberOfLines={1}>
           {pillLabel}
         </Text>
         <View style={anchor && styles.flipped}>
@@ -70,9 +72,9 @@ export function FilterPill<T extends string>({ label, allLabel, closeLabel, valu
                   accessibilityLabel={option.label}
                   accessibilityState={{ checked }}
                   onPress={() => choose(option.value)}
-                  style={[styles.option, checked && styles.optionChecked]}
+                  style={[styles.option, wide && styles.deskOption, checked && styles.optionChecked]}
                 >
-                  <Text style={[styles.optionText, checked && styles.optionTextChecked]}>{option.label}</Text>
+                  <Text style={[styles.optionText, wide && styles.deskText, checked && styles.optionTextChecked]}>{option.label}</Text>
                   {checked ? <Icon name="check" color={colors.burgundy} size={18} /> : null}
                 </Pressable>
               );
@@ -97,6 +99,9 @@ const styles = StyleSheet.create({
   pillActive: { backgroundColor: colors.primarySoft },
   pillText: { fontFamily: fonts.uiMedium, fontSize: 15, color: colors.inkMuted, maxWidth: 220 },
   pillTextActive: { color: colors.burgundy },
+  deskPill: { minHeight: desk.height, paddingHorizontal: 12, borderRadius: desk.radius, borderWidth: 1, borderColor: desk.control, backgroundColor: colors.surface },
+  deskOption: { minHeight: 32, borderRadius: desk.radius },
+  deskText: { fontSize: 14 },
   flipped: { transform: [{ rotate: "180deg" }] },
   menu: {
     position: "absolute",

@@ -3,6 +3,9 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react-nativ
 import SubmissionDetail from "@/app/(app)/submission/[id]";
 import i18n from "@/i18n";
 let mockPublisher = false;
+let mockWide = false;
+jest.mock("@/ui/layout", () => ({ useWide: () => mockWide, wideBreakpoint: 960 }));
+jest.mock("@/features/manuscripts/book-reader", () => ({ BookReader: () => null }));
 let mockStatus = "submitted";
 const mockRpc = jest.fn();
 const mockPush = jest.fn();
@@ -11,7 +14,7 @@ jest.mock("@/features/account/session", () => ({ useSession: () => ({ kind: mock
 jest.mock("@/features/manuscripts/pdf-reader", () => ({ PdfReader: () => null }));
 jest.mock("@/lib/supabase", () => ({ supabase: { rpc: (...args: unknown[]) => mockRpc(...args) } }));
 beforeAll(() => i18n.changeLanguage("en"));
-beforeEach(() => { mockPublisher = false; mockStatus = "submitted"; mockRpc.mockReset(); mockRpc.mockImplementation(async (name: string) => name === "submission_detail" ? { data: { id: "s", work_id: "w", status: mockStatus, version_id: "v", work_title: "Work", author_name: "Ana", contact_email: "ana@example.test", contact_phone: "+40712345678", publisher_name: "Press", call_title: "Call", opened: true, history: [{ status: "submitted", changed_at: "2026-01-01" }], evaluation: { stood_out: "Moving", could_improve: null, observations: null }, materials: [], accepted_policy: { sharing_policy: "author_controlled" } }, error: null } : { data: null, error: null }); });
+beforeEach(() => { mockWide = false; mockPublisher = false; mockStatus = "submitted"; mockRpc.mockReset(); mockRpc.mockImplementation(async (name: string) => name === "submission_detail" ? { data: { id: "s", work_id: "w", status: mockStatus, version_id: "v", work_title: "Work", author_name: "Ana", contact_email: "ana@example.test", contact_phone: "+40712345678", publisher_name: "Press", call_title: "Call", opened: true, history: [{ status: "submitted", changed_at: "2026-01-01" }], evaluation: { stood_out: "Moving", could_improve: null, observations: null }, materials: [], accepted_policy: { sharing_policy: "author_controlled" } }, error: null } : { data: null, error: null }); });
 test("author sees opened and timeline, then confirms withdrawal with the copies limitation", async () => {
  await render(<SubmissionDetail />, { wrapper: SafeArea }); expect(await screen.findByText("Opened by the publisher")).toBeOnTheScreen(); expect(screen.getByText("Moving")).toBeOnTheScreen(); expect(screen.getByText("Sharing: author-controlled. You decide what readers see.")).toBeOnTheScreen();
  await fireEvent.press(screen.getByRole("button", { name: "Withdraw submission" })); expect(screen.getByText(/Copies already downloaded outside Lisette cannot be recalled/)).toBeOnTheScreen();
@@ -44,4 +47,11 @@ test("author opens the composer with this work preselected", async () => {
 test("publisher opens a quote for this submission", async () => {
  mockPublisher = true; await render(<SubmissionDetail />, { wrapper: SafeArea }); await fireEvent.press(await screen.findByRole("button", { name: "Quote from manuscript" }));
  expect(mockPush).toHaveBeenCalledWith({ pathname: "/create", params: { mode: "fragment", workId: "w", submissionId: "s" } });
+});
+
+test("a wide screen reads beside the evaluation, and only after a press", async () => {
+ mockWide = true; mockPublisher = true; await render(<SubmissionDetail />, { wrapper: SafeArea });
+ const open = await screen.findByRole("button", { name: "Open manuscript" });
+ expect(screen.queryByTestId("submission-reader")).toBeNull(); expect(screen.getByLabelText("What stood out")).toBeOnTheScreen();
+ await fireEvent.press(open); expect(screen.getByTestId("submission-reader")).toBeOnTheScreen(); expect(screen.getByLabelText("What stood out")).toBeOnTheScreen();
 });

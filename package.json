@@ -25,6 +25,9 @@
     "@expo/metro-runtime": "~58.0.15",
     "@expo/ui": "~58.0.29",
     "@supabase/supabase-js": "^2.118.0",
+    "@tiptap/core": "^3.35.0",
+    "@tiptap/extensions": "^3.35.0",
+    "@tiptap/starter-kit": "^3.35.0",
     "expo": "~58.0.19",
     "expo-camera": "~58.0.14",
     "expo-constants": "~58.0.13",
@@ -67,19 +70,35 @@
     "typescript": "~6.0.3"
   },
   "jest": {
-    "preset": "jest-expo",
-    "testMatch": [
-      "<rootDir>/tests/**/*.test.ts?(x)"
-    ],
-    "moduleNameMapper": {
-      "^@/(.*)$": "<rootDir>/src/$1"
-    },
-    "testPathIgnorePatterns": [
-      "/node_modules/",
-      "<rootDir>/tests/gateway/"
-    ],
-    "setupFilesAfterEnv": [
-      "<rootDir>/tests/helpers/rich-editor-mock.js"
+    "projects": [
+      {
+        "preset": "jest-expo",
+        "testMatch": [
+          "<rootDir>/tests/**/*.test.ts?(x)"
+        ],
+        "moduleNameMapper": {
+          "^@/(.*)$": "<rootDir>/src/$1"
+        },
+        "testPathIgnorePatterns": [
+          "/node_modules/",
+          "<rootDir>/tests/gateway/",
+          "<rootDir>/tests/web/"
+        ],
+        "setupFilesAfterEnv": [
+          "<rootDir>/tests/helpers/rich-editor-mock.js"
+        ]
+      },
+      {
+        "preset": "jest-expo/web",
+        "testMatch": [
+          "<rootDir>/tests/web/**/*.test.ts?(x)"
+        ],
+        "moduleNameMapper": {
+          ".png$": "<rootDir>/tests/helpers/file-stub.js",
+          "^@/(.*)$": "<rootDir>/src/$1",
+          "^react-native$": "react-native-web"
+        }
+      }
     ]
   }
 }

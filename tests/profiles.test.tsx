@@ -78,6 +78,9 @@ const AccountProfile = () => (
   </ReactionPickerProvider>
 );
 
+let mockWide = false;
+jest.mock("@/ui/layout", () => ({ useWide: () => mockWide, wideBreakpoint: 960 }));
+
 const mockApi = jest.mocked(api);
 const mockCommunity = jest.mocked(community);
 
@@ -137,6 +140,7 @@ const pagina: PublisherProfile = {
 beforeAll(() => i18n.changeLanguage("en"));
 beforeEach(() => {
   jest.clearAllMocks();
+  mockWide = false;
   mockParams = { id: "ana" };
   mockSession = { userId: "radu", kind: "person", authorEnabled: true };
   mockApi.getProfile.mockResolvedValue(ana);

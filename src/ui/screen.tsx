@@ -9,12 +9,15 @@ import {
   Text,
   View,
   type ScrollViewInstance,
+  type StyleProp,
+  type ViewStyle,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { blurEditorsOutside } from "./editor-focus";
 import { Icon } from "./icon";
-import { colors, contentMaxWidth, fonts, gutter, space } from "./theme";
+import { useWide } from "./layout";
+import { colors, contentMaxWidth, desk, fonts, formMaxWidth, gutter, pageMaxWidth, readingMaxWidth, space } from "./theme";
 
 type Props = {
   title?: string;
@@ -30,34 +33,55 @@ type Props = {
   pinFooter?: boolean;
   // A drawing that fills the screen behind the content, under the top bar.
   behind?: ReactNode;
+  // Wide screens only: "reading" is a centred column, "page" a left-aligned one for lists and panes,
+  // "form" a left-aligned one narrow enough to fill in.
+  width?: "reading" | "page" | "form";
 };
 
 // Set around the tab navigator: its tab bar already pads the bottom inset, so tab screens skip it.
 export const InTabsContext = createContext(false);
+// Set around the signed-out screens: on laptops they are a small form beside the brand panel.
+export const InAuthContext = createContext(false);
 
-export function Screen({ title, backLabel, action, children, footer, scrollRef, pinFooter = false, behind }: Props) {
+export function Screen({ title, backLabel, action, children, footer, scrollRef, pinFooter = false, behind, width = "reading" }: Props) {
   const inTabs = useContext(InTabsContext);
+  const wide = useWide();
+  const auth = useContext(InAuthContext) && wide;
+  const shape = wide ? styles[width] : null;
+  const back = backLabel ? <BackArrow label={backLabel} wide={wide} /> : null;
+  if (auth) {
+    return (
+      <ScrollView style={styles.authPane} contentContainerStyle={styles.authScroll} keyboardShouldPersistTaps="handled">
+        <View testID="screen-column" style={styles.authColumn}>
+          {back}
+          {title ? <Text accessibilityRole="header" style={styles.authTitle}>{title}</Text> : null}
+          <View style={styles.authBody}>{children}</View>
+          {footer ? <View testID="screen-footer" style={styles.authFooter}>{footer}</View> : null}
+        </View>
+      </ScrollView>
+    );
+  }
   return (
-    <SafeAreaView style={styles.safeArea} edges={inTabs ? ["top", "left", "right"] : undefined}>
+    <SafeAreaView style={[styles.safeArea, wide && styles.sheet]} edges={inTabs ? ["top", "left", "right"] : undefined}>
       {/* Android draws edge to edge, so the window no longer shrinks for the keyboard: make room here. */}
       <KeyboardAvoidingView style={styles.fill} behavior={Platform.OS === "web" ? undefined : "padding"}>
         {behind}
         {title ? (
-          <TopBar>
-            {backLabel ? <BackArrow label={backLabel} /> : null}
-            <Text accessibilityRole="header" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={titleStyle}>{title}</Text>
-            {action}
+          <TopBar wide={wide}>
+            {backLabel ? <BackArrow label={backLabel} wide={wide} /> : null}
+            <Text accessibilityRole="header" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={[titleStyle, wide && styles.titleWide]}>{title}</Text>
+            {wide && action ? <View>{action}</View> : action}
           </TopBar>
         ) : null}
         <ScrollView ref={scrollRef} contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled" onTouchStart={(event) => blurEditorsOutside(event.nativeEvent.pageX, event.nativeEvent.pageY)}>
-          <View style={styles.column}>
-            <View style={styles.body}>{children}</View>
-            {footer && !pinFooter ? <View testID="screen-footer" style={styles.footer}>{footer}</View> : null}
+          <View testID="screen-column" style={[styles.column, shape, wide && styles.columnWide]}>
+            <View style={[styles.body, wide && width === "form" && styles.bodyForm]}>{children}</View>
+            {footer && !pinFooter ? <View testID="screen-footer" style={[styles.footer, wide && styles.footerRow, wide && width === "form" && styles.footerForm]}>{footer}</View> : null}
           </View>
         </ScrollView>
         {footer && pinFooter ? (
           <View testID="screen-footer" style={styles.pinned}>
-            <View style={styles.pinnedColumn}>{footer}</View>
+            <View style={[styles.pinnedColumn, shape, wide && styles.footerRow]}>{footer}</View>
           </View>
         ) : null}
       </KeyboardAvoidingView>
@@ -68,19 +92,19 @@ export function Screen({ title, backLabel, action, children, footer, scrollRef, 
 
 // Its own component so that it follows the navigation history: reading `router.canGoBack()` while a page renders
 // missed a page just opened, and the arrow only appeared once something else redrew the page.
-function BackArrow({ label }: { label: string }) {
+function BackArrow({ label, wide = false }: { label: string; wide?: boolean }) {
   if (!useCanGoBack()) return null;
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={label} hitSlop={12} onPress={() => router.back()}>
-      <Icon name="arrowLeft" color={colors.ink} size={28} />
+      <Icon name="arrowLeft" color={colors.ink} size={wide ? 18 : 28} />
     </Pressable>
   );
 }
 
-export function TopBar({ children }: { children: ReactNode }) {
+export function TopBar({ children, style, wide = false }: { children: ReactNode; style?: StyleProp<ViewStyle>; wide?: boolean }) {
   return (
-    <View testID="screen-header" style={styles.topBar}>
-      <View style={styles.topBarColumn}>{children}</View>
+    <View testID="screen-header" style={[styles.topBar, wide && styles.topBarWide]}>
+      <View style={[styles.topBarColumn, wide && styles.topBarColumnWide, style]}>{children}</View>
     </View>
   );
 }
@@ -108,7 +132,27 @@ const styles = StyleSheet.create({
   },
   topBar: { alignItems: "center", backgroundColor: colors.paper, borderBottomWidth: 1, borderBottomColor: colors.lineSoft },
   topBarColumn: { width: "100%", maxWidth: contentMaxWidth, minHeight: 56, paddingHorizontal: gutter, flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: space.md },
+  sheet: { backgroundColor: colors.surface },
+  reading: { maxWidth: readingMaxWidth },
+  page: { maxWidth: pageMaxWidth, alignSelf: "flex-start" },
+  form: { maxWidth: formMaxWidth, alignSelf: "flex-start" },
+  // A form's actions end where its fields end, a short way under them.
+  footerForm: { justifyContent: "flex-end", paddingTop: space.lg, borderTopWidth: 1, borderTopColor: desk.rule },
+  authPane: { flex: 1, backgroundColor: colors.surface },
+  authScroll: { flexGrow: 1, alignItems: "center", justifyContent: "center", padding: space.xl },
+  authColumn: { width: "100%", maxWidth: 400, gap: space.md },
+  authTitle: { fontFamily: fonts.heading, fontSize: 28, lineHeight: 34, color: colors.ink },
+  authBody: { gap: space.md },
+  authFooter: { gap: space.sm, paddingTop: space.sm },
+  columnWide: { paddingHorizontal: desk.pad, paddingVertical: space.lg },
+  // The header runs the width of the sheet, with the title at its left whatever the column below.
+  topBarWide: { backgroundColor: colors.surface, borderBottomColor: desk.rule },
+  topBarColumnWide: { maxWidth: "100%", minHeight: desk.header, paddingHorizontal: desk.pad },
+  titleWide: { fontSize: 22 },
+  // Actions sit side by side at their own width instead of stretching across the window.
+  footerRow: { flexDirection: "row", flexWrap: "wrap", alignItems: "center" },
   body: { flex: 1, gap: space.md },
+  bodyForm: { flexGrow: 0, flexShrink: 0, flexBasis: "auto" },
   footer: { gap: space.sm, paddingTop: space.xl },
   pinned: {
     alignItems: "center",

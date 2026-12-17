@@ -309,7 +309,8 @@
     "removeCover": "Elimină coperta",
     "editBookPage": "Editează pagina cărții",
     "sendShort": "Trimite",
-    "bookPageShort": "Pagina cărții"
+    "bookPageShort": "Pagina cărții",
+    "chooseWork": "Alege un manuscris din listă."
   },
   "reader": {
     "pages": "Pagini",
@@ -577,7 +578,15 @@
     "declineRequest": "Refuză",
     "declineTitle": "Refuzi cererea de la {{name}}?",
     "declineBody": "Contul nu va putea primi manuscrise. Decizia nu poate fi anulată de aici.",
-    "declineConfirm": "Refuză cererea"
+    "declineConfirm": "Refuză cererea",
+    "sectionDetails": "Detalii",
+    "sectionEvaluation": "Evaluare și decizie",
+    "searchSubmissions": "Caută după operă sau autor",
+    "moveSelected": "Mută în evaluare ({{count}})",
+    "chooseCall": "Alege un apel din listă sau creează unul.",
+    "chooseRequest": "Alege o cerere din listă.",
+    "filterSelected": "Selectate",
+    "noneInFilter": "Nicio trimitere aici."
   },
   "community": {
     "greeting": {
@@ -703,6 +712,14 @@
     "italic": "Cursiv",
     "underline": "Subliniat",
     "strike": "Tăiat",
+    "formatting": "Formatare",
+    "quote": "Citat",
+    "bulletList": "Listă cu puncte",
+    "orderedList": "Listă numerotată",
+    "heading": "Titlu",
+    "link": "Link",
+    "linkAddress": "Adresa linkului",
+    "linkAdd": "Inserează",
     "addImage": "Adaugă o poză",
     "removeImage": "Scoate poza",
     "source_own_work": "Manuscrisul tău",
@@ -1125,6 +1142,7 @@
     "nothing": "N-am găsit nimic pentru „{{query}}”."
   },
   "settings": {
+    "account": "Cont",
     "title": "Setări",
     "language": "Limbă",
     "appearance": "Aspect",
@@ -1156,5 +1174,20 @@
     "invalidEmail": "Adresa de email nu pare corectă.",
     "emailTaken": "Există deja un cont cu acest email. Încearcă să intri în cont.",
     "publisherKind": "Alege tipul publicației."
+  },
+  "table": {
+    "author": "Autor",
+    "work": "Operă",
+    "call": "Apel",
+    "received": "Primită",
+    "status": "Stare",
+    "mark": "Marcaj",
+    "publication": "Publicație",
+    "sentOn": "Trimisă",
+    "versions": "Versiuni",
+    "submissions": "Trimiteri",
+    "updated": "Actualizată",
+    "openRow": "Deschide: {{name}}",
+    "selectRow": "Selectează: {{name}}"
   }
 }

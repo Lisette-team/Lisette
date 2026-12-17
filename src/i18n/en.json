@@ -306,7 +306,8 @@
     "removeCover": "Remove cover",
     "editBookPage": "Edit book page",
     "sendShort": "Send",
-    "bookPageShort": "Book page"
+    "bookPageShort": "Book page",
+    "chooseWork": "Choose a manuscript from the list."
   },
   "reader": {
     "pages": "Pages",
@@ -569,7 +570,15 @@
     "declineRequest": "Decline",
     "declineTitle": "Decline the request from {{name}}?",
     "declineBody": "The account won't be able to receive manuscripts. You can't undo this here.",
-    "declineConfirm": "Decline request"
+    "declineConfirm": "Decline request",
+    "sectionDetails": "Details",
+    "sectionEvaluation": "Evaluation and decision",
+    "searchSubmissions": "Search by work or author",
+    "moveSelected": "Move to in review ({{count}})",
+    "chooseCall": "Choose a call from the list or create one.",
+    "chooseRequest": "Choose a request from the list.",
+    "filterSelected": "Selected",
+    "noneInFilter": "No submissions here."
   },
   "community": {
     "greeting": {
@@ -691,6 +700,14 @@
     "italic": "Italic",
     "underline": "Underline",
     "strike": "Strikethrough",
+    "formatting": "Formatting",
+    "quote": "Quote",
+    "bulletList": "Bulleted list",
+    "orderedList": "Numbered list",
+    "heading": "Heading",
+    "link": "Link",
+    "linkAddress": "Link address",
+    "linkAdd": "Insert",
     "addImage": "Add a photo",
     "removeImage": "Remove photo",
     "source_own_work": "Your manuscript",
@@ -1108,6 +1125,7 @@
     "nothing": "Nothing found for “{{query}}”."
   },
   "settings": {
+    "account": "Account",
     "title": "Settings",
     "language": "Language",
     "appearance": "Appearance",
@@ -1139,5 +1157,20 @@
     "invalidEmail": "This email address doesn’t look right.",
     "emailTaken": "An account with this email already exists. Try signing in.",
     "publisherKind": "Choose the type of publication."
+  },
+  "table": {
+    "author": "Author",
+    "work": "Work",
+    "call": "Call",
+    "received": "Received",
+    "status": "Status",
+    "mark": "Mark",
+    "publication": "Publication",
+    "sentOn": "Sent",
+    "versions": "Versions",
+    "submissions": "Submissions",
+    "updated": "Updated",
+    "openRow": "Open: {{name}}",
+    "selectRow": "Select: {{name}}"
   }
 }

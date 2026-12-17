@@ -16,6 +16,8 @@ import {
 import { FeedCard } from "@/features/community/post-card";
 import { formatDate } from "@/i18n/format";
 import { Button } from "@/ui/button";
+import { Columns } from "@/ui/columns";
+import { useWide } from "@/ui/layout";
 import { Dialog } from "@/ui/dialog";
 import { FilterPill } from "@/ui/filter-pill";
 import { FramedAvatar } from "@/ui/framed-avatar";
@@ -78,6 +80,7 @@ export function ProfileView({
   own?: boolean;
 }) {
   const { t } = useTranslation();
+  const wide = useWide();
   const session = useSession();
   const userId = session?.userId ?? "";
   const viewerKind = session?.kind;
@@ -255,7 +258,7 @@ export function ProfileView({
   const bio = profile.kind === "publisher" ? profile.publisher?.intro : profile.bio;
 
   return (
-    <Screen title={title} backLabel={backLabel} action={topActions} behind={look.backdrop ? <PageBackdrop name={look.backdrop} /> : undefined}>
+    <Screen title={title} backLabel={wide && own ? undefined : backLabel} width={wide ? "page" : "reading"} action={topActions} behind={look.backdrop ? <PageBackdrop name={look.backdrop} /> : undefined}>
       {header}
       {bio ? <ProfileBio text={bio} centered={!editorial} /> : null}
       {profile.kind === "person" && profile.links?.length ? (
@@ -315,6 +318,9 @@ export function ProfileView({
         </View>
       ) : null}
 
+      {(() => {
+        const main = (
+          <>
       {profile.kind === "publisher" ? (
         <PublisherSections profile={profile} canSend={session?.kind === "person" && session.authorEnabled} />
       ) : (
@@ -339,7 +345,12 @@ export function ProfileView({
         {hasMore ? <Button label={t("community.loadMore")} variant="link" onPress={loadMore} /> : null}
       </PageSection>
 
-      {profile.kind === "person" ? <PersonSections profile={profile} /> : null}
+          </>
+        );
+        if (profile.kind !== "person") return main;
+        const facts = <PersonSections profile={profile} />;
+        return wide ? <Columns side={facts}>{main}</Columns> : <>{main}{facts}</>;
+      })()}
 
       {error ? <ErrorText>{error}</ErrorText> : null}
       <Dialog

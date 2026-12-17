@@ -1,7 +1,7 @@
 import { Redirect, router, useFocusEffect } from "expo-router";
 import { useCallback, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Platform, StyleSheet, Text } from "react-native";
+import { Platform, StyleSheet, Text, View } from "react-native";
 
 import { useSession } from "@/features/account/session";
 import { callStatus, cancelCall, listGenres, listMyCalls, type Call, type Genre } from "@/features/calls/api";
@@ -20,10 +20,11 @@ import { Banner } from "@/ui/banner";
 import { Button } from "@/ui/button";
 import { Checkbox } from "@/ui/checkbox";
 import { Dialog } from "@/ui/dialog";
+import { useWide } from "@/ui/layout";
 import { ListRow } from "@/ui/list-row";
 import { PageSection } from "@/ui/page-section";
 import { ErrorText, Screen } from "@/ui/screen";
-import { colors, fonts } from "@/ui/theme";
+import { colors, fonts, space } from "@/ui/theme";
 
 const POLICIES: SharingPolicy[] = ["author_controlled", "synopsis_approval", "synopsis_and_excerpt_approval"];
 
@@ -42,6 +43,7 @@ type Data = { settings: PublisherSettings; calls: Call[]; genres: Genre[]; assoc
 export default function PublisherSettingsScreen() {
   const { t, i18n } = useTranslation();
   const session = useSession();
+  const wide = useWide();
   const publisherId = session?.kind === "publisher" ? session.userId : null;
   const editable = Platform.OS === "web";
   const [data, setData] = useState<Data | null>(null);
@@ -142,12 +144,14 @@ export default function PublisherSettingsScreen() {
   });
 
   return (
-    <Screen title={title} backLabel={t("common.back")}>
+    <Screen title={title} backLabel={t("common.back")} width="page">
       <ApprovalNotice />
       {editable ? null : <Banner text={t("publisher.settingsOnWeb")} />}
       {error ? <ErrorText>{error}</ErrorText> : null}
 
-      <PageSection title={t("publisher.ongoingTitle")} hint={t("publisher.ongoingHint")}>
+      {/* On laptops each section is a row of its own (see PageSection). */}
+      <View style={wide ? styles.rows : styles.stack}>
+      <PageSection side title={t("publisher.ongoingTitle")} hint={t("publisher.ongoingHint")}>
         <Text style={styles.body}>{t(ongoing.length ? "publisher.ongoingOn" : "publisher.ongoingOff")}</Text>
         {!editable ? null : ongoing.length ? (
           <Button
@@ -167,6 +171,7 @@ export default function PublisherSettingsScreen() {
       </PageSection>
 
       <PageSection
+        side
         title={t("publisher.callRulesTitle")}
         hint={t(current.length ? "publisher.callRulesHint" : "publisher.noCurrentCalls")}
       >
@@ -183,13 +188,14 @@ export default function PublisherSettingsScreen() {
         ) : null}
       </PageSection>
 
-      <PageSection title={t("publisher.genres")} hint={t("publisher.profileGenresHint")}>
+      <PageSection side title={t("publisher.genres")} hint={t("publisher.profileGenresHint")}>
         {editable ? (
-          genres.map((genre) => {
+          <View style={wide ? styles.genres : styles.stack}>
+          {genres.map((genre) => {
             const on = settings.genreIds.includes(genre.id);
             return (
+              <View key={genre.id} style={wide ? styles.genre : null}>
               <Checkbox
-                key={genre.id}
                 label={genreName(genre)}
                 checked={on}
                 disabled={busy}
@@ -200,8 +206,10 @@ export default function PublisherSettingsScreen() {
                   )
                 }
               />
+              </View>
             );
-          })
+          })}
+          </View>
         ) : chosenGenres.length ? (
           chosenGenres.map((genre) => (
             <Text key={genre.id} style={styles.body}>{genreName(genre)}</Text>
@@ -211,7 +219,7 @@ export default function PublisherSettingsScreen() {
         )}
       </PageSection>
 
-      <PageSection title={t("publisher.resubmissionTitle")}>
+      <PageSection side title={t("publisher.resubmissionTitle")}>
         {editable ? (
           <Checkbox
             label={t("publisher.resubmissionAllow")}
@@ -228,7 +236,7 @@ export default function PublisherSettingsScreen() {
         )}
       </PageSection>
 
-      <PageSection title={t("publisher.sharingTitle")} hint={t("publisher.sharingHint")}>
+      <PageSection side title={t("publisher.sharingTitle")} hint={t("publisher.sharingHint")}>
         {editable ? (
           POLICIES.map((policy) => (
             <Checkbox
@@ -248,7 +256,7 @@ export default function PublisherSettingsScreen() {
         )}
       </PageSection>
 
-      <PageSection title={t("publisher.authorsTitle")} hint={t("publisher.authorsHint")}>
+      <PageSection side title={t("publisher.authorsTitle")} hint={t("publisher.authorsHint")}>
         {associations.length ? (
           associations.map((a) => (
             <ListRow key={a.id} title={a.authorName} meta={t(`publisher.association_${a.status}`)} />
@@ -257,6 +265,7 @@ export default function PublisherSettingsScreen() {
           <Text style={styles.muted}>{t("publisher.noAssociations")}</Text>
         )}
       </PageSection>
+      </View>
 
       <Dialog
         visible={confirmStop}
@@ -272,6 +281,10 @@ export default function PublisherSettingsScreen() {
 }
 
 const styles = StyleSheet.create({
+  stack: { gap: space.md },
+  rows: { maxWidth: 880, marginTop: -space.lg - 1 },
+  genres: { flexDirection: "row", flexWrap: "wrap", alignSelf: "stretch", columnGap: space.lg },
+  genre: { width: 220 },
   body: { fontFamily: fonts.ui, fontSize: 16, lineHeight: 23, color: colors.ink },
   muted: { fontFamily: fonts.ui, fontSize: 14, lineHeight: 20, color: colors.inkMuted },
 });

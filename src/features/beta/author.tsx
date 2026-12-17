@@ -6,6 +6,7 @@ import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-nati
 import { Button } from "@/ui/button";
 import { Checkbox } from "@/ui/checkbox";
 import { Dialog } from "@/ui/dialog";
+import { useWide } from "@/ui/layout";
 import { PageSection } from "@/ui/page-section";
 import { ErrorText, Screen } from "@/ui/screen";
 import { TextField } from "@/ui/text-field";
@@ -25,6 +26,7 @@ const CREATE_ERRORS: Record<CreateError, string> = {
 // S-58: per work, choose a version and its pages, invite readers, follow each invite and revoke access.
 export function BetaReaders({ workId, title: workTitle }: { workId: string; title?: string }) {
   const { t } = useTranslation();
+  const wide = useWide();
   const [workspace, setWorkspace] = useState<BetaWorkspace | null>(null);
   const [versionId, setVersionId] = useState<string | null>(null);
   const [pagesText, setPagesText] = useState("");
@@ -93,6 +95,7 @@ export function BetaReaders({ workId, title: workTitle }: { workId: string; titl
   return (
     <Screen
       title={t("beta.title")}
+      width={wide ? "form" : "reading"}
       backLabel={t("beta.backToManuscript")}
       pinFooter={!!workspace?.versions.length}
       footer={
@@ -113,7 +116,7 @@ export function BetaReaders({ workId, title: workTitle }: { workId: string; titl
         <Text style={styles.meta}>{t("beta.noVersions")}</Text>
       ) : (
         <>
-          <PageSection title={`1. ${t("beta.chooseVersion")}`}>
+          <PageSection side title={`1. ${t("beta.chooseVersion")}`}>
             {workspace.versions.map((v) => {
               const selected = v.id === versionId;
               const name = [versionName(v.id), v.label].filter(Boolean).join(" · ");
@@ -133,12 +136,12 @@ export function BetaReaders({ workId, title: workTitle }: { workId: string; titl
             })}
           </PageSection>
 
-          <PageSection title={`2. ${t("beta.choosePages")}`}>
+          <PageSection side title={`2. ${t("beta.choosePages")}`}>
             <TextField label={t("beta.pagesLabel")} hint={t("beta.pagesHint")} value={pagesText} onChangeText={setPagesText} keyboardType="numbers-and-punctuation" />
             {pagesText.trim() && version && !ranges ? <ErrorText>{t("beta.pagesError", { pages: version.pages })}</ErrorText> : null}
           </PageSection>
 
-          <PageSection title={`3. ${t("beta.chooseReaders")}`}>
+          <PageSection side title={`3. ${t("beta.chooseReaders")}`}>
             {workspace.candidates.length ? (
               workspace.candidates.map((c) => (
                 <Checkbox
@@ -153,7 +156,7 @@ export function BetaReaders({ workId, title: workTitle }: { workId: string; titl
             )}
           </PageSection>
 
-          <PageSection title={`4. ${t("beta.stepApprovals")}`}>
+          <PageSection side title={`4. ${t("beta.stepApprovals")}`}>
             <View style={styles.notice}>
               {workspace.restrictions.length ? (
                 <>
@@ -169,7 +172,7 @@ export function BetaReaders({ workId, title: workTitle }: { workId: string; titl
           </PageSection>
 
           {workspace.shares.length ? (
-            <PageSection title={t("beta.shares")}>
+            <PageSection side title={t("beta.shares")}>
               {workspace.shares.map((s) => {
                 const open = s.readers.filter((r) => r.status !== "revoked");
                 return (
@@ -217,16 +220,16 @@ export function BetaReaders({ workId, title: workTitle }: { workId: string; titl
 const styles = StyleSheet.create({
   intro: { fontFamily: fonts.ui, fontSize: 15, lineHeight: 22, color: colors.inkMuted },
   work: { fontFamily: fonts.uiSemiBold, fontSize: 17, color: colors.ink },
-  option: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", minHeight: 48, paddingHorizontal: space.md, borderWidth: 1, borderColor: colors.lineSoft, borderRadius: radius.field, backgroundColor: colors.surface },
+  option: { alignSelf: "stretch", flexDirection: "row", justifyContent: "space-between", alignItems: "center", minHeight: 48, paddingHorizontal: space.md, borderWidth: 1, borderColor: colors.lineSoft, borderRadius: radius.field, backgroundColor: colors.surface },
   optionSelected: { borderColor: colors.burgundy, backgroundColor: colors.primarySoft },
   optionText: { fontFamily: fonts.ui, fontSize: 15, color: colors.ink },
   optionTextSelected: { fontFamily: fonts.uiSemiBold, color: colors.burgundy },
   meta: { fontFamily: fonts.ui, fontSize: 14, color: colors.inkMuted },
-  notice: { gap: space.xs, padding: space.md, borderRadius: radius.field, backgroundColor: colors.goldSoft },
+  notice: { alignSelf: "stretch", gap: space.xs, padding: space.md, borderRadius: radius.field, backgroundColor: colors.goldSoft },
   noticeText: { fontFamily: fonts.ui, fontSize: 14, lineHeight: 20, color: colors.ink },
   noticeName: { fontFamily: fonts.uiSemiBold, fontSize: 14, color: colors.ink },
   // Shares are set apart by space, not lines, as the list rows elsewhere; no rule trails the last one.
-  card: { gap: space.xs, paddingVertical: space.md },
+  card: { alignSelf: "stretch", gap: space.xs, paddingVertical: space.md },
   pages: { fontFamily: fonts.heading, fontSize: 18, color: colors.ink },
   state: { fontFamily: fonts.uiSemiBold, fontSize: 14, color: colors.burgundy },
   readerRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: space.md, minHeight: 48 },
