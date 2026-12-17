@@ -34,7 +34,7 @@ const LINK_ICON: number = require("@10play/tentap-editor/src/assets/link.png");
 function address(typed: string): string {
   const value = typed.trim();
   // A colon followed by digits is a port, not a scheme. TipTap refuses unsafe schemes such as javascript:.
-  if (!value || /^[a-z][a-z0-9+.-]*:(?!d)/i.test(value)) return value;
+  if (!value || /^[a-z][a-z0-9+.-]*:(?!\d)/i.test(value)) return value;
   if (/^[^\s@/:]+@[^\s@/:]+\.[^\s@/:]+$/.test(value)) return `mailto:${value}`;
   return `https://${value.replace(/^\/\//, "")}`;
 }

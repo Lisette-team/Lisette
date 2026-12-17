@@ -101,6 +101,17 @@ test("a link needs selected text, takes https when no scheme is typed, and is re
   expect(html()).toBe("<p>site</p>");
 });
 
+test.each([
+  ["example.com:8080/a", "https://example.com:8080/a"],
+  ["mailto:dan@example.com", "mailto:dan@example.com"],
+])("the typed address %s is stored as %s", (typed, stored) => {
+  show({ value: "<p>site</p>" });
+  selectAll();
+  click("Link");
+  typeAddress(typed);
+  expect(html()).toContain(`href="${stored}"`);
+});
+
 test("a script address is never stored", () => {
   show({ value: "<p>site</p>" });
   selectAll();
