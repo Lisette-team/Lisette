@@ -15,7 +15,8 @@
     "lint": "expo lint",
     "test": "jest",
     "test:web": "playwright test",
-    "test:gateway": "jest --runInBand --config jest.gateway.config.js"
+    "test:gateway": "jest --runInBand --config jest.gateway.config.js",
+    "seed:images": "node scripts/seed-images.cjs"
   },
   "dependencies": {
     "@10play/tentap-editor": "^1.1.0",

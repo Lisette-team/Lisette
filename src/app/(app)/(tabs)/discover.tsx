@@ -33,8 +33,8 @@ const PILL_ICON: Record<Pill, IconName> = {
 };
 
 // Discover (S-70): everyone's posts first, newest first. The pills pick what the search looks through;
-// without a search, writers' Publications and Calls pills browse the catalogue (S-24) and the other pills
-// invite a search. The events map joins later (05.1).
+// without a search, writers' Publications and Calls pills browse the catalogue (S-24), the pills
+// Writers, Readers, Publications and Books list what exists and narrow it as the person types. The events map joins later (05.1).
 export default function Discover() {
   const { t } = useTranslation();
   const author = useSession()?.authorEnabled === true;
@@ -53,6 +53,8 @@ export default function Discover() {
   else if (searching) content = <SearchResults key={`${pill}:${term}`} query={term} category={pill} />;
   else if (author && (pill === "publisher" || pill === "call"))
     content = <Catalogue key={pill} initialTab={pill === "call" ? "calls" : "publications"} embedded />;
+  else if (pill === "author" || pill === "reader" || pill === "publisher" || pill === "work")
+    content = <SearchResults key={pill} query="" category={pill} />;
   else
     content = (
       <View style={styles.empty}>

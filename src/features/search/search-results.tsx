@@ -21,8 +21,8 @@ const PAGE: Record<SearchCategory, (id: string) => Href> = {
   call: (id) => `/open-call/${id}`,
 };
 
-// S-70: the matches in the category chosen in Discover's pills. Give it a key per query and category,
-// so each search starts from a clean slate.
+// S-70: the matches in the category chosen in Discover's pills; an empty query lists the accounts and books of Writers, Readers, Publications or Books.
+// Give it a key per query and category, so each search starts from a clean slate.
 export function SearchResults({ query, category }: { query: string; category: SearchCategory }) {
   const { t } = useTranslation();
   const [results, setResults] = useState<SearchResult[] | null>(null);
@@ -41,7 +41,7 @@ export function SearchResults({ query, category }: { query: string; category: Se
 
   if (error) return <ErrorText>{error}</ErrorText>;
   if (!results) return <ActivityIndicator accessibilityLabel={t("common.loading")} color={colors.burgundy} style={styles.loading} />;
-  if (results.length === 0) return <Text style={styles.empty}>{t("search.nothing", { query })}</Text>;
+  if (results.length === 0) return <Text style={styles.empty}>{query ? t("search.nothing", { query }) : t("search.noAccounts")}</Text>;
 
   return (
     <View style={styles.list}>

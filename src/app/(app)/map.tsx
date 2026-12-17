@@ -14,7 +14,7 @@ import { locationAccess } from "@/features/map/location-access";
 import { type MeAvatar, meAvatar } from "@/features/map/me-avatar";
 import { MapView } from "@/features/map/map-view";
 import { PlaceSearch } from "@/features/map/place-search";
-import type { LatLng, LiteraryPlace, MapItem } from "@/features/map/types";
+import type { LatLng, LiteraryPlace, MapFocus, MapItem } from "@/features/map/types";
 import { AudienceToggle } from "@/ui/audience-toggle";
 import { Button } from "@/ui/button";
 import { ChoiceChips } from "@/ui/choice-chips";
@@ -59,13 +59,19 @@ export default function MapScreen() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   // "Add here" places a discovery; events are made from the "+" tab, which has its own place search.
   const [picking, setPicking] = useState(false);
+  const [searchingPlace, setSearchingPlace] = useState(false);
+  // Anyone can search the map from the lupa; "Add here" also searches, to find the spot for a discovery.
+  const [searchOpen, setSearchOpen] = useState(false);
+  // The place the person searched for, marked on the map until they tap elsewhere.
+  const [found, setFound] = useState<(LatLng & { name: string }) | null>(null);
+  const showPlaceSearch = (picking || searchOpen) && searchingPlace;
   // Under the Discoveries pill: all discovered, the favourites, or (writers and publications) what they placed.
   const [shelf, setShelf] = useState<Shelf | null>(null);
   // The map needs the favourites' ids to filter its markers; the list reads them itself.
   const [favoriteIds, setFavoriteIds] = useState<Set<string> | null>(null);
   const [center, setCenter] = useState<LatLng | null>(null);
   const [me, setMe] = useState<LatLng | null>(null);
-  const [focus, setFocus] = useState<LatLng | null>(null);
+  const [focus, setFocus] = useState<MapFocus | null>(null);
   const [locationOff, setLocationOff] = useState(false);
   const [locationCoarse, setLocationCoarse] = useState(false);
   // Settings > "Use my location on the map"; null while it is being read.
@@ -131,11 +137,16 @@ export default function MapScreen() {
   const shown = useMemo(
     () =>
       filterItems(items, filter).filter(
-        (i) => filter !== "discoveries" || shelf === null || (shelf === "created" ? i.creatorId === userId : !!favoriteIds?.has(i.id)),
+        (i) => filter !== "discoveries" || picking || shelf === null || (shelf === "created" ? i.creatorId === userId : !!favoriteIds?.has(i.id)),
       ),
-    [items, filter, shelf, favoriteIds, userId],
+    [items, filter, picking, shelf, favoriteIds, userId],
   );
-  const selectOnMap = useCallback(async (id: string | null) => setSelectedId(picking ? null : id), [picking]);
+  // The list holds events; discoveries have their own pill and list.
+  const listed = useMemo(() => shown.filter((i) => i.kind === "event"), [shown]);
+  const selectOnMap = useCallback(async (id: string | null) => {
+    setSelectedId(picking ? null : id);
+    setFound(null);
+  }, [picking]);
   const centerOnMap = useCallback(async (c: LatLng) => setCenter(c), []);
   const selected = shown.find((i) => i.id === selectedId) ?? null;
   const open = (id: string, kind: MapItem["kind"] = "event") => router.push(kind === "discovery" ? `/discovery/${id}` : `/event/${id}`);
@@ -206,6 +217,8 @@ export default function MapScreen() {
   const startPicking = () => {
     setSelectedId(null);
     setView("map");
+    setSearchingPlace(false);
+    setSearchOpen(false);
     setPicking(true);
   };
 
@@ -223,6 +236,7 @@ export default function MapScreen() {
             onValueChange={(map) => {
               setView(map ? "map" : "list");
               setPicking(false);
+              setSearchOpen(false);
             }}
           />
         ) : null}
@@ -249,7 +263,7 @@ export default function MapScreen() {
             setSelectedId(null);
           }}
         />
-        {filter === "discoveries" ? (
+        {filter === "discoveries" && !picking ? (
           <View style={styles.shelf}>
             <FilterPill<Shelf>
               label={t("discoveries.filter")}
@@ -284,16 +298,25 @@ export default function MapScreen() {
               ))}
             </>
           ) : null}
-          {shown.length === 0 ? <EmptyState title={t(`map.empty_${filter}`)} /> : null}
-          {sortForList(shown).map((item) => (
+          {listed.length === 0 ? <EmptyState title={t(`map.empty_${filter}`)} /> : null}
+          {sortForList(listed).map((item) => (
             <ListRow key={item.id} title={item.title} subtitle={rowSubtitle(item)} body={item.hint ?? undefined} muted={item.cancelled} onPress={() => open(item.id, item.kind)} />
           ))}
         </ScrollView>
       ) : (
         <View style={styles.body}>
-          {picking ? <View style={styles.search}><PlaceSearch onPick={setFocus} /></View> : null}
+          {picking || searchOpen ? <View style={styles.search}><PlaceSearch places={places} near={me ?? center} onActiveChange={setSearchingPlace} onPick={({ lat, lng, name }) => {
+            const place = { lat, lng };
+            if (!picking) {
+              setSearchOpen(false);
+              setFound({ ...place, name });
+            }
+            setCenter(place);
+            setFocus((last) => ({ ...place, animate: false, requestId: (last?.requestId ?? 0) + 1 }));
+          }} /></View> : null}
           <View style={styles.body}>
           <MapView
+            hidden={showPlaceSearch}
             items={shown}
             selectedId={selectedId}
             picking={picking}
@@ -301,16 +324,18 @@ export default function MapScreen() {
             places={places}
             avatar={avatar}
             focus={focus}
+            found={found}
             onSelect={selectOnMap}
             onCenter={centerOnMap}
           />
-          {shown.length === 0 && !failed ? <Fleeting key={filter}><View pointerEvents="none" style={styles.emptyOverMap}><EmptyState title={t(`map.empty_${filter}`)} compact /></View></Fleeting> : null}
+          {shown.length === 0 && !failed && !showPlaceSearch ? <Fleeting key={filter}><View pointerEvents="none" style={styles.emptyOverMap}><EmptyState title={t(`map.empty_${filter}`)} compact /></View></Fleeting> : null}
           {picking ? (
-            <View style={[styles.sheet, styles.placeBar, { bottom: space.md + bottom }]}>
-              <Button label={t("map.cancel")} variant="secondary" onPress={() => setPicking(false)} />
+            <View pointerEvents="box-none" style={[styles.placeBar, { bottom: space.sm + bottom }]}>
+              <Button label={t("map.cancel")} size="compact" style={styles.cancelPlacement} onPress={() => setPicking(false)} />
               <Button
                 label={t("map.putHere")}
-                disabled={!center}
+                size="compact"
+                disabled={!center || showPlaceSearch}
                 onPress={() => center && router.push(`/discovery/edit?lat=${center.lat}&lng=${center.lng}`)}
               />
             </View>
@@ -324,6 +349,11 @@ export default function MapScreen() {
             </View>
           ) : addDiscovery ? (
             <Button label={t("map.addHere")} icon="plus" onPress={startPicking} style={[styles.addHere, { bottom: space.md + bottom }]} />
+          ) : null}
+          {!picking && !selected ? (
+            <View style={[styles.lupa, { bottom: space.md + bottom }]}>
+              <IconButton badge icon={searchOpen ? "close" : "search"} label={t(searchOpen ? "map.closeSearch" : "map.openSearch")} onPress={() => { setSearchOpen(!searchOpen); setSearchingPlace(false); setFound(null); }} />
+            </View>
           ) : null}
           </View>
         </View>
@@ -349,8 +379,10 @@ const styles = StyleSheet.create({
   emptyOverMap: { position: "absolute", top: space.md, left: gutter, right: gutter, backgroundColor: colors.paper, borderRadius: 16, padding: space.sm },
   shelf: { alignSelf: "flex-end" },
   sheet: { position: "absolute", left: gutter, right: gutter, bottom: space.md, maxWidth: contentMaxWidth - 2 * gutter, alignSelf: "center", backgroundColor: colors.surface, padding: space.md, gap: space.sm },
-  placeBar: { flexDirection: "row", justifyContent: "flex-end", borderRadius: 16 },
+  placeBar: { position: "absolute", left: 0, right: 0, flexDirection: "row", justifyContent: "center", gap: space.md, paddingHorizontal: gutter },
+  cancelPlacement: { backgroundColor: colors.ink },
   sheetTitle: { fontFamily: fonts.heading, fontSize: 22, color: colors.ink, paddingHorizontal: space.md },
   meta: { fontFamily: fonts.ui, fontSize: 14, color: colors.inkMuted },
   addHere: { position: "absolute", right: gutter, bottom: space.md },
+  lupa: { position: "absolute", left: gutter, bottom: space.md },
 });

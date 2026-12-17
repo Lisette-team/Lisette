@@ -1,9 +1,11 @@
+import type { Announcement } from "./announcement";
 import { supabase } from "@/lib/supabase";
 
 // shortcut: only the two interface languages; add codes here when calls accept other manuscript languages.
 export const CALL_LANGUAGES = ["ro", "en"] as const;
 
 export type CallInput = {
+  announcement?: Announcement;
   title: string;
   description: string | null;
   // null start = now; null deadline = always open.
@@ -15,6 +17,7 @@ export type CallInput = {
 };
 
 export type Call = {
+  announcement?: Announcement | null;
   id: string;
   title: string;
   description: string | null;
@@ -57,9 +60,7 @@ export function isoToDay(iso: string): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
 
-const CALL_COLUMNS =
-  "id, title, description, opens_at, closes_at, accepted_languages, req_full_manuscript, req_synopsis, req_sample, " +
-  "req_genre, req_author_intro, published_at, cancelled_at, call_genres(genre_id)";
+const CALL_COLUMNS = "*, call_genres(genre_id)";
 
 type CallRow = Omit<Call, "genre_ids"> & { call_genres: { genre_id: string }[] };
 const toCall = ({ call_genres, ...row }: CallRow): Call => ({ ...row, genre_ids: call_genres.map((g) => g.genre_id) });
@@ -82,7 +83,8 @@ export async function getCall(id: string): Promise<Call> {
 }
 
 export async function saveCall(id: string | null, input: CallInput): Promise<string> {
-  const { data, error } = await supabase.rpc("save_call", {
+  const { data, error } = await supabase.rpc(input.announcement ? "save_announcement" : "save_call", {
+    ...(input.announcement ? { announcement: input.announcement } : {}),
     call_id: id,
     title: input.title,
     description: input.description,

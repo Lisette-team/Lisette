@@ -19,6 +19,8 @@ import { colors, contentMaxWidth, fonts, gutter, space } from "./theme";
 
 type Props = {
   title?: string;
+  // Keep the navigation row for pages whose heading is already in the content.
+  hideTitle?: boolean;
   backLabel?: string;
   // Shown at the right of the title, such as the Profile button.
   action?: ReactNode;
@@ -36,7 +38,7 @@ type Props = {
 // Set around the tab navigator: its tab bar already pads the bottom inset, so tab screens skip it.
 export const InTabsContext = createContext(false);
 
-export function Screen({ title, backLabel, action, children, footer, scrollRef, pinFooter = false, behind }: Props) {
+export function Screen({ title, hideTitle, backLabel, action, children, footer, scrollRef, pinFooter = false, behind }: Props) {
   const inTabs = useContext(InTabsContext);
   const column = useColumn();
   return (
@@ -47,7 +49,7 @@ export function Screen({ title, backLabel, action, children, footer, scrollRef, 
         {title ? (
           <TopBar column={column}>
             {backLabel ? <BackArrow label={backLabel} /> : null}
-            <Text accessibilityRole="header" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={titleStyle}>{title}</Text>
+            {hideTitle ? null : <Text accessibilityRole="header" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={titleStyle}>{title}</Text>}
             {action}
           </TopBar>
         ) : null}

@@ -21,7 +21,7 @@ jest.mock("expo-router", () => ({
 }));
 jest.mock("@/features/manuscripts/pdf-reader", () => ({ PdfReader: () => null }));
 jest.mock("@/features/account/session", () => ({ useSession: () => mockSession }));
-jest.mock("@/features/map/api", () => ({ ...jest.requireActual("@/features/map/api"), createEvent: jest.fn(), updateEvent: jest.fn(), eventDetail: jest.fn() }));
+jest.mock("@/features/map/api", () => ({ ...jest.requireActual("@/features/map/api"), createEvent: jest.fn(), updateEvent: jest.fn(), eventDetail: jest.fn(), literaryPlaces: jest.fn().mockResolvedValue([]) }));
 jest.mock("@/features/search/api", () => ({ ...jest.requireActual("@/features/search/api"), search: jest.fn() }));
 jest.mock("@/features/community/api", () => ({ ...jest.requireActual("@/features/community/api"), searchPublicWorks: jest.fn(), prepareImage: jest.fn(), uploadImage: jest.fn(), imageUrl: (p: string) => `https://example.test/${p}` }));
 const mockPickImage = jest.fn();
@@ -57,8 +57,10 @@ test("creates an event at the pin with the device zone", async () => {
   await save();
   await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/event/new1"));
   expect(mockApi.createEvent).toHaveBeenCalledWith(expect.objectContaining({
-    title: "Book launch", lat: 44.4, lng: 26.1, timezone: zone, startsAt: api.eventStartIso("2030-12-10", "18:00"), endsAt: null, registrationUrl: null, participantIds: [], workIds: [],
+    title: "Book launch", lat: 44.4, lng: 26.1, timezone: zone, startsAt: api.eventStartIso("2030-12-10", "18:00"), endsAt: null, participantIds: [], workIds: [],
   }));
+  expect(mockApi.createEvent.mock.calls[0][0]).not.toHaveProperty("registrationUrl");
+  expect(screen.queryByLabelText(/Registration link/)).toBeNull();
 });
 
 test("a picked cover photo is uploaded to the events folder and sent as coverPath", async () => {
@@ -92,7 +94,6 @@ test("moving the mini map moves the pin", async () => {
 test.each([
   [{ "Starts at (HH:MM)": "25:00" }, "Check the date and time."],
   [{ "Ends at (HH:MM, optional)": "17:00" }, "The end must come after the start."],
-  [{ "Registration link (https, optional)": "http://tickets.example" }, "The link must start with https://."],
 ])("refuses %p", async (wrong, message) => {
   await render(<EventEditor />, { wrapper: SafeArea });
   await fill({ Title: "Book launch", "Date (YYYY-MM-DD)": "2030-12-10", "Starts at (HH:MM)": "18:00", ...wrong });
@@ -121,7 +122,7 @@ test("edit mode loads the event and calls updateEvent", async () => {
   const startsAt = api.eventStartIso("2030-12-10", "18:00")!;
   const detail: EventDetail = {
     id: "e1", title: "Book launch", description: null, startsAt, endsAt: null, timezone: "Europe/Bucharest", venue: "Bookshop", lat: 44.43, lng: 26.1,
-    registrationUrl: null, coverPath: null, cancelled: false, isCreator: true, creator: { id: "w1", name: "Ana" },
+    coverPath: null, cancelled: false, isCreator: true, creator: { id: "w1", name: "Ana" },
     participants: [{ id: "w1", name: "Ana", status: "confirmed" }, { id: "w2", name: "Dan", status: "pending" }],
     works: [{ id: "b1", title: "The River", coverPath: null, coverTitleColor: null }], myIntent: null, myInvitation: null,
   };

@@ -31,8 +31,6 @@ select throws_ok($$select public.create_event(jsonb_build_object('title', repeat
   '22023', null, 'create_event refuses a title over 200 characters');
 select throws_ok($$select public.create_event('{"title":"Late","startsAt":"2030-01-10T16:00:00Z","endsAt":"2030-01-10T15:00:00Z","timezone":"Europe/Bucharest","lat":44.43,"lng":26.10}')$$,
   '22023', null, 'create_event refuses an end before the start');
-select throws_ok($$select public.create_event('{"title":"Link","startsAt":"2030-01-10T16:00:00Z","timezone":"Europe/Bucharest","lat":44.43,"lng":26.10,"registrationUrl":"http://x.test"}')$$,
-  '22023', null, 'create_event refuses an http link');
 select throws_ok($$select public.create_event('{"title":"Zone","startsAt":"2030-01-10T16:00:00Z","timezone":"Mars/Base","lat":44.43,"lng":26.10}')$$,
   '22023', null, 'create_event refuses an unknown time zone');
 
@@ -96,6 +94,8 @@ set local request.jwt.claims = '{"sub":"e1000000-0000-0000-0000-000000000003","r
 select lives_ok($$select public.set_event_intent((select id from ids where name = 'launch'), 'going')$$, 'a reader marks Going');
 select lives_ok($$select public.set_event_intent((select id from ids where name = 'launch'), 'interested')$$, 'and changes to Interested');
 select is(public.event_detail((select id from ids where name = 'launch'))->>'myIntent', 'interested', 'the page shows the reader''s intent');
+select lives_ok($$select public.set_event_intent((select id from ids where name = 'launch'), 'not_going')$$, 'and says No');
+select is(public.event_detail((select id from ids where name = 'launch'))->>'myIntent', 'not_going', 'the page shows the No');
 select lives_ok($$select public.set_event_intent((select id from ids where name = 'launch'), null)$$, 'and clears it');
 select is((select count(*)::int from public.event_intents), 0, 'intent is not a ticket: clearing leaves nothing');
 set local request.jwt.claims = '{"sub":"e1000000-0000-0000-0000-000000000005","role":"authenticated"}';

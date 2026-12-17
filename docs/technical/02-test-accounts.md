@@ -23,3 +23,22 @@ Ana owns the public books **Grădina dintre pagini** and **Orașul de hârtie**,
 The reader has a review and rating on „Grădina dintre pagini”; the writer owns that book and cannot review it.
 
 Four additional readers, `cititor2@lisette.local` through `cititor5@lisette.local` (password `parola_test`), provide ratings for the statistics fixture.
+
+## Demo content (`supabase/seed-demo.sql`)
+
+`supabase db reset` also loads `supabase/seed-demo.sql`, which shows the app with content in it. The password is `parola_test`. Books, calls, publications, events and discoveries have public-domain paintings as pictures: after a reset run `npm run seed:images` to upload them to the local storage (they are in `supabase/seed-images`). Avatars are not seeded.
+
+| Account | Email | What it has |
+|---|---|---|
+| Irina Vasilescu (writer) | `irina@lisette.local` | Bio and links, the book „Gara de la miezul nopții”, two posts, a discovery in Cluj, a workshop event. |
+| Matei Rusu (writer) | `matei@lisette.local` | Poet from Iași, the book „Lumina de după”, two posts, a discovery in Iași. |
+| Sofia Dragomir (writer) | `sofia@lisette.local` | Science fiction, the book „Stația din Deltă”, two posts, a discovery in the Delta. |
+| Cezar Lungu (writer) | `cezar@lisette.local` | Essayist, the book „Cărți citite târziu”, two posts, a discovery in Brașov. |
+| Editura Meridian | `meridian@lisette.local` | Contest „Premiul Meridian pentru debut în proză” (three prizes), a discovery and a book launch event. |
+| Revista Lanterna | `lanterna@lisette.local` | Poetry contest „Lanterna”, a discovery and a poetry evening event. |
+| Editura Cartea de Nisip | `nisip@lisette.local` | Open call for non-fiction (paid per manuscript, no closing date), a discovery and a book fair event. |
+| Mara Enache, editor independent | `mara@lisette.local` | Short prose contest „Prima pagină” (prizes in euro), a discovery in Timișoara. |
+
+The eight demo posts have reactions (love, okay, dislike) and 12 comments, some with replies. The test readers `cititor@lisette.local` and `cititor2@lisette.local` follow Irina, Matei, Sofia and Editura Meridian, so Home shows their posts.
+
+**Demo discovery:** "Descoperire demo" (by Irina Vasilescu, in central Bucharest) opens from anywhere, so any reader can show the unlock and the reveal without being at the place. Every other discovery still needs the phone to be within 100 m. Mihai Dobre has it in his collection, and every reader sees it locked each time it is opened, so the unlock and the reveal can be shown again and again.

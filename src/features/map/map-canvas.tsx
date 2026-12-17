@@ -11,7 +11,8 @@ import { colors, tints } from "@/ui/theme";
 import { LITERARY_SOURCE, MAPLIBRE_SCRIPT, mapStyle, PLACES_SOURCE, START_VIEW } from "./map-style";
 import { polygonAt } from "./geometry";
 import { markerSvg, placeBadgeSvg } from "./markers";
-import type { LatLng, LiteraryPlace, MapItem } from "./types";
+import { useMapFocus } from "./map-camera";
+import type { LatLng, LiteraryPlace, MapFocus, MapItem } from "./types";
 
 type Lib = typeof MapLibreGL;
 let loading: Promise<Lib> | null = null;
@@ -68,7 +69,9 @@ type Props = {
   places: LiteraryPlace[];
   // The reader's photo, or their generated avatar, shown in the drop above their position.
   avatar?: { uri: string | null; tint: string; generated: boolean } | null;
-  focus: LatLng | null;
+  focus: MapFocus | null;
+  // The place the person searched for: marked with a large gold pin and its name, so it stands out from the events.
+  found?: (LatLng & { name: string }) | null;
   onSelect: (id: string | null) => Promise<void>;
   onCenter: (center: LatLng) => Promise<void>;
   // The map has drawn, or could not load: the screen may take its loading picture away.
@@ -77,7 +80,7 @@ type Props = {
 };
 
 // The one map of Lisette (design §4, approach A): maplibre-gl, inline on web and in a WebView on Android.
-export default function MapCanvas({ items, selectedId, picking, me, places, avatar, focus, onSelect, onCenter, onReady }: Props) {
+export default function MapCanvas({ items, selectedId, picking, me, places, avatar, focus, found, onSelect, onCenter, onReady }: Props) {
   const container = useRef<HTMLDivElement>(null);
   const map = useRef<MapLibre | null>(null);
   const fitted = useRef(false);
@@ -94,7 +97,7 @@ export default function MapCanvas({ items, selectedId, picking, me, places, avat
   // A tap on a bookshop, library or café names it, with its address, in a small popup; elsewhere it clears the
   // selection, or moves the pin.
   const tapped = useEffectEvent((at: LatLng, place?: { name: string; address?: string }) => {
-    if (picking) return void map.current?.easeTo({ center: [at.lng, at.lat] });
+    if (picking) return void map.current?.jumpTo({ center: [at.lng, at.lat] });
     select(null);
     if (!place || !map.current || !lib.current) return;
     const box = document.createElement("div");
@@ -198,18 +201,40 @@ export default function MapCanvas({ items, selectedId, picking, me, places, avat
   // Show every item once, unless the screen asked to look at one place.
   useEffect(() => {
     const m = map.current;
-    if (!m || !lib.current || fitted.current || focus || items.length === 0) return;
+    if (!m || !lib.current || fitted.current) return;
+    if (focus) {
+      fitted.current = true;
+      return;
+    }
+    if (items.length === 0) return;
     fitted.current = true;
     const bounds = new lib.current.LngLatBounds();
     items.forEach((item) => bounds.extend([item.lng, item.lat]));
     m.fitBounds(bounds, { padding: 48, maxZoom: 13, duration: 0 });
   }, [items, focus, ready]);
 
+  useMapFocus(map, focus, ready);
+
   useEffect(() => {
-    if (!focus || !map.current) return;
-    fitted.current = true;
-    map.current.flyTo({ center: [focus.lng, focus.lat], zoom: 15 });
-  }, [focus, ready]);
+    const m = map.current;
+    const L = lib.current;
+    if (!m || !L || !found) return;
+    const box = document.createElement("div");
+    box.setAttribute("aria-hidden", "true");
+    box.style.cssText = "display:flex;flex-direction:column;align-items:center;pointer-events:none";
+    // The name comes from a place search, so it is set as text, never as markup.
+    const label = document.createElement("div");
+    label.textContent = found.name;
+    label.style.cssText = `max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:5px 12px;margin-bottom:2px;border-radius:14px;background:${colors.burgundy};color:${colors.onBurgundy};font:600 13px sans-serif;box-shadow:0 2px 6px ${colors.shadow}`;
+    const pin = document.createElement("div");
+    pin.style.lineHeight = "0";
+    pin.innerHTML =
+      `<svg xmlns="http://www.w3.org/2000/svg" width="52" height="52" viewBox="0 0 24 24"><ellipse cx="12" cy="21.2" rx="6" ry="2" fill="${colors.burgundy}" opacity="0.3"/>` +
+      `<path d="M12 21s7-6.2 7-11.5a7 7 0 0 0-14 0C5 14.8 12 21 12 21z" fill="${colors.gold}" stroke="${colors.burgundy}" stroke-width="1.5" stroke-linejoin="round"/><circle cx="12" cy="9.5" r="2.8" fill="${colors.burgundy}"/></svg>`;
+    box.append(label, pin);
+    const marker = new L.Marker({ element: box, anchor: "bottom" }).setLngLat([found.lng, found.lat]).addTo(m);
+    return () => void marker.remove();
+  }, [found, ready]);
 
   // Report the starting centre too, so "Put it here" works without moving the map.
   useEffect(() => {

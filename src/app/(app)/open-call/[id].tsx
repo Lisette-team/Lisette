@@ -1,3 +1,4 @@
+import { AnnouncementSummary } from "@/features/calls/announcement-summary";
 import { router, useLocalSearchParams } from "expo-router";
 import { formatDate } from "@/i18n/format";
 import { useEffect, useState } from "react";
@@ -76,8 +77,9 @@ export default function OpenCallPage() {
         }
       />
       {call.description ? <Text style={styles.description}>{call.description}</Text> : null}
+      {call.announcement && <AnnouncementSummary value={call.announcement} />}
       {session?.authorEnabled ? (
-        <Button label={t("submit.sendToCall")} onPress={() => router.push(`/submit/choose?callId=${call.id}`)} />
+        <Button label={t("submit.sendToCall")} onPress={() => router.push(call.announcement ? `/entry/${call.id}` : `/submit/choose?callId=${call.id}`)} />
       ) : null}
 
       <Text accessibilityRole="header" style={styles.section}>

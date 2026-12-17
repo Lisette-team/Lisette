@@ -61,6 +61,7 @@ select ok((select id from ids where name = 'pub') is not null, 'a publication ca
 set local request.jwt.claims = '{"sub":"d1000000-0000-0000-0000-000000000002","role":"authenticated"}';
 select ok(position('secret' in public.discovery_preview((select id from ids where name = 'd'))::text) = 0
   and position('discovery-assets' in public.discovery_preview((select id from ids where name = 'd'))::text) = 0, 'the preview exposes no text or image path');
+select is(public.discovery_preview((select id from ids where name = 'd'))->>'unlockAnywhere', 'false', 'an ordinary discovery needs the place');
 select is(public.discovery_content((select id from ids where name = 'd')), null, 'content is null before unlocking');
 select is((select count(*)::int from public.discovery_variant_versions), 0, 'a reader cannot select variant versions');
 select is((select count(*)::int from public.map_items() where kind = 'discovery' and id = (select id from ids where name = 'd') and hint = 'Where the water changes voice' and not unlocked), 1,
@@ -152,7 +153,22 @@ set local request.jwt.claims = '{"sub":"d1000000-0000-0000-0000-000000000006","r
 select is(public.discovery_preview((select id from ids where name = 'd')), null, 'a stranger gets nothing for a removed discovery');
 reset role;
 select is((select count(*)::int from public.discovery_variants where discovery_id = (select id from ids where name = 'd')), 2, 'removal keeps the rows');
-select is((select count(*)::int from storage.objects where bucket_id = 'discovery-assets'), 2, 'and the files');
+-- Only this test's own files: the bucket may already hold real ones.
+select is((select count(*)::int from storage.objects where bucket_id = 'discovery-assets' and name like 'd1000000-%'), 2, 'and the files');
+
+-- A demo discovery (set by seed data only) opens from anywhere, with no fix at all.
+reset role;
+insert into public.discoveries (id, creator_id, title, hint, location, unlock_anywhere) values
+  ('d5000000-0000-0000-0000-0000000000a1', 'd1000000-0000-0000-0000-000000000001', 'Demo', 'Opens anywhere',
+   extensions.st_setsrid(extensions.st_makepoint(26.1025, 44.4268), 4326)::extensions.geography, true);
+insert into public.discovery_variants (id, discovery_id, active) values ('d5100000-0000-0000-0000-0000000000a1', 'd5000000-0000-0000-0000-0000000000a1', true);
+insert into public.discovery_variant_versions (id, variant_id, body) values ('d5200000-0000-0000-0000-0000000000a1', 'd5100000-0000-0000-0000-0000000000a1', '<p>Shown in a demo</p>');
+update public.discovery_variants set current_version_id = 'd5200000-0000-0000-0000-0000000000a1' where id = 'd5100000-0000-0000-0000-0000000000a1';
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"d1000000-0000-0000-0000-000000000006","role":"authenticated"}';
+select is(public.discovery_preview('d5000000-0000-0000-0000-0000000000a1')->>'unlockAnywhere', 'true', 'the preview says a demo discovery opens from anywhere');
+select lives_ok($$select public.unlock_discovery('d5000000-0000-0000-0000-0000000000a1', 0, 0, 9999, now() - interval '1 day')$$, 'it opens far away, with a coarse and old fix');
+select is((select count(*)::int from public.my_discoveries() where id = 'd5000000-0000-0000-0000-0000000000a1'), 1, 'and it is in the collection');
 
 select * from finish();
 rollback;

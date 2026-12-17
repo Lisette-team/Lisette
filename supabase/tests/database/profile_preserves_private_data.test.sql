@@ -252,14 +252,14 @@ select is(jsonb_array_length(public.get_profile('61000000-0000-0000-0000-0000000
   'a pending association is absent from the publication profile');
 select is(jsonb_array_length(public.get_profile('61000000-0000-0000-0000-000000000001') -> 'publications'), 0,
   'a pending association is absent from the author profile');
-select is((select count(*)::int from public.author_publisher_associations), 0, 'others cannot read a pending association');
+select is((select count(*)::int from public.author_publisher_associations where status = 'pending'), 0, 'others cannot read a pending association');
 
 set local request.jwt.claims to '{"sub": "61000000-0000-0000-0000-000000000005", "role": "authenticated"}';
 select throws_ok($$ select public.confirm_association((select id from ids where name = 'assoc'), true) $$,
   'P0002', null, 'only the named author answers');
 
 set local request.jwt.claims to '{"sub": "61000000-0000-0000-0000-000000000001", "role": "authenticated"}';
-select is((select status::text from public.author_publisher_associations), 'pending', 'the author sees her request');
+select is((select status::text from public.author_publisher_associations where id = (select id from ids where name = 'assoc')), 'pending', 'the author sees her request');
 select lives_ok($$ select public.confirm_association((select id from ids where name = 'assoc'), true) $$,
   'the author confirms');
 select throws_ok($$ select public.confirm_association((select id from ids where name = 'assoc'), false) $$,

@@ -1,5 +1,5 @@
 import type { Database } from "@/lib/database.types";
-import { supabase } from "@/lib/supabase";
+import { supabase, supabaseUrl } from "@/lib/supabase";
 
 type Rows<F extends keyof Database["public"]["Functions"]> = Database["public"]["Functions"][F]["Returns"];
 
@@ -11,6 +11,8 @@ export type DiscoveryPreview = {
   id: string; title: string; hint: string; lat: number; lng: number;
   creator: { id: string; name: string }; workId: string | null;
   stopped: boolean; removed: boolean; isCreator: boolean; unlocked: boolean;
+  // A demo discovery opens from anywhere, so it can be shown without standing at the place.
+  unlockAnywhere: boolean;
 };
 
 // discovery_content(): the creator gets every variant, a reader only the one they unlocked.
@@ -98,5 +100,9 @@ export async function myPublicExcerpts(): Promise<PublicExcerpt[]> {
 export async function discoveryImageUrls(id: string): Promise<string[]> {
   const { data, error } = await supabase.functions.invoke("discovery-asset", { body: { discoveryId: id } });
   if (error) throw error;
-  return (data as { urls: string[] }).urls;
+  // Signed with the server's own address, so the link is moved to the address this app reaches the project at.
+  return (data as { urls: string[] }).urls.map((url) => {
+    const signed = new URL(url);
+    return `${supabaseUrl}${signed.pathname}${signed.search}`;
+  });
 }

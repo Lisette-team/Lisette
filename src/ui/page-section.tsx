@@ -15,12 +15,14 @@ type Props = {
   framed?: boolean;
   // Closer to what is above it, for a form of a few short sections.
   compact?: boolean;
+  // Without the short burgundy line under the title, where the dividers already set sections apart.
+  plain?: boolean;
 };
 
 // One section inside a long page, set apart without full-width lines or cards: a wide gap above, a serif
 // title larger than the items under it, and a short burgundy accent beneath the title, as in a printed
 // book's chapter opening. Sections read as clearly separate while the page stays open.
-export function PageSection({ title, hint, action, children, framed, compact }: Props) {
+export function PageSection({ title, hint, action, children, framed, compact, plain }: Props) {
   return (
     <View testID="page-section" style={[styles.section, (framed || compact) && styles.sectionTight]}>
       {framed ? <FrameDivider /> : null}
@@ -30,7 +32,7 @@ export function PageSection({ title, hint, action, children, framed, compact }: 
           <Text accessibilityRole="header" style={styles.title}>{title}</Text>
           {action ? <View style={styles.action}>{action}</View> : null}
         </View>
-        <View style={styles.accent} />
+        {plain ? null : <View style={styles.accent} />}
         {hint ? <Text style={styles.hint}>{hint}</Text> : null}
       </View>
       {children ? <View style={styles.body}>{children}</View> : null}

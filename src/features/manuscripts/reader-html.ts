@@ -193,18 +193,18 @@ export function readerHtml(request: { url: string; token: string; apikey: string
 
 // Builds the viewer page for one version with a fresh access token. `book` (BookOptions as JSON, so
 // it stays one stable value) asks for the page-turning reader instead of the scrolling one.
-export function useReaderHtml(versionId: string, submissionId?: string, materialId?: string, selection = false, selectionLabel?: string, shareVersionId?: string, pageSelection = false, thumbnailPage?: number, book?: string, betaShareId?: string): string | null {
+export function useReaderHtml(versionId: string, submissionId?: string, materialId?: string, selection = false, selectionLabel?: string, shareVersionId?: string, pageSelection = false, thumbnailPage?: number, book?: string, betaShareId?: string, entryFileId?: string): string | null {
   const [html, setHtml] = useState<string | null>(null);
   useEffect(() => {
     let active = true;
     void gatewayRequest(versionId, submissionId, materialId).then((request) => {
       // Beta pages: only the purpose and the share, so the gateway never sees a version to download.
-      const target = betaShareId ? { ...request, body: { purpose: "beta_read", betaShareId } } : shareVersionId ? { ...request, body: { ...request.body, shareVersionId, versionId: "" } } : request;
+      const target = entryFileId ? { ...request, body: { purpose: "entry_read", entryFileId } } : betaShareId ? { ...request, body: { purpose: "beta_read", betaShareId } } : shareVersionId ? { ...request, body: { ...request.body, shareVersionId, versionId: "" } } : request;
       if (active) setHtml(book ? bookHtml(target, JSON.parse(book) as BookOptions) : readerHtml(target, colors.paper, selection, selectionLabel, pageSelection, thumbnailPage));
     });
     return () => {
       active = false;
     };
-  }, [versionId, submissionId, materialId, selection, selectionLabel, shareVersionId, pageSelection, thumbnailPage, book, betaShareId]);
+  }, [versionId, submissionId, materialId, selection, selectionLabel, shareVersionId, pageSelection, thumbnailPage, book, betaShareId, entryFileId]);
   return html;
 }

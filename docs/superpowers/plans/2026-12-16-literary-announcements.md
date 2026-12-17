@@ -1,0 +1,6 @@
+# Literary announcements
+
+1. **Publisher form.** Use the existing editor and five steps. Save settings, including the cover, kind, prize or payment, author fields, materials, and work counts and optional lengths per creation type. Share the review with the public call page. Keep existing calls readable.
+2. **Writer entry.** Store one entry per writer and call, with all selected work versions and requested materials. Submit in one transaction. Enforce the per-type capacities, requested account fields, version ownership, sharing policy, and existing duplicate-work rules on the server. Retrying must return the same entry. Submitted works cannot be added or replaced.
+3. **Publication inbox.** Group by entry. Show only the requested account details. Link to the profile when the name was requested. A pen-name-only entry must not expose the link or real name through the list, detail, or data returned to the publication. Keep private document access subject to the existing manuscript protections.
+4. **Database rollout.** Verify the migration history against the intended branch before applying. Test old calls, submissions and access under real database roles. Verify the complete author-to-publication flow before release.

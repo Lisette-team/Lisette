@@ -33,6 +33,9 @@ jest.mock("@/features/map/me-avatar", () => ({ meAvatar: jest.fn() }));
 const mockFocus = jest.fn();
 const mockAvatar = jest.fn();
 const mockPlaces = jest.fn();
+const mockDom = jest.fn();
+const mockFound = jest.fn();
+let mockSelect: (id: string | null) => Promise<void> = async () => {};
 const mockPermission = jest.fn();
 const mockPosition = jest.fn();
 jest.mock("expo-location", () => ({
@@ -44,10 +47,13 @@ jest.mock("@/features/map/map-canvas", () => {
   const { Pressable, Text, View } = require("react-native");
   return {
     __esModule: true,
-    default: (props: { items: MapItem[]; picking: boolean; avatar?: unknown; places?: unknown; focus: { lat: number; lng: number } | null; onSelect(id: string): void; onCenter(c: { lat: number; lng: number }): void }) => {
+    default: (props: { found?: unknown; items: MapItem[]; picking: boolean; avatar?: unknown; places?: unknown; dom?: unknown; focus: { lat: number; lng: number } | null; onSelect(id: string): void; onCenter(c: { lat: number; lng: number }): void }) => {
       mockFocus(props.focus);
       mockAvatar(props.avatar);
       mockPlaces(props.places);
+      mockDom(props.dom);
+      mockFound(props.found);
+      mockSelect = props.onSelect as typeof mockSelect;
       return (
       <View>
         {props.items.map((item) => (
@@ -91,6 +97,17 @@ test("gives the map the reader's photo or generated avatar for the drop over the
   mockAccountAvatar.mockResolvedValue(generated);
   await render(<MapScreen />);
   await waitFor(() => expect(mockAvatar).toHaveBeenLastCalledWith(generated));
+});
+
+test("uses the fallback WebView for the map on iOS", async () => {
+  const platform = jest.replaceProperty(Platform, "OS", "ios");
+  try {
+    await render(<MapScreen />);
+    expect(await screen.findByTestId("marker-e1")).toBeOnTheScreen();
+    expect(mockDom).toHaveBeenLastCalledWith(expect.objectContaining({ useExpoDOMWebView: false }));
+  } finally {
+    platform.restore();
+  }
 });
 
 test("gives the map the bookshops, libraries and cafés, and still opens when they cannot be read", async () => {
@@ -194,15 +211,25 @@ test("an empty list shows the mascot with a line for the pill", async () => {
   expect(screen.getByText("No events from the accounts you follow yet.")).toBeOnTheScreen();
 });
 
-test("List shows every item as a row and Cancelled in words", async () => {
+test("List shows every event as a row and Cancelled in words, and no discoveries", async () => {
   await render(<MapScreen />);
   await screen.findByTestId("marker-e2");
   await fireEvent.press(screen.getByRole("button", { name: "List" }));
   expect(screen.getByText("Event e1")).toBeOnTheScreen();
-  expect(screen.getByText("Under the bridge")).toBeOnTheScreen();
+  expect(screen.queryByText("Under the bridge")).toBeNull();
   expect(screen.getByText(/^Cancelled · /)).toBeOnTheScreen();
   await fireEvent.press(screen.getByText("Event e1"));
   expect(mockPush).toHaveBeenCalledWith("/event/e1");
+});
+
+test("the list under Followed holds only followed events", async () => {
+  await render(<MapScreen />);
+  await screen.findByTestId("marker-e2");
+  await fireEvent.press(screen.getByRole("button", { name: "List" }));
+  await fireEvent.press(screen.getByRole("button", { name: "Followed" }));
+  expect(screen.getByText("Event e1")).toBeOnTheScreen();
+  expect(screen.queryByText("Gone")).toBeNull();
+  expect(screen.queryByText("Under the bridge")).toBeNull();
 });
 
 test("readers never see Add here", async () => {
@@ -230,14 +257,48 @@ test.each([
   expect(screen.getByRole("button", { name: "Add here" })).toBeOnTheScreen();
 });
 
-test("Add here places a discovery: the pin, then the discovery creator", async () => {
+test("a reader opens a place search from the lupa at the bottom left, near where they are, and the map goes to the pick", async () => {
+  mockPosition.mockImplementation(async (_options: unknown, listener: (fix: unknown) => void) => {
+    listener({ coords: { latitude: 45.7537, longitude: 21.2257, accuracy: 10 } });
+    return { remove: jest.fn() };
+  });
+  mockApi.searchPlaces.mockResolvedValue([{ name: "Muzeul de Artă, Timișoara", lat: 45.7585, lng: 21.2288 }]);
+  await render(<MapScreen />);
+  expect(screen.queryByLabelText("Search a place")).toBeNull();
+  await fireEvent.press(await screen.findByRole("button", { name: "Search the map" }));
+  await fireEvent.changeText(screen.getByLabelText("Search a place"), "muzeu");
+  await fireEvent.press(await screen.findByText("Muzeul de Artă, Timișoara"));
+  expect(mockApi.searchPlaces).toHaveBeenCalledWith("muzeu", "en", expect.objectContaining({ near: { lat: 45.7537, lng: 21.2257 } }));
+  await waitFor(() => expect(mockFocus).toHaveBeenLastCalledWith(expect.objectContaining({ lat: 45.7585, lng: 21.2288 })));
+  expect(screen.queryByLabelText("Search a place")).toBeNull();
+  // The map marks the place that was searched, with its name, so it can be told apart from the rest.
+  expect(mockFound).toHaveBeenLastCalledWith({ lat: 45.7585, lng: 21.2288, name: "Muzeul de Artă, Timișoara" });
+  // Tapping an empty spot of the map takes the mark away.
+  await act(async () => { await mockSelect(null); });
+  expect(mockFound).toHaveBeenLastCalledWith(null);
+});
+
+test("place search hides the map and finds Cărturești even if the geocoder fails", async () => {
   mockSession = { userId: "me", kind: "person", authorEnabled: true };
+  const bookshop = { id: "mercy", name: "Cărturești", kind: "bookshop" as const, address: "Str. Florimund Mercy, nr. 7", lat: 45.757053, lng: 21.228811 };
+  mockApi.literaryPlaces.mockResolvedValue([bookshop]);
+  mockApi.searchPlaces.mockRejectedValue(new Error("geocoder unavailable"));
   await render(<MapScreen />);
   await fireEvent.press(await screen.findByLabelText("Discoveries"));
+  expect(screen.getByRole("button", { name: "Show" })).toBeOnTheScreen();
   await fireEvent.press(await screen.findByRole("button", { name: "Add here" }));
+  await fireEvent.changeText(screen.getByLabelText("Search a place"), "carturesti");
+  expect(screen.getByLabelText("Searching for places")).toBeOnTheScreen();
+  expect(screen.queryByTestId("move-map")).toBeNull();
+  await waitFor(() => expect(screen.queryByLabelText("Searching for places")).toBeNull());
+  await fireEvent.press(screen.getByText(/^Cărturești, Str\. Florimund Mercy/));
+  expect(mockFocus).toHaveBeenLastCalledWith({ lat: bookshop.lat, lng: bookshop.lng, animate: false, requestId: 1 });
+  expect(screen.queryByRole("button", { name: "Show" })).toBeNull();
   await fireEvent.press(screen.getByTestId("move-map"));
   await fireEvent.press(screen.getByRole("button", { name: "Put it here" }));
   expect(mockPush).toHaveBeenCalledWith("/discovery/edit?lat=44.4&lng=26.1");
+  await fireEvent.press(screen.getByRole("button", { name: "Cancel" }));
+  expect(screen.getByRole("button", { name: "Show" })).toBeOnTheScreen();
 });
 
 test("a publication places a discovery the same way", async () => {

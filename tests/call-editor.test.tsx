@@ -40,6 +40,21 @@ beforeEach(() => {
   mockSupabase.signInAs(user.email);
 });
 
+// A day button of the calendar, which opens on the current month.
+const day = (date: number) => {
+  const now = new Date();
+  return screen.getByRole("button", { name: new Date(now.getFullYear(), now.getMonth(), date).toLocaleDateString("en", { dateStyle: "long" }) });
+};
+
+const next = async () => fireEvent.press(await screen.findByRole("button", { name: "Continue" }));
+
+const finishForPublication = async () => {
+  await next();
+  await next();
+  await next();
+  await next();
+};
+
 const lastInput = (): CallInput => api.saveCall.mock.calls.at(-1)[1];
 
 const storedCall = (overrides: object) => ({
@@ -83,13 +98,16 @@ describe("call_editor", () => {
 
     await fireEvent.changeText(await screen.findByLabelText("Title"), "Concurs de poezie");
     await fireEvent.changeText(screen.getByLabelText("Description"), "Trimite trei poezii.");
-    await fireEvent.press(screen.getByRole("checkbox", { name: "Synopsis" }));
+    await next();
+    await next();
     await fireEvent.press(await screen.findByRole("checkbox", { name: "Poetry" }));
+    await next();
+    await fireEvent.press(screen.getByRole("checkbox", { name: "Synopsis" }));
     await fireEvent.press(screen.getByRole("button", { name: "Save draft" }));
 
     await waitFor(() => expect(api.saveCall).toHaveBeenCalledTimes(1));
     expect(api.saveCall.mock.calls[0][0]).toBeNull();
-    expect(lastInput()).toEqual({
+    expect(lastInput()).toMatchObject({
       title: "Concurs de poezie",
       description: "Trimite trei poezii.",
       opensAt: null,
@@ -100,16 +118,163 @@ describe("call_editor", () => {
     });
   });
 
-  test("a deadline closes the call at the end of that day", async () => {
+  test("a contest keeps the prize, the requested identity, conditions and limits in the draft", async () => {
+    await renderRouter("./src/app", { initialUrl: "/call/new" });
+    await fireEvent.changeText(await screen.findByLabelText("Title"), "Versuri");
+    await fireEvent.press(screen.getByRole("tab", {name: "Literary contest"}));
+    await fireEvent(screen.getByRole("switch", {name: "Prizes awarded"}), "valueChange", true);
+    // Three prizes come named; a name is edited in place after the pencil, a description after its own icon.
+    expect(screen.getByText("Prize I")).toBeOnTheScreen();
+    expect(screen.getByText("Prize III")).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole("button", {name: "Add a prize"}));
+    expect(screen.getByText("Prize IV")).toBeOnTheScreen();
+    await fireEvent.press(screen.getAllByRole("button", {name: "Rename prize"})[1]);
+    await fireEvent.changeText(screen.getByLabelText("Prize name"), "Special mention");
+    expect(screen.queryByLabelText("Prize description")).toBeNull();
+    await fireEvent.press(screen.getAllByRole("button", {name: "Describe prize"})[0]);
+    await fireEvent.changeText(screen.getByLabelText("Prize description"), "Publicare");
+    await fireEvent.press(screen.getAllByRole("button", {name: "Prize money"})[0]);
+    await fireEvent.changeText(screen.getByLabelText("Amount"), "1000");
+    await fireEvent.press(screen.getByRole("tab", {name: "Euro"}));
+    await next();
+    // Step 2 is one list of what the author must give, with no separate "what authors send" part and no debut option.
+    expect(screen.queryByRole("checkbox", {name: "Debut eligibility"})).toBeNull();
+    await fireEvent.press(screen.getByRole("checkbox", {name: "Name"}));
+    await fireEvent.press(screen.getByRole("checkbox", {name: "Pen name"}));
+    await fireEvent.press(screen.getByRole("checkbox", {name: "Short author introduction"}));
+    await fireEvent.press(screen.getByRole("checkbox", {name: "Letter of intent"}));
+    await fireEvent.press(screen.getByRole("checkbox", {name: "Age criteria"}));
+    await fireEvent.changeText(screen.getByLabelText("Minimum age"), "18");
+    await fireEvent.changeText(screen.getByLabelText("Maximum age"), "35");
+    await fireEvent.press(screen.getByRole("checkbox", {name: "Location criteria"}));
+    await fireEvent.press(screen.getByRole("tab", {name: "City"}));
+    await fireEvent.changeText(screen.getByLabelText("City name"), "Cluj");
+    await fireEvent.press(screen.getByRole("button", {name: "Add"}));
+    await fireEvent.changeText(screen.getByLabelText("City name"), "Iași");
+    await fireEvent.press(screen.getByRole("button", {name: "Add"}));
+    await next();
+    // Step 3: no types of work; a theme, copyright and the use of AI, each with its own switch or choices.
+    expect(screen.queryByRole("button", {name: "Add a type of work"})).toBeNull();
+    expect(screen.getByText("No set theme.")).toBeOnTheScreen();
+    expect(screen.getByText("AI use is not allowed.")).toBeOnTheScreen();
+    await fireEvent(screen.getByRole("switch", {name: "Set theme"}), "valueChange", true);
+    await fireEvent.changeText(screen.getByLabelText("Theme"), "Dragoste");
+    // Copyright: whether the work was published before, and which rights the publisher asks for.
+    expect(screen.getByRole("tab", {name: "Unpublished"}).props.accessibilityState.selected).toBe(true);
+    await fireEvent.press(screen.getByRole("tab", {name: "Published before"}));
+    await fireEvent.press(screen.getByRole("radio", {name: "Exclusive licence"}));
+    await fireEvent.changeText(screen.getByLabelText("Months"), "12");
+    // Whether the author may send the same work to other calls at the same time.
+    expect(screen.getByText("The same work may also be sent to other calls and contests.")).toBeOnTheScreen();
+    await fireEvent(screen.getByRole("switch", {name: "Simultaneous submission allowed"}), "valueChange", false);
+    expect(screen.getByText("The work may be sent only to this announcement.")).toBeOnTheScreen();
+    await fireEvent(screen.getByRole("switch", {name: "AI use allowed"}), "valueChange", true);
+    await fireEvent.press(screen.getByRole("button", {name: "What AI may be used for"}));
+    await fireEvent.press(screen.getByRole("checkbox", {name: "Translation"}));
+    await next();
+    // Step 4: extra materials first, what authors send below it with a limit per choice, and no genre option.
+    expect(screen.queryByRole("checkbox", {name: "Genre"})).toBeNull();
+    await fireEvent.changeText(screen.getByLabelText("Maximum pages"), "120");
+    await fireEvent.press(screen.getByRole("checkbox", {name: "Synopsis"}));
+    await fireEvent.changeText(screen.getByLabelText("Minimum words"), "100");
+    await fireEvent.changeText(screen.getByLabelText("Maximum words"), "300");
+    await fireEvent.press(screen.getByRole("checkbox", {name: "Sample chapters"}));
+    await fireEvent.changeText(screen.getByLabelText("Number of chapters"), "2");
+    await next();
+    // The last step is only the preview: no entry conditions to fill in.
+    expect(screen.queryByLabelText("Required declarations")).toBeNull();
+    expect(screen.getByText("Prize I")).toBeOnTheScreen();
+    expect(screen.getByText("1000 Euro")).toBeOnTheScreen();
+    expect(screen.getByText("Publicare")).toBeOnTheScreen();
+    expect(screen.getByText("100–300 words")).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole("button", {name:"Save draft"}));
+    await waitFor(() => expect(lastInput().announcement).toMatchObject({
+      kind:"contest",
+      reward:[{name:"Prize I",prize:"Publicare",cash:{amount:"1000",currency:"EUR"}},{name:"Special mention",prize:""},{name:"Prize III",prize:""},{name:"Prize IV",prize:""}], author:["email","penName"],
+      letter:true, age:{min:"18",max:"35"}, places:{kind:"city",names:["Cluj","Iași"]},
+      theme:"Dragoste", rights:{work:"published",terms:"exclusive",months:"12"}, simultaneous:false, ai:["translation"],
+      limits:{pages:"120",synopsisMin:"100",synopsisMax:"300",chapters:"2"},
+      // What the entry form and the server read is written as text, and one default type of work stands in for the removed list.
+      works:[{creation:"Work",maximum:"10"}],
+      conditions:{age:"18–35 years", location:"City: Cluj, Iași", letter:"A short letter on why you are entering.",
+        theme:"Theme: Dragoste", simultaneous:"The work may be sent only to this announcement.",
+        priorPublication:"Copyright: previously published work accepted if the author holds the rights · exclusive licence for 12 months", ai:"AI use allowed: Translation", manuscriptLimit:"Manuscript: up to 120 pages",
+        synopsisLimit:"Synopsis: 100–300 words", sampleLimit:"Sample chapters: 2"},
+    }));
+    expect(lastInput().announcement?.conditions).not.toHaveProperty("debut");
+    expect(lastInput().requirements).toMatchObject({authorIntro:true, genre:false, synopsis:true, sample:true});
+  });
+
+  test("a call with payment keeps the range as typed", async () => {
+    await renderRouter("./src/app", { initialUrl: "/call/new" });
+    await fireEvent.changeText(await screen.findByLabelText("Title"), "Cu plată");
+    await fireEvent(screen.getByRole("switch", { name: "Payment offered" }), "valueChange", true);
+    await fireEvent.changeText(screen.getByLabelText("From"), "100");
+    await fireEvent.changeText(screen.getByLabelText("To"), "500");
+    await fireEvent.press(screen.getByRole("tab", { name: "Euro" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Save draft" }));
+    await waitFor(() => expect(lastInput().announcement).toMatchObject({ kind: "call", reward: { min: "100", max: "500", currency: "EUR" } }));
+    // The preview shows the payment as an amount, not a line of text.
+    await finishForPublication();
+    expect(screen.getByText("100 – 500")).toBeOnTheScreen();
+    expect(screen.getByText("Euro")).toBeOnTheScreen();
+  });
+
+  test("the period is picked on a calendar and closes the call at the end of the last day", async () => {
     await renderRouter("./src/app", { initialUrl: "/call/new" });
 
     await fireEvent.changeText(await screen.findByLabelText("Title"), "Cu termen");
-    await fireEvent.press(screen.getByRole("checkbox", { name: "Always open" }));
-    await fireEvent.changeText(screen.getByLabelText("Deadline"), "2027-01-31");
+    await fireEvent(screen.getByRole("switch", { name: "Limited period" }), "valueChange", true);
+    await fireEvent.press(day(10));
+    await fireEvent.press(day(20));
     await fireEvent.press(screen.getByRole("button", { name: "Save draft" }));
 
     await waitFor(() => expect(api.saveCall).toHaveBeenCalled());
-    expect(lastInput().closesAt).toBe(new Date(2027, 0, 31, 23, 59, 59, 999).toISOString());
+    const now = new Date();
+    expect(lastInput().opensAt).toBe(new Date(now.getFullYear(), now.getMonth(), 10).toISOString());
+    expect(lastInput().closesAt).toBe(new Date(now.getFullYear(), now.getMonth(), 20, 23, 59, 59, 999).toISOString());
+  });
+
+  test("a day before the start moves the start instead of ending the period", async () => {
+    await renderRouter("./src/app", { initialUrl: "/call/new" });
+
+    await fireEvent.changeText(await screen.findByLabelText("Title"), "Greșit");
+    await fireEvent(screen.getByRole("switch", { name: "Limited period" }), "valueChange", true);
+    await fireEvent.press(day(20));
+    await fireEvent.press(day(10));
+    await fireEvent.press(screen.getByRole("button", { name: "Save draft" }));
+
+    expect(await screen.findByText("Pick the closing date on the calendar.")).toBeOnTheScreen();
+    expect(api.saveCall).not.toHaveBeenCalled();
+  });
+
+  test("the cover is a picture or one of the default backdrops", async () => {
+    await renderRouter("./src/app", { initialUrl: "/call/new" });
+    await fireEvent.changeText(await screen.findByLabelText("Title"), "Cu copertă");
+    expect(screen.getByRole("button", { name: "Choose cover" })).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole("radio", { name: "Stars" }));
+    // A backdrop replaces the camera in the banner; the camera stays one of the options below it.
+    expect(screen.queryByRole("button", { name: "Choose cover" })).toBeNull();
+    expect(screen.getByRole("radio", { name: "Choose cover" })).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole("button", { name: "Save draft" }));
+    await waitFor(() => expect(lastInput().announcement).toMatchObject({ backdrop: "stars", cover: null }));
+  });
+
+  test("always open hides the calendar", async () => {
+    await renderRouter("./src/app", { initialUrl: "/call/new" });
+    await screen.findByLabelText("Title");
+    expect(screen.getByRole("switch", { name: "Limited period" }).props.value).toBe(false);
+    expect(screen.queryByRole("button", { name: "Next month" })).toBeNull();
+    expect(screen.getByText("Open for an indefinite period.")).toBeOnTheScreen();
+    await fireEvent(screen.getByRole("switch", { name: "Limited period" }), "valueChange", true);
+    expect(screen.getByRole("button", { name: "Next month" })).toBeOnTheScreen();
+    expect(screen.queryByText("Open for an indefinite period.")).toBeNull();
+  });
+
+  test("a new call shows no draft badge", async () => {
+    await renderRouter("./src/app", { initialUrl: "/call/new" });
+    await screen.findByLabelText("Title");
+    expect(screen.queryByLabelText("Status: Draft")).toBeNull();
   });
 
   test("Publish is offered only after the first save", async () => {
@@ -118,6 +283,7 @@ describe("call_editor", () => {
     await fireEvent.changeText(await screen.findByLabelText("Title"), "Apel");
     expect(screen.queryByRole("button", { name: "Publish" })).toBeNull();
     await fireEvent.press(screen.getByRole("button", { name: "Save draft" }));
+    await finishForPublication();
     await fireEvent.press(await screen.findByRole("button", { name: "Publish" }));
 
     await waitFor(() => expect(api.publishCall).toHaveBeenCalledWith("call-1"));
@@ -154,6 +320,7 @@ describe("call_editor", () => {
     await fireEvent.changeText(await screen.findByLabelText("Title"), "Prima variantă");
     await fireEvent.press(screen.getByRole("button", { name: "Save draft" }));
     await fireEvent.changeText(screen.getByLabelText("Title"), "Varianta corectată");
+    await finishForPublication();
     await fireEvent.press(await screen.findByRole("button", { name: "Publish" }));
 
     await waitFor(() => expect(api.publishCall).toHaveBeenCalledWith("call-1"));
@@ -170,19 +337,6 @@ describe("call_editor", () => {
     expect(screen.queryByRole("button", { name: "Save changes" })).toBeNull();
   });
 
-  test("a deadline before the start is not saved", async () => {
-    await renderRouter("./src/app", { initialUrl: "/call/new" });
-
-    await fireEvent.changeText(await screen.findByLabelText("Title"), "Greșit");
-    await fireEvent.changeText(screen.getByLabelText("Starts on"), "2027-03-10");
-    await fireEvent.press(screen.getByRole("checkbox", { name: "Always open" }));
-    await fireEvent.changeText(screen.getByLabelText("Deadline"), "2027-03-01");
-    await fireEvent.press(screen.getByRole("button", { name: "Save draft" }));
-
-    expect(await screen.findByText("The deadline must come after the start.")).toBeOnTheScreen();
-    expect(api.saveCall).not.toHaveBeenCalled();
-  });
-
   test("an empty title or no language is not saved", async () => {
     await renderRouter("./src/app", { initialUrl: "/call/new" });
 
@@ -190,6 +344,8 @@ describe("call_editor", () => {
     expect(await screen.findByText("Fill in all the fields.")).toBeOnTheScreen();
 
     await fireEvent.changeText(screen.getByLabelText("Title"), "Fără limbă");
+    await next();
+    await next();
     await fireEvent.press(screen.getByRole("checkbox", { name: "Română" }));
     await fireEvent.press(screen.getByRole("button", { name: "Save draft" }));
     expect(api.saveCall).not.toHaveBeenCalled();

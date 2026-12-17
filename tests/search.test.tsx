@@ -111,12 +111,36 @@ describe("Discover", () => {
     await waitFor(() => expect(catalogue.listOpenCalls).toHaveBeenCalled());
   });
 
-  test("a reader's other pills invite a search instead of listing anything", async () => {
+  test("the Books pill lists books before anything is typed", async () => {
+    api.search.mockResolvedValueOnce([result("work", "b1", "Gara de la miezul nopții")]);
+    await openAs(false);
+    await fireEvent.press(await screen.findByRole("button", { name: "Books" }));
+
+    expect(await screen.findByText("Gara de la miezul nopții")).toBeOnTheScreen();
+    expect(api.search).toHaveBeenCalledWith("", ["work"], 50, 0);
+  });
+
+  test("the Writers pill lists people before anything is typed, then narrow them as the person types", async () => {
+    api.search
+      .mockResolvedValueOnce([result("author", "a1", "Ana Pop")])
+      .mockResolvedValueOnce([result("author", "a2", "Dan Ionescu")]);
+    await openAs(false);
+    await fireEvent.press(await screen.findByRole("button", { name: "Writers" }));
+
+    expect(await screen.findByRole("button", { name: /^Ana Pop/ })).toBeOnTheScreen();
+    expect(api.search).toHaveBeenCalledWith("", ["author"], 50, 0);
+
+    await type("dan");
+    expect(await screen.findByRole("button", { name: /^Dan Ionescu/ })).toBeOnTheScreen();
+    expect(api.search).toHaveBeenCalledWith("dan", ["author"], 50, 0);
+    expect(screen.queryByRole("button", { name: /^Ana Pop/ })).toBeNull();
+  });
+
+  test("a reader's Publications pill lists publications before anything is typed", async () => {
     await openAs(false);
     await fireEvent.press(await screen.findByRole("button", { name: "Publications" }));
 
-    expect(await screen.findByText("What are you looking for?")).toBeOnTheScreen();
-    expect(catalogue.listPublications).not.toHaveBeenCalled();
+    await waitFor(() => expect(api.search).toHaveBeenCalledWith("", ["publisher"], 50, 0));
   });
 
   test("searching posts narrows everyone's posts; one letter does not search", async () => {
@@ -130,7 +154,8 @@ describe("Discover", () => {
   });
 
   test("another pill searches only its own category, and a result opens its page", async () => {
-    api.search.mockResolvedValueOnce([result("author", "a1", "Ana Pop")]);
+    // The first answer is the list shown before anything is typed.
+    api.search.mockResolvedValueOnce([]).mockResolvedValueOnce([result("author", "a1", "Ana Pop")]);
     await openAs(false);
     await fireEvent.press(await screen.findByRole("button", { name: "Writers" }));
     await type("ana");

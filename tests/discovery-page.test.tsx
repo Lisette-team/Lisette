@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react-native";
-import { Platform } from "react-native";
+import { AccessibilityInfo, Platform } from "react-native";
 
 import DiscoveryPage from "@/app/(app)/discovery/[id]";
 import * as api from "@/features/discoveries/api";
@@ -8,10 +8,12 @@ import i18n from "@/i18n";
 import { SafeArea } from "./helpers/safe-area";
 
 const mockPush = jest.fn();
+const mockSetParams = jest.fn();
+let mockReveal: string | undefined;
 let mockSession: { userId: string; kind: "person" | "publisher"; authorEnabled: boolean } = { userId: "r1", kind: "person", authorEnabled: false };
 jest.mock("expo-router", () => ({
-  router: { push: (...a: unknown[]) => mockPush(...a), back: jest.fn() },
-  useLocalSearchParams: () => ({ id: "d1" }),
+  router: { push: (...a: unknown[]) => mockPush(...a), back: jest.fn(), setParams: (params: unknown) => mockSetParams(params) },
+  useLocalSearchParams: () => ({ id: "d1", reveal: mockReveal }),
   useCanGoBack: () => true,
   useFocusEffect: (fn: () => void) => require("react").useEffect(fn, [fn]),
 }));
@@ -29,12 +31,13 @@ jest.mock("expo-location", () => ({
 }));
 
 const mockApi = jest.mocked(api);
-const preview = { id: "d1", title: "Under the bridge", hint: "Where the water changes voice", lat: 44.4268, lng: 26.1025, creator: { id: "w1", name: "Ana" }, workId: null, stopped: false, removed: false, isCreator: false, unlocked: false };
+const preview = { id: "d1", title: "Under the bridge", hint: "Where the water changes voice", lat: 44.4268, lng: 26.1025, creator: { id: "w1", name: "Ana" }, workId: null, stopped: false, removed: false, isCreator: false, unlocked: false, unlockAnywhere: false };
 const fixAt = (dLat: number, accuracy = 10) => ({ coords: { latitude: 44.4268 + dLat, longitude: 26.1025, accuracy }, timestamp: Date.parse("2030-01-01T10:00:00Z") });
 
 beforeAll(() => i18n.changeLanguage("en"));
 beforeEach(() => {
   jest.clearAllMocks();
+  mockReveal = undefined;
   mockSession = { userId: "r1", kind: "person", authorEnabled: false };
   Platform.OS = "android";
   mockApi.discoveryPreview.mockResolvedValue(preview);
@@ -90,6 +93,7 @@ test("a coarse fix explains itself", async () => {
 });
 
 test("close enough: Unlock here reads a fresh fix, unlocks once and shows the text", async () => {
+  const motion = jest.spyOn(AccessibilityInfo, "isReduceMotionEnabled").mockResolvedValue(false);
   let release: (v: { variantVersionId: string }) => void = () => {};
   mockApi.unlockDiscovery.mockReturnValue(new Promise((resolve) => { release = resolve; }));
   await open();
@@ -105,7 +109,9 @@ test("close enough: Unlock here reads a fresh fix, unlocks once and shows the te
   mockApi.discoveryContent.mockResolvedValue({ unavailable: false, body: "<p>First secret</p>", imageCount: 0, unlockedAt: "2030-01-01T10:00:00Z" });
   release({ variantVersionId: "v1" });
   expect(await screen.findByText("First secret")).toBeOnTheScreen();
+  expect(screen.getByTestId("discovery-curtain", { includeHiddenElements: true })).toBeOnTheScreen();
   expect(screen.getByText(/Unlocked\. It's in your discoveries now/)).toBeOnTheScreen();
+  motion.mockRestore();
 });
 
 test("the server's refusal is shown in words", async () => {
@@ -114,6 +120,27 @@ test("the server's refusal is shown in words", async () => {
   await fireEvent.press(screen.getByRole("button", { name: "Use my location" }));
   await fireEvent.press(await screen.findByRole("button", { name: "Unlock here" }));
   expect(await screen.findByText("You need to be at this place to unlock it.")).toBeOnTheScreen();
+});
+
+test("a demo discovery unlocks from anywhere, without asking for the location", async () => {
+  const motion = jest.spyOn(AccessibilityInfo, "isReduceMotionEnabled").mockResolvedValue(false);
+  mockApi.discoveryPreview.mockResolvedValue({ ...preview, unlockAnywhere: true });
+  mockApi.unlockDiscovery.mockResolvedValue({ variantVersionId: "v1" });
+  await open();
+  expect(screen.queryByRole("button", { name: "Use my location" })).toBeNull();
+  mockPosition.mockClear();
+  await fireEvent.press(await screen.findByRole("button", { name: "Unlock here" }));
+  await waitFor(() => expect(mockApi.unlockDiscovery).toHaveBeenCalledTimes(1));
+  expect(mockPosition).not.toHaveBeenCalled();
+  expect(mockApi.unlockDiscovery).toHaveBeenCalledWith("d1", expect.objectContaining({ lat: 44.4268, lng: 26.1025 }));
+  motion.mockRestore();
+});
+
+test("a demo discovery that is already in the collection shows the unlock again every time it is opened", async () => {
+  mockApi.discoveryPreview.mockResolvedValue({ ...preview, unlockAnywhere: true, unlocked: true });
+  await open();
+  expect(await screen.findByRole("button", { name: "Unlock here" })).toBeOnTheScreen();
+  expect(mockApi.discoveryContent).not.toHaveBeenCalled();
 });
 
 test("web has no unlock control", async () => {
@@ -151,8 +178,29 @@ test("an unlocked discovery shows its variant and its images", async () => {
   mockApi.discoveryImageUrls.mockResolvedValue(["https://x/1.png"]);
   await render(<DiscoveryPage />, { wrapper: SafeArea });
   expect(await screen.findByText("First secret")).toBeOnTheScreen();
-  await waitFor(() => expect(mockApi.discoveryImageUrls).toHaveBeenCalledWith("d1"));
+  expect(await screen.findByTestId("discovery-image-frame")).toBeOnTheScreen();
+  expect(screen.queryByTestId("discovery-curtain", { includeHiddenElements: true })).toBeNull();
   expect(mockApi.discoveryImageUrls).toHaveBeenCalledWith("d1");
+});
+
+test("the creator sees the framed preview after publishing with Reduce Motion on", async () => {
+  const motion = jest.spyOn(AccessibilityInfo, "isReduceMotionEnabled").mockResolvedValue(true);
+  try {
+    mockReveal = "1";
+    mockApi.discoveryPreview.mockResolvedValue({ ...preview, isCreator: true });
+    mockApi.discoveryContent.mockResolvedValue({ unavailable: false, variants: [
+      { id: "v1", active: true, body: null, imagePaths: ["w1/discoveries/first.jpg"], textVersionId: null },
+      { id: "v2", active: true, body: null, imagePaths: ["w1/discoveries/second.jpg"], textVersionId: null },
+    ] });
+    mockApi.discoveryImageUrls.mockResolvedValue(["https://x/first.jpg", "https://x/second.jpg"]);
+    await render(<DiscoveryPage />, { wrapper: SafeArea });
+    expect(await screen.findByText("Only you can see this preview before unlocking.")).toBeOnTheScreen();
+    expect(screen.getAllByTestId("discovery-image-frame")).toHaveLength(1);
+    await waitFor(() => expect(mockSetParams).toHaveBeenCalledWith({ reveal: "" }));
+    expect(screen.queryByTestId("discovery-curtain", { includeHiddenElements: true })).toBeNull();
+  } finally {
+    motion.mockRestore();
+  }
 });
 
 test("a removed discovery shows the unavailable text and keeps title and creator", async () => {
