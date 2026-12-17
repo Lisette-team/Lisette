@@ -19,8 +19,11 @@ export type Dwell = {
   add(point: Point | null, at: number): void;
   setBoxes(boxes: PartBox[]): void;
   take(): Record<number, number>;
-  // The open page's dwell so far, left in place (for the reading thread).
+  // The open page's dwell so far, left in place.
   peek(): Record<number, number>;
+  // The part the smoothed gaze has stayed on without a break (no point off every part, no lost face), and
+  // for how long; the reading thread moves to it.
+  run(): { segment: number; ms: number; since: number } | null;
 };
 
 function median(values: number[]): number {
@@ -37,6 +40,7 @@ export function createDwell(): Dwell {
   // to `held` is `owed`, moved over if the switch holds).
   let held: number | null = null;
   let pending: { segment: number; since: number; owed: number } | null = null;
+  let streak: { segment: number; since: number; last: number } | null = null;
   const credit = (segment: number, ms: number) => {
     dwell[segment] = (dwell[segment] ?? 0) + ms;
   };
@@ -62,6 +66,7 @@ export function createDwell(): Dwell {
         previous = null;
         held = null;
         pending = null;
+        streak = null;
         return;
       }
       recent.push(point[1]);
@@ -69,7 +74,12 @@ export function createDwell(): Dwell {
       const elapsed = previous === null ? 0 : Math.min(Math.max(at - previous, 0), MAX_GAP_MS);
       previous = at;
       const segment = partAt(median(recent));
-      if (segment === null) return;
+      if (segment === null) {
+        streak = null;
+        return;
+      }
+      if (streak?.segment === segment) streak.last = at;
+      else streak = { segment, since: at, last: at };
       if (held === null || held === segment || !boxes.some((b) => b.segment === held)) {
         held = segment;
         pending = null;
@@ -91,16 +101,21 @@ export function createDwell(): Dwell {
         held = null;
         pending = null;
       }
+      if (!boxes.some((b) => b.segment === streak?.segment)) streak = null;
     },
     take() {
       const out = dwell;
       dwell = {};
       held = null;
       pending = null;
+      streak = null;
       return out;
     },
     peek() {
       return { ...dwell };
+    },
+    run() {
+      return streak ? { segment: streak.segment, ms: streak.last - streak.since, since: streak.since } : null;
     },
   };
 }

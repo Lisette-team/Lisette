@@ -2,7 +2,6 @@ import { useEffect } from "react";
 import { StyleSheet } from "react-native";
 import { Camera } from "react-native-vision-camera";
 
-import { cameraEvents, cameraMounted } from "./camera-debug";
 
 import { useGazeFrames, type GazeSample } from "./use-gaze-frames";
 
@@ -14,10 +13,9 @@ export function GazeCamera({ onSample, onError }: { onSample: (sample: GazeSampl
   useEffect(() => {
     if (error) onError(error);
   }, [error, onError]);
-  useEffect(() => cameraMounted("reader"), []);
   // The tablet's camera would not start with no preview or a one-pixel one (2026-12-03); a preview of normal
   // size, fully transparent, starts it. Nothing of it is visible.
-  return <Camera style={styles.hidden} device="front" isActive outputs={[frameOutput]} {...cameraEvents("reader")} onError={(e) => onError(String(e))} />;
+  return <Camera style={styles.hidden} device="front" isActive outputs={[frameOutput]} onError={(e) => onError(String(e))} />;
 }
 
 const styles = StyleSheet.create({

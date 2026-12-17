@@ -98,3 +98,39 @@ describe("dwell switching", () => {
     expect(Math.abs(t[1] - 1000)).toBeLessThanOrEqual(150);
   });
 });
+
+// Variant 2 of the reading thread (device test, 2026-12-17): the thread keeps the reader's pace and only
+// jumps ahead when the gaze has rested on a later paragraph without a break.
+describe("dwell run", () => {
+  test("counts the unbroken time the smoothed gaze has stayed on one part", () => {
+    const d = run(Array(31).fill(0.5));
+    expect(d.run()).toEqual({ segment: 1, ms: 3000, since: expect.any(Number) });
+  });
+
+  test("starts again when the gaze moves to another part", () => {
+    const d = run([...Array(10).fill(0.3), ...Array(11).fill(0.5)]);
+    // The smoothing moves the gaze over after about half its window.
+    expect(d.run()?.segment).toBe(1);
+    expect(d.run()!.ms).toBeLessThan(1000);
+  });
+
+  test("a gaze outside every part ends the run", () => {
+    const d = run([...Array(20).fill(0.5), ...Array(5).fill(0.95)]);
+    expect(d.run()).toBeNull();
+  });
+
+  test("a lost face ends the run", () => {
+    const d = run(Array(20).fill(0.5));
+    d.add(null, 2500);
+    expect(d.run()).toBeNull();
+  });
+
+  test("a new page's boxes and taking the dwell end the run", () => {
+    const d = run(Array(20).fill(0.5));
+    d.setBoxes([{ segment: 7, top: 0.1, bottom: 0.9 }]);
+    expect(d.run()).toBeNull();
+    const e = run(Array(20).fill(0.5));
+    e.take();
+    expect(e.run()).toBeNull();
+  });
+});

@@ -4,7 +4,7 @@ import { useWindowDimensions } from "react-native";
 
 import { loadCalibration, orientationOf, predictPoint, usableFor, type Calibration, type Correction, type Orientation } from "./calibration";
 import { resolveCalibrationFor } from "./calibration-open";
-import { createDrift, DRIFT_MIN_SAMPLES } from "./drift";
+import { createDrift, DRIFT_MIN_SAMPLES, followTarget } from "./drift";
 import { createDwell, type PartBox } from "./dwell";
 import { median } from "./geometry";
 import type { GazeSample } from "./use-gaze-frames";
@@ -50,6 +50,10 @@ export function useReadingGaze(enabled: boolean): {
   takeDwell(): Record<number, number>;
   // The open page's dwell so far, without clearing it (the reading thread follows the eyes).
   peekDwell(): Record<number, number>;
+  // Where the gaze has rested without a break, since when and for how long: the reading thread moves to it.
+  gazeRun(): { segment: number; ms: number; since: number } | null;
+  // The paragraph the reading thread is on: the estimates are pulled slowly toward it (drift.follow).
+  follow(segment: number | null): void;
   running: boolean;
   // "Next page" was pressed, its middle at this height of the window (0..1): the estimates move towards it.
   nudge(buttonY: number): void;
@@ -71,6 +75,8 @@ export function useReadingGaze(enabled: boolean): {
   // and part boxes it learns from when the page closes.
   const drift = useMemo(() => createDrift(), []);
   const page = useRef<{ ys: number[]; boxes: PartBox[] }>({ ys: [], boxes: [] });
+  const expectedSegment = useRef<number | null>(null);
+  const followAt = useRef(0);
   const [loaded, setLoaded] = useState<{ orientation: Orientation; value: Calibration | null } | null>(null);
   // The quick calibration's outcome per orientation: its correction, kept for this excerpt only, or failed.
   const [checks, setChecks] = useState<Partial<Record<Orientation, Correction | "failed">>>({});
@@ -165,7 +171,15 @@ export function useReadingGaze(enabled: boolean): {
       // This sitting's stretch and shift first, then what the pages read since have taught.
       const y = latest.current.correction.a * predicted + latest.current.correction.b;
       page.current.ys.push(y);
-      const corrected = drift.correct(y);
+      let corrected = drift.correct(y);
+      // A slow slide of the estimates is pulled back toward the paragraph the thread is on; not while they
+      // rest on another paragraph, which may be a skip ahead.
+      const target = followTarget(page.current.boxes, expectedSegment.current, corrected);
+      if (target !== null) {
+        drift.follow(corrected, target, followAt.current ? Math.min(now - followAt.current, 1000) : 0);
+        followAt.current = now;
+        corrected = drift.correct(y);
+      } else followAt.current = 0;
       recent.current = [...recent.current.slice(1 - TAP_SAMPLES), { y: corrected, at: now }];
       dwell.add([x, corrected], now);
     },
@@ -173,9 +187,7 @@ export function useReadingGaze(enabled: boolean): {
   );
   // The message never leaves the phone. The reader reads without the camera from here; the session's usedCamera stays true
   // if the camera had run, because part of it was counted with it.
-  const onError = useCallback((message: string) => {
-    // Only the development build says what went wrong; a release build keeps it to itself.
-    if (__DEV__) console.warn(`[gaze] camera stopped: ${message}`);
+  const onError = useCallback(() => {
     setBroken(true);
   }, []);
 
@@ -190,6 +202,10 @@ export function useReadingGaze(enabled: boolean): {
     });
   }, [orientation, drift]);
 
+  const setExpected = useCallback((segment: number | null) => {
+    expectedSegment.current = segment;
+  }, []);
+
   const nudge = useCallback(
     (buttonY: number) => {
       const now = Date.now();
@@ -199,8 +215,6 @@ export function useReadingGaze(enabled: boolean): {
       if (!latest.current.running || fresh.length < TAP_MIN_SAMPLES) return;
       const error = buttonY - median(fresh);
       drift.tap(error);
-      // TEMPORARY (device test, 2026-12-04): what each press saw.
-      if (__DEV__) console.log(`[gaze-debug] next pressed: button y ${buttonY.toFixed(2)}, ${fresh.length} estimates, error ${error.toFixed(2)}`);
     },
     [drift],
   );
@@ -233,13 +247,6 @@ export function useReadingGaze(enabled: boolean): {
       learnt.current.add(key);
       drift.learn(ys, Math.min(...boxes.map((b) => b.top)), Math.max(...boxes.map((b) => b.bottom)));
     }
-    // TEMPORARY (device test, 2026-12-03): what each page view saw and the correction it left.
-    if (__DEV__ && ys.length) {
-      const sorted = [...ys].sort((p, q) => p - q);
-      const q = (f: number) => sorted[Math.floor((sorted.length - 1) * f)].toFixed(2);
-      const parts = boxes.map((b) => `${b.segment}:${b.top.toFixed(2)}-${b.bottom.toFixed(2)}`).join(" ");
-      console.log(`[gaze-debug] page: ${ys.length} estimates, y p10 ${q(0.1)} p50 ${q(0.5)} p90 ${q(0.9)}; parts ${parts}; correction maps 0→${drift.correct(0).toFixed(2)} 1→${drift.correct(1).toFixed(2)}`);
-    }
     page.current = { ys: [], boxes: [] };
     return dwell.take();
   }, [dwell, drift]);
@@ -251,6 +258,8 @@ export function useReadingGaze(enabled: boolean): {
     setBoxes,
     takeDwell,
     peekDwell: dwell.peek,
+    gazeRun: dwell.run,
+    follow: setExpected,
     running,
     nudge,
     missingOrientation: active && loaded?.orientation === orientation && current === null,

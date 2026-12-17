@@ -4,9 +4,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { StyleSheet, Text, useWindowDimensions, View, type LayoutChangeEvent } from "react-native";
+import Svg, { Path } from "react-native-svg";
 import { Camera } from "react-native-vision-camera";
 
 import { Button } from "@/ui/button";
+import { sparklePath } from "@/ui/frame-ornaments";
 import { colors, fonts, space } from "@/ui/theme";
 
 import {
@@ -25,7 +27,6 @@ import {
   type Correction,
   type Orientation,
 } from "./calibration";
-import { cameraEvents, cameraMounted } from "./camera-debug";
 import { median, type Point } from "./geometry";
 import { FEATURES, useGazeFrames, type GazeSample } from "./use-gaze-frames";
 
@@ -48,6 +49,17 @@ const QUICK_SETTLE_MS = 600;
 const FIRST_FACE_MS = 6000;
 const CENTRE: Point = [0.5, 0.5];
 
+// The target (2026-12-17): one big gold star where the reader looks and four smaller ones around it,
+// all large enough to see on a tablet. [x, y, radius] from the target's centre.
+// The box holds every star: Android does not draw what sticks out of a view.
+const BOX = 160;
+const STARS = [
+  [0, 0, 34],
+  [52, -48, 21],
+  [-54, -38, 17],
+  [56, 40, 16],
+  [-46, 50, 19],
+] as const;
 type Row = { features: number[]; target: Point };
 type Step = "wait" | "intro" | "turn" | "move" | "target";
 
@@ -135,8 +147,6 @@ export function CalibrationView({
         predicted.push(samples.length < 3 ? NaN : median(samples.map((f) => predictPoint(saved, f)[1])));
       }
       const correction = fitStretch(predicted);
-      // TEMPORARY (camera debugging, 2026-12-03): what the quick calibration saw.
-      if (__DEV__) console.log(`[gaze-debug] quick calibration: predicted y ${predicted.map((v) => v.toFixed(2)).join(" ")}, ${correction ? `a ${correction.a.toFixed(2)} b ${correction.b.toFixed(2)}` : "failed"}, calibrated ${Math.round((Date.now() - saved.at) / 60000)} min ago`);
       onDone(correction ?? false);
     }
 
@@ -206,19 +216,13 @@ export function CalibrationView({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready]);
 
-  useEffect(() => cameraMounted(`calibration(${mode})`), [mode]);
   const onLayout = (e: LayoutChangeEvent) => setSize(e.nativeEvent.layout);
   const failure = modelError ?? error;
-  // The reader gets a plain line; the technical text is for the development build's log only.
-  useEffect(() => {
-    if (failure && __DEV__) console.warn(`[gaze] calibration camera failed: ${failure}`);
-  }, [failure]);
-
   return (
     <View style={styles.root} onLayout={onLayout}>
       {/* The tablet's camera would not start with no preview or a one-pixel one ("fatal Camera error",
           2026-12-03); a preview of normal size, fully transparent, starts it like the prototype's. */}
-      <Camera style={styles.preview} device="front" isActive outputs={[frameOutput]} {...cameraEvents(`calibration(${mode})`)} onError={(e) => setError(String(e))} />
+      <Camera style={styles.preview} device="front" isActive outputs={[frameOutput]} onError={(e) => setError(String(e))} />
       {failure ? (
         <View style={styles.message}>
           <Text style={styles.small}>{t("gaze.cameraFailed")}</Text>
@@ -242,7 +246,14 @@ export function CalibrationView({
       ) : (
         <View style={StyleSheet.absoluteFill} pointerEvents="none">
           {mode === "check" ? <Text style={styles.hint}>{t("gaze.checkIntro")}</Text> : null}
-          <View testID="gaze-target" style={[styles.target, { left: target[0] * size.width - 14, top: target[1] * size.height - 14 }]} />
+          {/* The logo's four-point star, as across the app. */}
+          <View testID="gaze-target" style={[styles.target, { left: target[0] * size.width - BOX / 2, top: target[1] * size.height - BOX / 2 }]}>
+            <Svg testID="gaze-target-star" width={BOX} height={BOX} viewBox={`${-BOX / 2} ${-BOX / 2} ${BOX} ${BOX}`}>
+              {STARS.map((star, i) => (
+                <Path key={star.join()} testID={i ? "gaze-target-small-star" : "gaze-target-big-star"} d={sparklePath(star)} fill={colors.gold} />
+              ))}
+            </Svg>
+          </View>
         </View>
       )}
     </View>
@@ -256,5 +267,5 @@ const styles = StyleSheet.create({
   introText: { fontFamily: fonts.heading, fontSize: 24, lineHeight: 32, color: colors.ink, textAlign: "center" },
   small: { fontFamily: fonts.ui, fontSize: 14, lineHeight: 20, color: colors.inkMuted, textAlign: "center" },
   hint: { position: "absolute", bottom: space.lg, alignSelf: "center", fontFamily: fonts.ui, fontSize: 12, color: colors.inkMuted },
-  target: { position: "absolute", width: 28, height: 28, borderRadius: 14, backgroundColor: colors.gold, borderWidth: 3, borderColor: colors.burgundy },
+  target: { position: "absolute", width: BOX, height: BOX },
 });

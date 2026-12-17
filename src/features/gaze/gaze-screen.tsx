@@ -3,7 +3,7 @@
 // the page apart? Two geometric estimators are compared: the iris alone, and the iris with the upper lid
 // and the head's turn. Nothing is saved or sent.
 import { useIsFocused } from "expo-router";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View, type LayoutChangeEvent } from "react-native";
 import { Camera, useCameraPermission } from "react-native-vision-camera";
 
@@ -11,7 +11,6 @@ import { colors, fonts, radius, space } from "@/ui/theme";
 
 import type { CalibrationResult } from "./calibration-result";
 import { CalibrationView } from "./calibration-view";
-import { cameraEvents, cameraMounted } from "./camera-debug";
 import { orientationOf, predictPoint } from "./calibration";
 import { applyLinear, fitLinear, zoneOf, type Point } from "./geometry";
 import { useGazeFrames, type GazeSample } from "./use-gaze-frames";
@@ -55,7 +54,6 @@ const pct = (n: number, d: number) => (d === 0 ? "–" : `${Math.round((n / d) *
 export function GazeScreen() {
   const permission = useCameraPermission();
   const focused = useIsFocused();
-  useEffect(() => cameraMounted("dev"), []);
   const [phase, setPhase] = useState<Phase>("setup");
   const [size, setSize] = useState({ width: 1, height: 1 });
   const [status, setStatus] = useState({ face: false, ms: 0, fps: 0, frame: "", open: 0 });
@@ -78,25 +76,12 @@ export function GazeScreen() {
   const smooth = useRef<Record<Estimator, Point | null>>({ full: null, basic: null });
   const frames = useRef<number[]>([]);
   const lastUi = useRef(0);
-  const lastLog = useRef({ at: 0, frames: 0, faces: 0, ms: 0 });
   const [intro, setIntro] = useState<string | null>(null);
   const [roundNo, setRoundNo] = useState(0);
 
   const onSample = useCallback((sample: GazeSample) => {
     const now = Date.now();
     frames.current = [...frames.current.filter((t) => now - t < 1000), now];
-    // Prototype log, shown only in the Metro terminal on the laptop.
-    const log = lastLog.current;
-    log.frames += 1;
-    log.faces += sample.face ? 1 : 0;
-    log.ms += sample.ms;
-    if (now - log.at > 3000) {
-      console.log(
-        `[gaze] ${(log.frames / ((now - log.at) / 1000)).toFixed(1)} cadre/s, ${Math.round(log.ms / log.frames)} ms/cadru, ` +
-          `față ${Math.round((log.faces / log.frames) * 100)}%, cadru ${sample.size[0]}x${sample.size[1]}, ochi ${sample.open.toFixed(2)}`,
-      );
-      lastLog.current = { at: now, frames: 0, faces: 0, ms: 0 };
-    }
     const c = collect.current;
     const usable = sample.face && sample.open > BLINK;
     if (usable && c.kind !== null && now - c.since > (c.kind === "read" ? 0 : SETTLE_MS)) {
@@ -161,7 +146,6 @@ export function GazeScreen() {
       return x && y ? { x, y } : null;
     })();
     const next: Fits = { full: full && { x: full.x, y: full.y }, basic };
-    console.log(`[gaze] calibrare gata: complet ${next.full ? "da" : "nu"}, doar pupila ${next.basic ? "da" : "nu"}`);
     fitsRef.current = next;
     setFits(next);
     setPhase("setup");
@@ -190,15 +174,6 @@ export function GazeScreen() {
       }
     }
     setRound(null);
-    for (const zones of ZONE_COUNTS) {
-      const rs = done.filter((r) => r.zones === zones);
-      const total = rs.reduce((a, r) => a + r.total, 0);
-      console.log(
-        `[gaze] ${zones} zone (la întâmplare ${pct(1, zones)}): complet ${pct(rs.reduce((a, r) => a + r.hits.full, 0), total)}, ` +
-          `doar pupila ${pct(rs.reduce((a, r) => a + r.hits.basic, 0), total)}, ${total} citiri`,
-      );
-    }
-    console.log(`[gaze] pe runde: ${done.map((r) => `${r.zones}/${r.target + 1} ${r.hits.full}|${r.hits.basic}/${r.total}`).join("  ")}`);
     setResults(done);
     setPhase("results");
   };
@@ -248,7 +223,6 @@ export function GazeScreen() {
         device="front"
         isActive={focused}
         outputs={[frameOutput]}
-        {...cameraEvents("dev")}
         onError={(e) => setError(String(e))}
       />
 

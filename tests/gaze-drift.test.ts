@@ -1,4 +1,4 @@
-import { createDrift, DRIFT_MIN_SAMPLES } from "@/features/gaze/drift";
+import { createDrift, DRIFT_MIN_SAMPLES, FOLLOW_TAU_MS, followTarget } from "@/features/gaze/drift";
 
 // Correction learnt while reading (2026-12-03: moving the head after calibrating spoilt the estimate). A
 // page read top to bottom has gaze spread over the text; where that spread lands tells how far the
@@ -90,5 +90,58 @@ describe("drift", () => {
     d.tap(0.1);
     d.reset();
     expect(d.correct(0.65)).toBeCloseTo(0.65, 9);
+  });
+});
+
+// Device test 2026-12-17: within a minute the estimates slid below the text, so the thread never saw the
+// reader rest on a paragraph. While reading, they are pulled slowly toward the paragraph the thread is on.
+describe("following the thread", () => {
+  test("pulls the estimate part of the way toward where the reader is expected, over time", () => {
+    const d = createDrift();
+    d.follow(0.8, 0.2, FOLLOW_TAU_MS / 2);
+    expect(d.correct(0.8)).toBeCloseTo(0.5, 5);
+  });
+
+  test("a glance elsewhere of half a second moves it only a little", () => {
+    const d = createDrift();
+    d.follow(0.95, 0.5, 500);
+    expect(Math.abs(d.correct(0.5) - 0.5)).toBeLessThan(0.03);
+  });
+
+  test("over a longer drift it settles on the expected place, and never past it", () => {
+    const d = createDrift();
+    for (let i = 0; i < 100; i += 1) d.follow(d.correct(0.5), 0.2, 1000);
+    expect(d.correct(0.5)).toBeCloseTo(0.2, 2);
+    expect(d.correct(0.5)).toBeGreaterThanOrEqual(0.2 - 1e-9);
+  });
+
+  test("is capped, and reset clears it", () => {
+    const d = createDrift();
+    for (let i = 0; i < 100; i += 1) d.follow(d.correct(1.5), 0, 1000);
+    expect(d.correct(1.5)).toBeCloseTo(1.1, 5);
+    d.reset();
+    expect(d.correct(0.4)).toBe(0.4);
+  });
+});
+
+// Device test 2026-12-17: pulling toward the thread's paragraph worked against a real skip ahead.
+describe("where to follow", () => {
+  const boxes = [
+    { segment: 4, top: 0.07, bottom: 0.34 },
+    { segment: 5, top: 0.35, bottom: 0.38 },
+    { segment: 6, top: 0.39, bottom: 0.7 },
+  ];
+
+  test("the middle of the thread's paragraph, while the estimate is on it or off the text", () => {
+    expect(followTarget(boxes, 4, 0.3)).toBeCloseTo(0.205, 9);
+    expect(followTarget(boxes, 4, 0.85)).toBeCloseTo(0.205, 9);
+    expect(followTarget(boxes, 4, 0.02)).toBeCloseTo(0.205, 9);
+  });
+
+  test("nothing while the estimate rests on another paragraph, or the thread's is unknown", () => {
+    expect(followTarget(boxes, 4, 0.45)).toBeNull();
+    expect(followTarget(boxes, 4, 0.36)).toBeNull();
+    expect(followTarget(boxes, null, 0.3)).toBeNull();
+    expect(followTarget(boxes, 9, 0.3)).toBeNull();
   });
 });

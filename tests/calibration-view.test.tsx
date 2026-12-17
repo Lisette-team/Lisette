@@ -37,7 +37,7 @@ const dotY = (screen: Awaited<ReturnType<typeof render>>): number | null => {
   const dot = screen.queryByTestId("gaze-target");
   if (!dot) return null;
   const top = Object.assign({}, ...[dot.props.style].flat()).top as number;
-  return Math.round((top + 14) * 100) / 100;
+  return Math.round((top + 80) * 100) / 100;
 };
 
 // Runs the quick calibration with a reader whose predicted y is `predicted(dot's y)`.
@@ -66,6 +66,24 @@ async function runCheck(predicted: (y: number) => number) {
 
 describe("CalibrationView quick calibration", () => {
   afterEach(() => jest.useRealTimers());
+
+  // Requested 2026-12-17: the target is the logo's four-point star used across the app, not a dot.
+  test("the target is the app's gold star", async () => {
+    jest.useFakeTimers();
+    mockSaved = savedCalibration();
+    const screen = await render(<CalibrationView mode="check" onDone={jest.fn()} />);
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(2000);
+    });
+    for (let i = 0; i < 20 && !screen.queryByTestId("gaze-target"); i += 1) {
+      await act(async () => {
+        mockOnSample?.(looking(0.5));
+        await jest.advanceTimersByTimeAsync(130);
+      });
+    }
+    expect(screen.getByTestId("gaze-target-star")).toBeOnTheScreen();
+    expect(screen.getAllByTestId("gaze-target-small-star")).toHaveLength(4);
+  });
 
   test("shows top, middle and bottom in about five seconds and reports the stretch and shift", async () => {
     const { onDone, seen, elapsed } = await runCheck((y) => 0.5 * y + 0.6);
