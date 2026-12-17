@@ -942,6 +942,9 @@
   },
   "map": {
     "searchPlace": "Caută un loc",
+    "searchingPlaces": "Se caută locuri",
+    "clearPlaceSearch": "Șterge căutarea",
+    "searchWorldwide": "Caută în toată lumea",
     "noPlaces": "Nu am găsit niciun loc. Încearcă alt nume.",
     "searchError": "Nu am putut căuta locuri. Încearcă din nou.",
     "loading": "Se încarcă harta",

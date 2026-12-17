@@ -51,15 +51,23 @@ test("mapItems maps columns", async () => {
 describe("searchPlaces", () => {
   afterEach(() => jest.restoreAllMocks());
 
-  test("asks the place index once and returns names with positions", async () => {
+  test("searches Romania for national museums and keeps international search available", async () => {
+    const museum = { properties: { name: "Muzeul Național de Artă", city: "București", country: "România", countrycode: "RO" }, geometry: { coordinates: [26.095, 44.44] } };
+    const abroad = { properties: { name: "Muzeu Național", city: "Tirana", country: "Albania", countrycode: "AL" }, geometry: { coordinates: [19.82, 41.33] } };
     const fetchMock = jest.spyOn(global, "fetch").mockResolvedValue({
       ok: true,
-      json: async () => [{ display_name: "Cișmigiu, București, România", lat: "44.4372", lon: "26.0917" }],
+      json: async () => ({ features: [abroad, museum] }),
     } as Response);
-    expect(await searchPlaces("  Cișmigiu ", "ro")).toEqual([{ name: "Cișmigiu, București, România", lat: 44.4372, lng: 26.0917 }]);
+    expect(await searchPlaces("  muzeul national ", "ro")).toEqual([{ name: "Muzeul Național de Artă, București, România", lat: 44.44, lng: 26.095 }]);
     const [url, init] = fetchMock.mock.calls[0];
-    expect(String(url)).toContain("q=Ci%C8%99migiu");
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const params = new URL(String(url)).searchParams;
+    expect(params.get("q")).toBe("muzeul national");
+    expect(params.get("countrycode")).toBe("RO");
     expect((init?.headers as Record<string, string>)["Accept-Language"]).toBe("ro");
+    const international = await searchPlaces("muzeul national", "ro", { worldwide: true });
+    expect(international[0]?.name).toContain("Tirana");
+    expect(new URL(String(fetchMock.mock.calls[1][0])).searchParams.get("countrycode")).toBeNull();
   });
 
   test("makes no request for a blank query", async () => {

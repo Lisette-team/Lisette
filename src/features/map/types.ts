@@ -17,6 +17,7 @@ export type MapItem = {
 };
 
 export type LatLng = { lat: number; lng: number };
+export type MapFocus = LatLng & { animate?: boolean; requestId?: number };
 
 // A bookshop, library or café of the literary community, as literary_places() returns it.
 export type LiteraryPlace = { id: string; name: string; kind: "bookshop" | "library" | "cafe"; lat: number; lng: number; address: string | null };

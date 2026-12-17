@@ -9,7 +9,7 @@ import { imageUrl, prepareImage, searchPublicWorks, uploadImage, type PreparedIm
 import { createEvent, eventDetail, type EventInput, eventStartIso, updateEvent } from "@/features/map/api";
 import { MapView } from "@/features/map/map-view";
 import { PlaceSearch } from "@/features/map/place-search";
-import type { LatLng } from "@/features/map/types";
+import type { LatLng, MapFocus } from "@/features/map/types";
 import { search } from "@/features/search/api";
 import { useSession } from "@/features/account/session";
 import { Button } from "@/ui/button";
@@ -59,7 +59,8 @@ export default function EventEditor() {
   const editing = params.id ?? null;
   const pin = params.lat && params.lng ? { lat: Number(params.lat), lng: Number(params.lng) } : null;
   const [place, setPlace] = useState<LatLng | null>(pin);
-  const [focus, setFocus] = useState<LatLng | null>(pin);
+  const [focus, setFocus] = useState<MapFocus | null>(pin);
+  const [searchingPlace, setSearchingPlace] = useState(false);
   const [zone, setZone] = useState(Intl.DateTimeFormat().resolvedOptions().timeZone);
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
@@ -179,9 +180,12 @@ export default function EventEditor() {
       <TextField label={t("events.fieldVenue")} value={venue} onChangeText={setVenue} maxLength={300} />
       <View style={styles.block}>
         <Text style={styles.note}>{t("events.place")}</Text>
-        <PlaceSearch onPick={setFocus} />
-        <View style={styles.map}>
-          <MapView items={[]} selectedId={null} picking me={null} places={[]} focus={focus} onSelect={async () => {}} onCenter={async (c) => setPlace(c)} />
+        <PlaceSearch onActiveChange={setSearchingPlace} onPick={(picked) => {
+          setPlace(picked);
+          setFocus((last) => ({ ...picked, animate: false, requestId: (last?.requestId ?? 0) + 1 }));
+        }} />
+        <View style={[styles.map, searchingPlace && styles.hiddenMap]}>
+          <MapView hidden={searchingPlace} items={[]} selectedId={null} picking me={null} places={[]} focus={focus} onSelect={async () => {}} onCenter={async (c) => setPlace(c)} />
         </View>
       </View>
       <TextField label={t("events.fieldDescription")} value={description} onChangeText={setDescription} multiline maxLength={5000} />
@@ -210,4 +214,5 @@ const styles = StyleSheet.create({
   cover: { width: "100%", aspectRatio: 16 / 9, borderRadius: 12, backgroundColor: colors.surfaceMuted },
   coverEmpty: { alignItems: "center", justifyContent: "center", gap: space.xs, aspectRatio: 16 / 9, borderWidth: 1.5, borderStyle: "dashed", borderColor: colors.line, borderRadius: 12 },
   map: { height: 200, borderRadius: 12, overflow: "hidden", borderWidth: 1, borderColor: colors.line },
+  hiddenMap: { position: "absolute", width: "100%", opacity: 0 },
 });

@@ -21,7 +21,7 @@ jest.mock("expo-router", () => ({
 }));
 jest.mock("@/features/manuscripts/pdf-reader", () => ({ PdfReader: () => null }));
 jest.mock("@/features/account/session", () => ({ useSession: () => mockSession }));
-jest.mock("@/features/map/api", () => ({ ...jest.requireActual("@/features/map/api"), createEvent: jest.fn(), updateEvent: jest.fn(), eventDetail: jest.fn() }));
+jest.mock("@/features/map/api", () => ({ ...jest.requireActual("@/features/map/api"), createEvent: jest.fn(), updateEvent: jest.fn(), eventDetail: jest.fn(), literaryPlaces: jest.fn().mockResolvedValue([]) }));
 jest.mock("@/features/search/api", () => ({ ...jest.requireActual("@/features/search/api"), search: jest.fn() }));
 jest.mock("@/features/community/api", () => ({ ...jest.requireActual("@/features/community/api"), searchPublicWorks: jest.fn(), prepareImage: jest.fn(), uploadImage: jest.fn(), imageUrl: (p: string) => `https://example.test/${p}` }));
 const mockPickImage = jest.fn();

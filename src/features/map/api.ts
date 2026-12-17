@@ -133,16 +133,27 @@ export async function myEventInvitations(): Promise<{ id: string; title: string;
 
 export type Place = { name: string; lat: number; lng: number };
 
-// Looks a place up by name for the map's search. Run when the reader submits, not on every key: the public
-// OpenStreetMap service forbids search-as-you-type. Only the typed words leave the device.
-// shortcut: public Nominatim (about one request a second, no SLA), move to a hosted geocoder if search is used heavily
-export async function searchPlaces(query: string, language: string): Promise<Place[]> {
+type PhotonFeature = {
+  properties: { name?: string; street?: string; housenumber?: string; city?: string; state?: string; country?: string; countrycode?: string };
+  geometry: { coordinates: [number, number] };
+};
+
+// Photon's public instance permits occasional searches, including autocomplete.
+export async function searchPlaces(query: string, language: string, { worldwide = false, signal }: { worldwide?: boolean; signal?: AbortSignal } = {}): Promise<Place[]> {
   const q = query.trim();
   if (!q) return [];
-  const response = await fetch(`https://nominatim.openstreetmap.org/search?format=jsonv2&limit=5&q=${encodeURIComponent(q)}`, {
+  const country = worldwide ? "" : "&countrycode=RO";
+  const response = await fetch(`https://photon.komoot.io/api/?limit=5${country}&q=${encodeURIComponent(q)}`, {
     headers: { "Accept-Language": language },
+    signal,
   });
   if (!response.ok) throw new Error("place search failed");
-  const rows = (await response.json()) as { display_name: string; lat: string; lon: string }[];
-  return rows.map((r) => ({ name: r.display_name, lat: Number(r.lat), lng: Number(r.lon) }));
+  const { features } = (await response.json()) as { features: PhotonFeature[] };
+  return features.flatMap(({ properties, geometry }) => {
+    if (!worldwide && properties.countrycode?.toUpperCase() !== "RO") return [];
+    const [lng, lat] = geometry.coordinates;
+    const street = [properties.street, properties.housenumber].filter(Boolean).join(" ");
+    const name = [...new Set([properties.name, street, properties.city ?? properties.state, properties.country].filter(Boolean))].join(", ");
+    return name && Number.isFinite(lat) && Number.isFinite(lng) ? [{ name, lat, lng }] : [];
+  });
 }

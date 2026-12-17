@@ -11,7 +11,8 @@ import { colors, tints } from "@/ui/theme";
 import { LITERARY_SOURCE, MAPLIBRE_SCRIPT, mapStyle, PLACES_SOURCE, START_VIEW } from "./map-style";
 import { polygonAt } from "./geometry";
 import { markerSvg, placeBadgeSvg } from "./markers";
-import type { LatLng, LiteraryPlace, MapItem } from "./types";
+import { useMapFocus } from "./map-camera";
+import type { LatLng, LiteraryPlace, MapFocus, MapItem } from "./types";
 
 type Lib = typeof MapLibreGL;
 let loading: Promise<Lib> | null = null;
@@ -68,7 +69,7 @@ type Props = {
   places: LiteraryPlace[];
   // The reader's photo, or their generated avatar, shown in the drop above their position.
   avatar?: { uri: string | null; tint: string; generated: boolean } | null;
-  focus: LatLng | null;
+  focus: MapFocus | null;
   onSelect: (id: string | null) => Promise<void>;
   onCenter: (center: LatLng) => Promise<void>;
   // The map has drawn, or could not load: the screen may take its loading picture away.
@@ -94,7 +95,7 @@ export default function MapCanvas({ items, selectedId, picking, me, places, avat
   // A tap on a bookshop, library or café names it, with its address, in a small popup; elsewhere it clears the
   // selection, or moves the pin.
   const tapped = useEffectEvent((at: LatLng, place?: { name: string; address?: string }) => {
-    if (picking) return void map.current?.easeTo({ center: [at.lng, at.lat] });
+    if (picking) return void map.current?.jumpTo({ center: [at.lng, at.lat] });
     select(null);
     if (!place || !map.current || !lib.current) return;
     const box = document.createElement("div");
@@ -198,18 +199,19 @@ export default function MapCanvas({ items, selectedId, picking, me, places, avat
   // Show every item once, unless the screen asked to look at one place.
   useEffect(() => {
     const m = map.current;
-    if (!m || !lib.current || fitted.current || focus || items.length === 0) return;
+    if (!m || !lib.current || fitted.current) return;
+    if (focus) {
+      fitted.current = true;
+      return;
+    }
+    if (items.length === 0) return;
     fitted.current = true;
     const bounds = new lib.current.LngLatBounds();
     items.forEach((item) => bounds.extend([item.lng, item.lat]));
     m.fitBounds(bounds, { padding: 48, maxZoom: 13, duration: 0 });
   }, [items, focus, ready]);
 
-  useEffect(() => {
-    if (!focus || !map.current) return;
-    fitted.current = true;
-    map.current.flyTo({ center: [focus.lng, focus.lat], zoom: 15 });
-  }, [focus, ready]);
+  useMapFocus(map, focus, ready);
 
   // Report the starting centre too, so "Put it here" works without moving the map.
   useEffect(() => {

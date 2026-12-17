@@ -925,6 +925,9 @@
   },
   "map": {
     "searchPlace": "Search a place",
+    "searchingPlaces": "Searching for places",
+    "clearPlaceSearch": "Clear place search",
+    "searchWorldwide": "Search worldwide",
     "noPlaces": "No place found. Try another name.",
     "searchError": "We couldn't search places. Try again.",
     "loading": "Loading the map",
