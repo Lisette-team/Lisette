@@ -16,8 +16,17 @@ insert into public.discovery_variant_versions (id, variant_id, body) values
  ('f4000000-0000-0000-0000-000000000001', 'f3000000-0000-0000-0000-000000000001', '<p>Hello</p>');
 insert into public.discovery_unlocks (discovery_id, user_id, variant_version_id) values
  ('f2000000-0000-0000-0000-000000000001', 'f1000000-0000-0000-0000-000000000002', 'f4000000-0000-0000-0000-000000000001');
+insert into public.blocks (blocker_id, blocked_id) values
+ ('f1000000-0000-0000-0000-000000000001', 'f1000000-0000-0000-0000-000000000003');
 
 set local role authenticated;
+set local request.jwt.claims = '{"sub":"f1000000-0000-0000-0000-000000000001","role":"authenticated"}';
+select results_eq(
+  $$select title from public.discoveries where creator_id = auth.uid() order by title$$,
+  $$values ('Not opened'::text), ('Opened'::text)$$,
+  'the creator can read their own discovery summaries before anyone unlocks them'
+);
+
 set local request.jwt.claims = '{"sub":"f1000000-0000-0000-0000-000000000002","role":"authenticated"}';
 select is((select favorite from public.my_discoveries() where id = 'f2000000-0000-0000-0000-000000000001'), false, 'a discovery starts as no favourite');
 select lives_ok($$select public.set_discovery_favorite('f2000000-0000-0000-0000-000000000001', true)$$, 'an unlocked discovery can be a favourite');
@@ -27,6 +36,7 @@ select throws_ok($$select public.set_discovery_favorite('f2000000-0000-0000-0000
 select is((select count(*) from public.discovery_favorites), 0::bigint, 'the table shows nothing directly, even your own favourites');
 
 set local request.jwt.claims = '{"sub":"f1000000-0000-0000-0000-000000000003","role":"authenticated"}';
+select is((select count(*) from public.discoveries where creator_id = 'f1000000-0000-0000-0000-000000000001'), 0::bigint, 'a blocked account cannot read discovery summaries');
 select throws_ok($$select public.set_discovery_favorite('f2000000-0000-0000-0000-000000000001', true)$$, '42501', null, 'a stranger who never opened it cannot');
 
 set local request.jwt.claims = '{"sub":"f1000000-0000-0000-0000-000000000002","role":"authenticated"}';
