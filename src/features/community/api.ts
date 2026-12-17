@@ -130,12 +130,12 @@ export async function prepareImage(asset: ImagePickerAsset): Promise<PreparedIma
   return { uri: result.uri };
 }
 
-// A profile photo: the square the person positioned under the circle, cut from the original and scaled down.
+// Cuts the chosen region from the original and caps the output width.
 const AVATAR_SIDE = 800;
-export async function cropImage(asset: ImagePickerAsset, region: { originX: number; originY: number; width: number; height: number }): Promise<PreparedImage> {
+export async function cropImage(asset: ImagePickerAsset, region: { originX: number; originY: number; width: number; height: number }, maxWidth = AVATAR_SIDE): Promise<PreparedImage> {
   const result = await manipulateAsync(
     asset.uri,
-    [{ crop: region }, ...(region.width > AVATAR_SIDE ? [{ resize: { width: AVATAR_SIDE } }] : [])],
+    [{ crop: region }, ...(region.width > maxWidth ? [{ resize: { width: maxWidth } }] : [])],
     { compress: 0.8, format: SaveFormat.JPEG },
   );
   return { uri: result.uri };

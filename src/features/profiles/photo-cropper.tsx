@@ -29,21 +29,23 @@ const spread = (event: GestureResponderEvent) => {
 // here: the chosen region goes to `onUse`. With `cover` the outline is a book cover instead of a circle, and
 // the title can be written over the image in a colour from COVER_TITLE_COLORS (the choice goes to `onUse` too). It is a page under the usual top bar, not a modal: a modal covers the
 // phone's status bar and cannot be told where that ends, so its title ended up under the clock.
-export function PhotoCropper({ asset, busy = false, cover, onUse, onCancel }: {
+export function PhotoCropper({ asset, busy = false, cover, frame, onUse, onCancel }: {
   asset: ImagePickerAsset;
   busy?: boolean;
   // The book's title, when a cover is being framed.
   cover?: { title: string };
+  frame?: { aspectRatio: number; title: string; hint: string };
   onUse: (region: Region, titleColor: number | null) => void;
   onCancel: () => void;
 }) {
   const { t } = useTranslation();
   const { width: screenWidth, height: screenHeight } = useWindowDimensions();
   // Leaves room around the photo for the top bar, the hint and the buttons, so a short phone shows them all.
-  const ratio = cover ? COVER_RATIO : 1;
+  const ratio = cover ? COVER_RATIO : frame ? 1 / frame.aspectRatio : 1;
   const box = cover
     ? Math.max(Math.min(screenWidth - 2 * gutter, 300, (screenHeight - 480) / COVER_RATIO), 160)
-    : Math.min(screenWidth - 2 * gutter, 360, screenHeight - 400);
+    : frame ? Math.max(Math.min(screenWidth - 2 * gutter, 360, (screenHeight - 360) / ratio), 120)
+      : Math.min(screenWidth - 2 * gutter, 360, screenHeight - 400);
   const [transform, setTransform] = useState<Transform>(START);
   const [titleColor, setTitleColor] = useState<number | null>(null);
 
@@ -108,16 +110,16 @@ export function PhotoCropper({ asset, busy = false, cover, onUse, onCancel }: {
         <Pressable accessibilityRole="button" accessibilityLabel={t("common.back")} hitSlop={12} disabled={busy} onPress={onCancel}>
           <Icon name="arrowLeft" color={colors.ink} size={28} />
         </Pressable>
-        <Text accessibilityRole="header" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={titleStyle}>{t(cover ? "cover.cropTitle" : "profile.cropTitle")}</Text>
+        <Text accessibilityRole="header" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={titleStyle}>{frame?.title ?? t(cover ? "cover.cropTitle" : "profile.cropTitle")}</Text>
       </TopBar>
       <View testID="crop-screen" style={styles.column}>
-        <Text style={styles.hint}>{t(cover ? "cover.cropHint" : "profile.cropHint")}</Text>
+        <Text style={styles.hint}>{frame?.hint ?? t(cover ? "cover.cropHint" : "profile.cropHint")}</Text>
         <View
           testID="crop-area"
           {...responder.panHandlers}
           // A scroll wheel zooms in the browser, where there is no pinch.
           {...({ onWheel: (event: { deltaY: number }) => apply(zoomBy(asset, box, live.current.transform, event.deltaY < 0 ? ZOOM_STEP : 1 / ZOOM_STEP, ratio)) } as object)}
-          style={[styles.area, { width: box, height: frameHeight }, cover && styles.coverArea]}
+          style={[styles.area, { width: box, height: frameHeight }, (cover || frame) && styles.coverArea]}
         >
           {/* Not touchable itself: in the browser a dragged <img> starts a native drag and the gesture stops. */}
           <View pointerEvents="none" style={StyleSheet.absoluteFill}>
@@ -137,6 +139,8 @@ export function PhotoCropper({ asset, busy = false, cover, onUse, onCancel }: {
               ) : null}
               <View testID="crop-cover-outline" pointerEvents="none" style={[StyleSheet.absoluteFill, styles.outline]} />
             </>
+          ) : frame ? (
+            <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.outline]} />
           ) : (
             <View testID="crop-circle" pointerEvents="none" style={StyleSheet.absoluteFill}>
               <Svg width={box} height={box}>

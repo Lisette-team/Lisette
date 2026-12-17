@@ -22,7 +22,7 @@ jest.mock("@/features/discoveries/api", () => ({
   saveDiscovery: jest.fn(), stopUnlocks: jest.fn(), removeDiscovery: jest.fn(), discoveryPreview: jest.fn(), discoveryContent: jest.fn(),
   discoveryImageUrls: jest.fn(), myPublicExcerpts: jest.fn(),
 }));
-jest.mock("@/features/community/api", () => ({ ...jest.requireActual("@/features/community/api"), prepareImage: jest.fn(), uploadImage: jest.fn(), searchPublicWorks: jest.fn() }));
+jest.mock("@/features/community/api", () => ({ ...jest.requireActual("@/features/community/api"), cropImage: jest.fn(), uploadImage: jest.fn(), searchPublicWorks: jest.fn() }));
 const mockPick = jest.fn();
 jest.mock("expo-image-picker", () => ({ launchImageLibraryAsync: (...a: unknown[]) => mockPick(...a) }));
 
@@ -54,6 +54,10 @@ test("the text field starts empty with the place placeholder", async () => {
 
 test("saves typed text at the pin and opens the discovery", async () => {
   await render_();
+  expect(screen.getByRole("header", { name: "What readers see" })).toBeOnTheScreen();
+  expect(screen.getByRole("header", { name: "Discovery content" })).toBeOnTheScreen();
+  expect(screen.getByRole("header", { name: "Link a book (optional)" })).toBeOnTheScreen();
+  expect(screen.getAllByTestId("section-divider", { includeHiddenElements: true })).toHaveLength(3);
   await fillBasics();
   await fireEvent.changeText(screen.getByLabelText(PLACEHOLDER), "<p>A secret</p>");
   await save();
@@ -61,16 +65,20 @@ test("saves typed text at the pin and opens the discovery", async () => {
     title: "Under the bridge", hint: "Where the water changes voice", lat: 44.4268, lng: 26.1025, workId: null,
     variants: [{ body: "<p>A secret</p>", textVersionId: null, imagePaths: [], active: true }],
   }));
-  expect(router.replace).toHaveBeenCalledWith("/discovery/d9");
+  expect(router.replace).toHaveBeenCalledWith("/discovery/d9?reveal=1");
 });
 
-test("a picked image is uploaded to discovery-assets and sent as a path", async () => {
-  mockPick.mockResolvedValue({ canceled: false, assets: [{ uri: "file:///a.jpg", width: 10, height: 10 }] });
-  mockCommunity.prepareImage.mockResolvedValue({ uri: "file:///a-small.jpg" });
+test("the chosen crop is uploaded to discovery-assets", async () => {
+  const asset = { uri: "file:///a.jpg", width: 1600, height: 1200 };
+  mockPick.mockResolvedValue({ canceled: false, assets: [asset] });
+  mockCommunity.cropImage.mockResolvedValue({ uri: "file:///a-small.jpg" });
   mockCommunity.uploadImage.mockResolvedValue("w1/discoveries/a.jpg");
   await render_();
   await fillBasics();
   await fireEvent.press(screen.getByRole("button", { name: "Add an image" }));
+  await fireEvent.press(await screen.findByRole("button", { name: "Zoom in" }));
+  await fireEvent.press(screen.getByRole("button", { name: "Use this photo" }));
+  expect(mockCommunity.cropImage).toHaveBeenCalledWith(asset, { originX: 160, originY: 120, width: 1280, height: 960 }, 2048);
   await waitFor(() => expect(screen.getByRole("button", { name: "Remove image" })).toBeOnTheScreen());
   await save();
   await waitFor(() => expect(mockCommunity.uploadImage).toHaveBeenCalledWith("w1", { uri: "file:///a-small.jpg" }, "discovery-assets", "discoveries"));

@@ -1,4 +1,3 @@
-import { Image } from "expo-image";
 import * as Location from "expo-location";
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
@@ -7,10 +6,13 @@ import { Linking, Platform, StyleSheet, Text, View } from "react-native";
 
 import { useSession } from "@/features/account/session";
 import { discoveryContent, discoveryImageUrls, discoveryPreview, type DiscoveryContent, type DiscoveryPreview, myDiscoveries, setDiscoveryFavorite, unlockDiscovery, UnlockRefused } from "@/features/discoveries/api";
+import { DiscoveryImage } from "@/features/discoveries/discovery-image";
+import { DiscoveryReveal } from "@/features/discoveries/discovery-reveal";
 import { distanceMeters, unlockState, type UnlockState } from "@/features/map/geo";
 import { ExcerptFrame, RichHtml } from "@/features/sharing/rich-text";
 import { Banner } from "@/ui/banner";
 import { Button } from "@/ui/button";
+import { FanLoader } from "@/ui/fan-loader";
 import { Icon } from "@/ui/icon";
 import { IconButton } from "@/ui/icon-button";
 import { ErrorText, Screen } from "@/ui/screen";
@@ -23,16 +25,24 @@ const formatDistance = (m: number) => (m < 1000 ? `${Math.round(m / 10) * 10} m`
 // S-74 and S-76: a discovery before unlocking (title, creator, hint), after it (the reader's own variant), or removed.
 export default function DiscoveryPage() {
   const { t, i18n } = useTranslation();
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, reveal } = useLocalSearchParams<{ id: string; reveal?: string }>();
   const session = useSession();
   const [preview, setPreview] = useState<DiscoveryPreview | null | undefined>(undefined);
-  const [content, setContent] = useState<DiscoveryContent | null>(null);
-  const [images, setImages] = useState<string[]>([]);
+  const [details, setDetails] = useState<{ id: string; content: DiscoveryContent | null; images: string[] } | null>(null);
   const [check, setCheck] = useState<Check>({ state: "idle" });
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
-  const [justUnlocked, setJustUnlocked] = useState(false);
+  const [justUnlocked, setJustUnlocked] = useState<string | null>(null);
+  const [finishedReveal, setFinishedReveal] = useState<string | null>(null);
+  const [settledImages, setSettledImages] = useState<Set<string>>(() => new Set());
   const [favorite, setFavorite] = useState(false);
+  const content = details?.id === id ? details.content : null;
+  const images = details?.id === id ? details.images : [];
+  const reading = !preview?.removed && content && !content.unavailable && "imageCount" in content ? content : null;
+  const finishReveal = useCallback(() => {
+    setFinishedReveal(id);
+    if (reveal === "1") router.setParams({ reveal: "" });
+  }, [id, reveal]);
 
   const load = useCallback(() => {
     let active = true;
@@ -40,23 +50,33 @@ export default function DiscoveryPage() {
       const found = await discoveryPreview(id);
       if (!active) return;
       setPreview(found);
-      if (!found || (!found.unlocked && !found.removed)) return;
+      if (!found || (!found.unlocked && !found.isCreator && !found.removed && justUnlocked !== id)) {
+        setDetails({ id, content: null, images: [] });
+        return;
+      }
       const loaded = await discoveryContent(id);
       if (!active) return;
-      setContent(loaded);
-      if (loaded && !loaded.unavailable && "imageCount" in loaded && loaded.imageCount > 0) {
-        const urls = await discoveryImageUrls(id);
-        if (active) setImages(urls);
-      }
-    })().catch(() => active && setMessage(t("errors.generic")));
+      const count = loaded && !loaded.unavailable
+        ? "imageCount" in loaded ? loaded.imageCount : loaded.variants.find((variant) => variant.active)?.imagePaths.length ?? 0
+        : 0;
+      const urls = count ? await discoveryImageUrls(id).catch(() => {
+        if (active) setMessage(t("errors.generic"));
+        return [];
+      }) : [];
+      if (active) setDetails({ id, content: loaded, images: urls.slice(0, count) });
+    })().catch(() => {
+      if (!active) return;
+      setDetails({ id, content: null, images: [] });
+      setMessage(t("errors.generic"));
+    });
     return () => {
       active = false;
     };
-  }, [id, t]);
+  }, [id, t, justUnlocked]);
   useFocusEffect(load);
 
   // Once the reader has it open, the heart shows whether it is a favourite; if this cannot be read it simply starts empty.
-  const opened = !!content && !content.unavailable;
+  const opened = reading !== null;
   useEffect(() => {
     if (!opened) return;
     let active = true;
@@ -103,9 +123,8 @@ export default function DiscoveryPage() {
     try {
       const fix = await readFix();
       await unlockDiscovery(id, { lat: fix.lat, lng: fix.lng, accuracy: fix.accuracy ?? 9999, capturedAt: new Date(fix.timestamp).toISOString() });
-      setJustUnlocked(true);
+      setJustUnlocked(id);
       setCheck({ state: "idle" });
-      load();
     } catch (e) {
       const reason = e instanceof UnlockRefused ? e.reason : null;
       setMessage(t(reason === "too_far" ? "discoveries.tooFar" : reason === "inaccurate" ? "discoveries.inaccurate" : reason === "stale" ? "discoveries.stale"
@@ -119,8 +138,14 @@ export default function DiscoveryPage() {
   if (preview === null) return <Screen title={t("discoveries.label")} backLabel={t("common.back")}><Text style={styles.note}>{t("discoveries.unavailable")}</Text></Screen>;
 
   const person = session?.kind !== "publisher";
-  const canUnlock = person && Platform.OS !== "web" && !preview.stopped && !preview.isCreator;
-  const reading = content && !content.unavailable && "imageCount" in content ? content : null;
+  const canUnlock = person && Platform.OS !== "web" && !preview.stopped && !preview.isCreator && !preview.unlocked && justUnlocked !== id;
+  const ownVariant = preview.isCreator && !preview.removed && content && !content.unavailable && "variants" in content
+    ? content.variants.find((variant) => variant.active)
+    : undefined;
+  const displayed = reading ?? ownVariant;
+  const showReveal = finishedReveal !== id && ((reading !== null && justUnlocked === id) || (!!ownVariant && reveal === "1"));
+  const imagesReady = !showReveal || images.every((uri) => settledImages.has(uri));
+  const loadingContents = !preview.removed && details?.id !== id && (preview.isCreator || preview.unlocked || justUnlocked === id);
   const date = reading ? new Intl.DateTimeFormat(i18n.language, { dateStyle: "long" }).format(new Date(reading.unlockedAt)) : null;
 
   return (
@@ -129,16 +154,27 @@ export default function DiscoveryPage() {
       backLabel={t("common.back")}
       action={reading ? <IconButton icon={favorite ? "heartFilled" : "heart"} label={t(favorite ? "discoveries.unfavorite" : "discoveries.favorite")} onPress={toggleFavorite} /> : undefined}
     >
-      {reading ? (
+      {displayed ? (
         <>
-          {justUnlocked ? <Banner text={t("discoveries.unlocked")} /> : null}
-          <ExcerptFrame title={preview.title}>
-            {reading.body ? <RichHtml value={reading.body} reading /> : null}
-            {images.map((uri) => <Image key={uri} source={{ uri }} style={styles.image} contentFit="cover" accessibilityLabel={preview.title} />)}
-          </ExcerptFrame>
+          {reading && justUnlocked === id ? <Banner text={t("discoveries.unlocked")} /> : null}
+          {ownVariant ? <Text style={styles.note}>{t("discoveries.privatePreview")}</Text> : null}
+          <DiscoveryReveal key={id} active={showReveal} ready={imagesReady} onFinish={finishReveal}>
+            <ExcerptFrame title={preview.title}>
+              {displayed.body ? <RichHtml value={displayed.body} reading /> : null}
+              {images.length > 0 ? (
+                <View style={styles.images}>
+                  {images.map((uri, index) => <DiscoveryImage key={`${index}:${uri}`} uri={uri} label={preview.title} onLoadEnd={showReveal ? () => {
+                    setSettledImages((current) => current.has(uri) ? current : new Set([...current, uri]));
+                  } : undefined} />)}
+                </View>
+              ) : null}
+            </ExcerptFrame>
+          </DiscoveryReveal>
           <Text style={styles.note}>{t("discoveries.by", { creator: preview.creator.name })}</Text>
-          <Text style={styles.note}>{t("discoveries.unlockedOn", { date })}</Text>
+          {date ? <Text style={styles.note}>{t("discoveries.unlockedOn", { date })}</Text> : null}
         </>
+      ) : loadingContents ? (
+        <View style={styles.loading}><FanLoader size={72} label={t("common.loading")} /></View>
       ) : (
         <>
           <View style={styles.box}>
@@ -201,5 +237,6 @@ const styles = StyleSheet.create({
   hint: { fontFamily: fonts.headingItalic, fontSize: 18, lineHeight: 26, color: colors.ink },
   box: { alignItems: "center", gap: space.sm, padding: space.lg, borderWidth: 1.5, borderStyle: "dashed", borderColor: colors.line, backgroundColor: colors.surfaceMuted, borderRadius: radius.card },
   state: { gap: space.sm },
-  image: { width: "100%", aspectRatio: 4 / 3, borderRadius: radius.field },
+  images: { gap: space.md },
+  loading: { alignItems: "center", paddingVertical: space.lg },
 });
