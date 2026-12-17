@@ -17,9 +17,13 @@ const SEARCH_DELAY_MS = 350;
 const MAX_SUGGESTIONS = 5;
 const words = (value: string) => value.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
 
-export function PlaceSearch({ places, onPick, onActiveChange }: {
+export function PlaceSearch({ places, near, cities = false, onPick, onActiveChange }: {
   places?: LiteraryPlace[];
-  onPick(place: LatLng): void;
+  // Suggest cities only, for the place on a profile.
+  cities?: boolean;
+  // Where the person is (or is looking), so nearer places are suggested first.
+  near?: LatLng | null;
+  onPick(place: Place): void;
   onActiveChange(active: boolean): void;
 }) {
   const { t, i18n } = useTranslation();
@@ -28,6 +32,8 @@ export function PlaceSearch({ places, onPick, onActiveChange }: {
   const [reply, setReply] = useState<{ term: string; language: string; worldwide: boolean; results: Place[] | false } | null>(null);
   const [catalog, setCatalog] = useState<LiteraryPlace[]>([]);
   const submit = useRef<(() => void) | null>(null);
+  const nearLat = near?.lat;
+  const nearLng = near?.lng;
   const term = query.trim();
   const language = i18n.language;
   const result = reply?.term === term && reply.language === language && reply.worldwide === worldwide ? reply.results : null;
@@ -38,7 +44,7 @@ export function PlaceSearch({ places, onPick, onActiveChange }: {
     return searchWords.every((word) => placeWords.some((part) => part.startsWith(word)))
       ? [{ name, lat: place.lat, lng: place.lng }]
       : [];
-  }) : [];
+  }).sort((a, b) => (near ? distanceMeters(near, a) - distanceMeters(near, b) : 0)) : [];
   const remote = Array.isArray(result) ? result : [];
   const suggestions = [...local, ...remote.filter((place) => !local.some((match) => distanceMeters(place, match) < 35))].slice(0, MAX_SUGGESTIONS);
 
@@ -65,7 +71,7 @@ export function PlaceSearch({ places, onPick, onActiveChange }: {
       if (requested) return;
       requested = true;
       clearTimeout(timer);
-      searchPlaces(term, language, { worldwide, signal: controller.signal })
+      searchPlaces(term, language, { worldwide, signal: controller.signal, cities, near: nearLat === undefined || nearLng === undefined ? undefined : { lat: nearLat, lng: nearLng } })
         .then((places) => {
           if (!controller.signal.aborted) setReply({ term, language, worldwide, results: places });
         })
@@ -82,7 +88,7 @@ export function PlaceSearch({ places, onPick, onActiveChange }: {
       controller.abort();
       submit.current = null;
     };
-  }, [term, language, worldwide]);
+  }, [term, language, worldwide, nearLat, nearLng, cities]);
 
   return (
     <View style={styles.box}>
@@ -105,7 +111,7 @@ export function PlaceSearch({ places, onPick, onActiveChange }: {
           {suggestions.map((place) => (
             <Pressable key={`${place.name}:${place.lat},${place.lng}`} accessibilityRole="button" style={styles.suggestion} onPress={() => {
               clear();
-              onPick({ lat: place.lat, lng: place.lng });
+              onPick(place);
             }}>
               <Icon name="star" size={14} color={colors.gold} />
               <Text style={styles.placeName}>{place.name}</Text>

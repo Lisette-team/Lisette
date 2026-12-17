@@ -51,6 +51,23 @@ test("mapItems maps columns", async () => {
 describe("searchPlaces", () => {
   afterEach(() => jest.restoreAllMocks());
 
+  test("asks for places near the person first, so a museum search in Timișoara does not list Bucharest", async () => {
+    const fetchMock = jest.spyOn(global, "fetch").mockResolvedValue({ ok: true, json: async () => ({ features: [] }) } as Response);
+    await searchPlaces("muzeu", "ro", { near: { lat: 45.7537, lng: 21.2257 } });
+    const params = new URL(String(fetchMock.mock.calls[0][0])).searchParams;
+    expect(params.get("lat")).toBe("45.7537");
+    expect(params.get("lon")).toBe("21.2257");
+    expect(Number(params.get("location_bias_scale"))).toBeGreaterThan(0.2);
+    await searchPlaces("muzeu", "ro");
+    expect(new URL(String(fetchMock.mock.calls[1][0])).searchParams.get("lat")).toBeNull();
+  });
+
+  test("can ask for cities only, for a profile's place", async () => {
+    const fetchMock = jest.spyOn(global, "fetch").mockResolvedValue({ ok: true, json: async () => ({ features: [] }) } as Response);
+    await searchPlaces("timisoara", "ro", { cities: true });
+    expect(new URL(String(fetchMock.mock.calls[0][0])).searchParams.get("layer")).toBe("city");
+  });
+
   test("searches Romania for national museums and keeps international search available", async () => {
     const museum = { properties: { name: "Muzeul Național de Artă", city: "București", country: "România", countrycode: "RO" }, geometry: { coordinates: [26.095, 44.44] } };
     const abroad = { properties: { name: "Muzeu Național", city: "Tirana", country: "Albania", countrycode: "AL" }, geometry: { coordinates: [19.82, 41.33] } };

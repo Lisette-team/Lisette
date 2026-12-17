@@ -305,14 +305,14 @@ isOneToOne: false
                   ]
                 },"discoveries": {
                   Row: {
-                    "created_at": string,"creator_id": string,"hidden_at": string | null,"hint": string,"id": string,"location": unknown,"removed_at": string | null,"stopped_at": string | null,"title": string,"updated_at": string,"work_id": string | null
+                    "created_at": string,"creator_id": string,"hidden_at": string | null,"hint": string,"id": string,"location": unknown,"removed_at": string | null,"stopped_at": string | null,"title": string,"unlock_anywhere": boolean,"updated_at": string,"work_id": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"creator_id": string,"hidden_at"?: string | null,"hint"?: string,"id"?: string,"location": unknown,"removed_at"?: string | null,"stopped_at"?: string | null,"title": string,"updated_at"?: string,"work_id"?: string | null
+                    "created_at"?: string,"creator_id": string,"hidden_at"?: string | null,"hint"?: string,"id"?: string,"location": unknown,"removed_at"?: string | null,"stopped_at"?: string | null,"title": string,"unlock_anywhere"?: boolean,"updated_at"?: string,"work_id"?: string | null
                   }
                   Update: {
-                    "created_at"?: string,"creator_id"?: string,"hidden_at"?: string | null,"hint"?: string,"id"?: string,"location"?: unknown,"removed_at"?: string | null,"stopped_at"?: string | null,"title"?: string,"updated_at"?: string,"work_id"?: string | null
+                    "created_at"?: string,"creator_id"?: string,"hidden_at"?: string | null,"hint"?: string,"id"?: string,"location"?: unknown,"removed_at"?: string | null,"stopped_at"?: string | null,"title"?: string,"unlock_anywhere"?: boolean,"updated_at"?: string,"work_id"?: string | null
                   }
                   Relationships: [
                     {
@@ -565,14 +565,14 @@ isOneToOne: false
                   ]
                 },"events": {
                   Row: {
-                    "cancelled_at": string | null,"cover_path": string | null,"created_at": string,"creator_id": string,"description": string | null,"ends_at": string | null,"hidden_at": string | null,"id": string,"location": unknown,"registration_url": string | null,"starts_at": string,"timezone": string,"title": string,"updated_at": string,"venue": string | null
+                    "cancelled_at": string | null,"cover_path": string | null,"created_at": string,"creator_id": string,"description": string | null,"ends_at": string | null,"hidden_at": string | null,"id": string,"location": unknown,"starts_at": string,"timezone": string,"title": string,"updated_at": string,"venue": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "cancelled_at"?: string | null,"cover_path"?: string | null,"created_at"?: string,"creator_id": string,"description"?: string | null,"ends_at"?: string | null,"hidden_at"?: string | null,"id"?: string,"location": unknown,"registration_url"?: string | null,"starts_at": string,"timezone": string,"title": string,"updated_at"?: string,"venue"?: string | null
+                    "cancelled_at"?: string | null,"cover_path"?: string | null,"created_at"?: string,"creator_id": string,"description"?: string | null,"ends_at"?: string | null,"hidden_at"?: string | null,"id"?: string,"location": unknown,"starts_at": string,"timezone": string,"title": string,"updated_at"?: string,"venue"?: string | null
                   }
                   Update: {
-                    "cancelled_at"?: string | null,"cover_path"?: string | null,"created_at"?: string,"creator_id"?: string,"description"?: string | null,"ends_at"?: string | null,"hidden_at"?: string | null,"id"?: string,"location"?: unknown,"registration_url"?: string | null,"starts_at"?: string,"timezone"?: string,"title"?: string,"updated_at"?: string,"venue"?: string | null
+                    "cancelled_at"?: string | null,"cover_path"?: string | null,"created_at"?: string,"creator_id"?: string,"description"?: string | null,"ends_at"?: string | null,"hidden_at"?: string | null,"id"?: string,"location"?: unknown,"starts_at"?: string,"timezone"?: string,"title"?: string,"updated_at"?: string,"venue"?: string | null
                   }
                   Relationships: [
                     {
@@ -1803,7 +1803,7 @@ isOneToOne: false
                            }
           }
           Enums: {
-            "account_kind": "person"|"publisher","app_locale": "ro"|"en","approval_status": "pending"|"approved"|"rejected"|"suspended","audience": "public"|"followers","beta_invite_status": "invited"|"accepted"|"declined"|"revoked","content_kind": "post"|"excerpt","decision": "pending"|"approved"|"refused","deletion_status": "requested"|"in_review"|"completed","event_intent": "interested"|"going","excerpt_source": "own_work"|"own_book"|"received_manuscript","link_status": "pending"|"confirmed"|"declined","literary_place_kind": "bookshop"|"library"|"cafe","material_kind": "synopsis"|"sample"|"author_intro","notification_channel": "in_app"|"email","portfolio_kind": "book"|"newspaper"|"magazine"|"anthology","publisher_kind": "publishing_house"|"literary_magazine"|"independent_editor","reaction_kind": "love"|"okay"|"dislike","share_kind": "synopsis"|"excerpt"|"beta_pages","sharing_policy": "author_controlled"|"synopsis_approval"|"synopsis_and_excerpt_approval","shelf": "to_read"|"reading"|"read","submission_status": "submitted"|"in_review"|"on_hold"|"selected"|"rejected"|"withdrawn","verification_method": "official_email"|"direct_confirmation","work_source": "author"|"isbn_lookup"|"manual","work_visibility": "private"|"public"
+            "account_kind": "person"|"publisher","app_locale": "ro"|"en","approval_status": "pending"|"approved"|"rejected"|"suspended","audience": "public"|"followers","beta_invite_status": "invited"|"accepted"|"declined"|"revoked","content_kind": "post"|"excerpt","decision": "pending"|"approved"|"refused","deletion_status": "requested"|"in_review"|"completed","event_intent": "interested"|"going"|"not_going","excerpt_source": "own_work"|"own_book"|"received_manuscript","link_status": "pending"|"confirmed"|"declined","literary_place_kind": "bookshop"|"library"|"cafe","material_kind": "synopsis"|"sample"|"author_intro","notification_channel": "in_app"|"email","portfolio_kind": "book"|"newspaper"|"magazine"|"anthology","publisher_kind": "publishing_house"|"literary_magazine"|"independent_editor","reaction_kind": "love"|"okay"|"dislike","share_kind": "synopsis"|"excerpt"|"beta_pages","sharing_policy": "author_controlled"|"synopsis_approval"|"synopsis_and_excerpt_approval","shelf": "to_read"|"reading"|"read","submission_status": "submitted"|"in_review"|"on_hold"|"selected"|"rejected"|"withdrawn","verification_method": "official_email"|"direct_confirmation","work_source": "author"|"isbn_lookup"|"manual","work_visibility": "private"|"public"
           }
           CompositeTypes: {
             [_ in never]: never
@@ -1923,7 +1923,7 @@ export const Constants = {
           }
         },"public": {
           Enums: {
-            "account_kind": ["person", "publisher"],"app_locale": ["ro", "en"],"approval_status": ["pending", "approved", "rejected", "suspended"],"audience": ["public", "followers"],"beta_invite_status": ["invited", "accepted", "declined", "revoked"],"content_kind": ["post", "excerpt"],"decision": ["pending", "approved", "refused"],"deletion_status": ["requested", "in_review", "completed"],"event_intent": ["interested", "going"],"excerpt_source": ["own_work", "own_book", "received_manuscript"],"link_status": ["pending", "confirmed", "declined"],"literary_place_kind": ["bookshop", "library", "cafe"],"material_kind": ["synopsis", "sample", "author_intro"],"notification_channel": ["in_app", "email"],"portfolio_kind": ["book", "newspaper", "magazine", "anthology"],"publisher_kind": ["publishing_house", "literary_magazine", "independent_editor"],"reaction_kind": ["love", "okay", "dislike"],"share_kind": ["synopsis", "excerpt", "beta_pages"],"sharing_policy": ["author_controlled", "synopsis_approval", "synopsis_and_excerpt_approval"],"shelf": ["to_read", "reading", "read"],"submission_status": ["submitted", "in_review", "on_hold", "selected", "rejected", "withdrawn"],"verification_method": ["official_email", "direct_confirmation"],"work_source": ["author", "isbn_lookup", "manual"],"work_visibility": ["private", "public"]
+            "account_kind": ["person", "publisher"],"app_locale": ["ro", "en"],"approval_status": ["pending", "approved", "rejected", "suspended"],"audience": ["public", "followers"],"beta_invite_status": ["invited", "accepted", "declined", "revoked"],"content_kind": ["post", "excerpt"],"decision": ["pending", "approved", "refused"],"deletion_status": ["requested", "in_review", "completed"],"event_intent": ["interested", "going", "not_going"],"excerpt_source": ["own_work", "own_book", "received_manuscript"],"link_status": ["pending", "confirmed", "declined"],"literary_place_kind": ["bookshop", "library", "cafe"],"material_kind": ["synopsis", "sample", "author_intro"],"notification_channel": ["in_app", "email"],"portfolio_kind": ["book", "newspaper", "magazine", "anthology"],"publisher_kind": ["publishing_house", "literary_magazine", "independent_editor"],"reaction_kind": ["love", "okay", "dislike"],"share_kind": ["synopsis", "excerpt", "beta_pages"],"sharing_policy": ["author_controlled", "synopsis_approval", "synopsis_and_excerpt_approval"],"shelf": ["to_read", "reading", "read"],"submission_status": ["submitted", "in_review", "on_hold", "selected", "rejected", "withdrawn"],"verification_method": ["official_email", "direct_confirmation"],"work_source": ["author", "isbn_lookup", "manual"],"work_visibility": ["private", "public"]
           }
         }
 } as const

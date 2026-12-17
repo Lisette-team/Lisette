@@ -144,7 +144,7 @@ test("stop and remove only exist when editing, ask first, then act", async () =>
 describe("editing", () => {
   beforeEach(() => {
     mockParams = { id: "d1" };
-    mockApi.discoveryPreview.mockResolvedValue({ id: "d1", title: "Old", hint: "h", lat: 44.4, lng: 26.1, creator: { id: "w1", name: "Ana" }, workId: null, stopped: false, removed: false, isCreator: true, unlocked: false });
+    mockApi.discoveryPreview.mockResolvedValue({ id: "d1", title: "Old", hint: "h", lat: 44.4, lng: 26.1, creator: { id: "w1", name: "Ana" }, workId: null, stopped: false, removed: false, isCreator: true, unlocked: false, unlockAnywhere: false });
     mockApi.discoveryContent.mockResolvedValue({ unavailable: false, variants: [{ id: "v1", active: true, body: "<p>Old text</p>", imagePaths: ["w1/discoveries/o.jpg"], textVersionId: null }] });
     mockApi.discoveryImageUrls.mockResolvedValue(["https://x/o.jpg"]);
   });

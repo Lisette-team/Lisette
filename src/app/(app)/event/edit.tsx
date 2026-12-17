@@ -68,7 +68,6 @@ export default function EventEditor() {
   const [start, setStart] = useState("");
   const [end, setEnd] = useState("");
   const [venue, setVenue] = useState("");
-  const [link, setLink] = useState("");
   // A saved cover keeps its storage path; a new one is uploaded when the event is published.
   const [cover, setCover] = useState<(PreparedImage & { path?: string }) | null>(null);
   const userId = useSession()?.userId ?? "";
@@ -91,7 +90,6 @@ export default function EventEditor() {
         setStart(localTime(startsAt));
         setEnd(e.endsAt ? localTime(new Date(e.endsAt)) : "");
         setVenue(e.venue ?? "");
-        setLink(e.registrationUrl ?? "");
         setCover(e.coverPath ? { uri: imageUrl(e.coverPath), path: e.coverPath } : null);
         setZone(e.timezone);
         setPlace({ lat: e.lat, lng: e.lng });
@@ -108,7 +106,6 @@ export default function EventEditor() {
     const endsAt = end.trim() ? eventStartIso(day, end) : null;
     if (!startsAt || (end.trim() && !endsAt)) return setError(t("events.errorTime"));
     if (endsAt && endsAt <= startsAt) return setError(t("events.errorEnd"));
-    if (link.trim() && !link.trim().startsWith("https://")) return setError(t("events.errorLink"));
     if (!title.trim() || !place) return setError(t("events.errorSave"));
     setError(null);
     setBusy(true);
@@ -116,7 +113,7 @@ export default function EventEditor() {
       const coverPath = cover ? cover.path ?? (await uploadImage(userId, cover, "public-media", "events")) : null;
       const input: EventInput = {
         title: title.trim(), description: description.trim() || null, startsAt, endsAt, timezone: zone, venue: venue.trim() || null,
-        lat: place.lat, lng: place.lng, registrationUrl: link.trim() || null, coverPath,
+        lat: place.lat, lng: place.lng, coverPath,
         participantIds: people.chosen.map((p) => p.id), workIds: books.chosen.map((b) => b.id),
       };
       if (editing) {
@@ -180,7 +177,8 @@ export default function EventEditor() {
       <TextField label={t("events.fieldVenue")} value={venue} onChangeText={setVenue} maxLength={300} />
       <View style={styles.block}>
         <Text style={styles.note}>{t("events.place")}</Text>
-        <PlaceSearch onActiveChange={setSearchingPlace} onPick={(picked) => {
+        <PlaceSearch near={place} onActiveChange={setSearchingPlace} onPick={({ lat, lng }) => {
+          const picked = { lat, lng };
           setPlace(picked);
           setFocus((last) => ({ ...picked, animate: false, requestId: (last?.requestId ?? 0) + 1 }));
         }} />
@@ -189,7 +187,6 @@ export default function EventEditor() {
         </View>
       </View>
       <TextField label={t("events.fieldDescription")} value={description} onChangeText={setDescription} multiline maxLength={5000} />
-      <TextField label={t("events.fieldLink")} value={link} onChangeText={setLink} autoCapitalize="none" keyboardType="url" />
 
       <View style={styles.block}>
         <TextField label={t("events.addParticipant")} value={people.query} onChangeText={people.change} />

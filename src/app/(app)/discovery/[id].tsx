@@ -47,23 +47,25 @@ export default function DiscoveryPage() {
   const load = useCallback(() => {
     let active = true;
     (async () => {
-      const found = await discoveryPreview(id);
+      const loaded = await discoveryPreview(id);
       if (!active) return;
+      // A demo discovery plays its unlock each time it is opened, even when it is already in the collection.
+      const found = loaded?.unlockAnywhere && justUnlocked !== id ? { ...loaded, unlocked: false } : loaded;
       setPreview(found);
       if (!found || (!found.unlocked && !found.isCreator && !found.removed && justUnlocked !== id)) {
         setDetails({ id, content: null, images: [] });
         return;
       }
-      const loaded = await discoveryContent(id);
+      const content = await discoveryContent(id);
       if (!active) return;
-      const count = loaded && !loaded.unavailable
-        ? "imageCount" in loaded ? loaded.imageCount : loaded.variants.find((variant) => variant.active)?.imagePaths.length ?? 0
+      const count = content && !content.unavailable
+        ? "imageCount" in content ? content.imageCount : content.variants.find((variant) => variant.active)?.imagePaths.length ?? 0
         : 0;
       const urls = count ? await discoveryImageUrls(id).catch(() => {
         if (active) setMessage(t("errors.generic"));
         return [];
       }) : [];
-      if (active) setDetails({ id, content: loaded, images: urls.slice(0, count) });
+      if (active) setDetails({ id, content, images: urls.slice(0, count) });
     })().catch(() => {
       if (!active) return;
       setDetails({ id, content: null, images: [] });
@@ -121,7 +123,8 @@ export default function DiscoveryPage() {
     setMessage(null);
     setBusy(true);
     try {
-      const fix = await readFix();
+      // A demo discovery needs no position; the database knows it opens from anywhere.
+      const fix = preview?.unlockAnywhere ? { lat: preview.lat, lng: preview.lng, accuracy: 0, timestamp: Date.now() } : await readFix();
       await unlockDiscovery(id, { lat: fix.lat, lng: fix.lng, accuracy: fix.accuracy ?? 9999, capturedAt: new Date(fix.timestamp).toISOString() });
       setJustUnlocked(id);
       setCheck({ state: "idle" });
@@ -196,21 +199,22 @@ export default function DiscoveryPage() {
               {canUnlock ? (
                 Platform.OS === "web" ? null : (
                   <View style={styles.state}>
-                    {check.state === "idle" ? (
+                    {preview.unlockAnywhere ? <Button label={t("discoveries.unlockHere")} disabled={busy} onPress={() => void unlock()} /> : null}
+                    {!preview.unlockAnywhere && check.state === "idle" ? (
                       <>
                         <Text style={styles.note}>{t("discoveries.locationOnce")}</Text>
                         <Button label={t("discoveries.useLocation")} variant="secondary" disabled={busy} onPress={() => void askLocation()} />
                       </>
                     ) : null}
-                    {check.state === "refused" ? (
+                    {!preview.unlockAnywhere && check.state === "refused" ? (
                       <>
                         <Text style={styles.note}>{t("discoveries.locationOff")}</Text>
                         <Button label={t("discoveries.openSettings")} variant="secondary" onPress={() => void Linking.openSettings()} />
                       </>
                     ) : null}
-                    {check.state === "too_far" ? <Text style={styles.note}>{t("discoveries.distance", { distance: formatDistance(check.distance) })}</Text> : null}
-                    {check.state === "inaccurate" ? <Text style={styles.note}>{t("discoveries.inaccurate")}</Text> : null}
-                    {check.state === "near" ? (
+                    {!preview.unlockAnywhere && check.state === "too_far" ? <Text style={styles.note}>{t("discoveries.distance", { distance: formatDistance(check.distance) })}</Text> : null}
+                    {!preview.unlockAnywhere && check.state === "inaccurate" ? <Text style={styles.note}>{t("discoveries.inaccurate")}</Text> : null}
+                    {!preview.unlockAnywhere && check.state === "near" ? (
                       <>
                         <Banner text={t("discoveries.closeEnough")} />
                         <Button label={t("discoveries.unlockHere")} disabled={busy} onPress={() => void unlock()} />

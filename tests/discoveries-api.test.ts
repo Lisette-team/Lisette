@@ -2,7 +2,7 @@ import { discoveryImageUrls, saveDiscovery, unlockDiscovery, UnlockRefused } fro
 import { distanceMeters, unlockState } from "@/features/map/geo";
 import { supabase } from "@/lib/supabase";
 
-jest.mock("@/lib/supabase", () => ({ supabase: { rpc: jest.fn(), functions: { invoke: jest.fn() } } }));
+jest.mock("@/lib/supabase", () => ({ supabaseUrl: "https://project.example", supabase: { rpc: jest.fn(), functions: { invoke: jest.fn() } } }));
 const rpc = jest.mocked(supabase.rpc) as unknown as jest.Mock;
 const invoke = jest.mocked(supabase.functions.invoke) as unknown as jest.Mock;
 
@@ -40,8 +40,9 @@ test("saveDiscovery sends the input as one rpc call", async () => {
   expect(rpc).toHaveBeenCalledWith("save_discovery", { input });
 });
 
-test("discoveryImageUrls asks the discovery-asset function", async () => {
-  invoke.mockResolvedValue({ data: { urls: ["https://x/1"] }, error: null });
-  await expect(discoveryImageUrls("d1")).resolves.toEqual(["https://x/1"]);
+test("discoveryImageUrls asks the discovery-asset function and points the links at the project's own address", async () => {
+  // The function signs with the address it knows inside the server (local: http://kong:8000), which a phone cannot reach.
+  invoke.mockResolvedValue({ data: { urls: ["http://kong:8000/storage/v1/object/sign/discovery-assets/w1/discoveries/a.jpg?token=t"] }, error: null });
+  await expect(discoveryImageUrls("d1")).resolves.toEqual(["https://project.example/storage/v1/object/sign/discovery-assets/w1/discoveries/a.jpg?token=t"]);
   expect(invoke).toHaveBeenCalledWith("discovery-asset", { body: { discoveryId: "d1" } });
 });

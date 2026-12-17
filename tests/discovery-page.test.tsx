@@ -31,7 +31,7 @@ jest.mock("expo-location", () => ({
 }));
 
 const mockApi = jest.mocked(api);
-const preview = { id: "d1", title: "Under the bridge", hint: "Where the water changes voice", lat: 44.4268, lng: 26.1025, creator: { id: "w1", name: "Ana" }, workId: null, stopped: false, removed: false, isCreator: false, unlocked: false };
+const preview = { id: "d1", title: "Under the bridge", hint: "Where the water changes voice", lat: 44.4268, lng: 26.1025, creator: { id: "w1", name: "Ana" }, workId: null, stopped: false, removed: false, isCreator: false, unlocked: false, unlockAnywhere: false };
 const fixAt = (dLat: number, accuracy = 10) => ({ coords: { latitude: 44.4268 + dLat, longitude: 26.1025, accuracy }, timestamp: Date.parse("2030-01-01T10:00:00Z") });
 
 beforeAll(() => i18n.changeLanguage("en"));
@@ -120,6 +120,27 @@ test("the server's refusal is shown in words", async () => {
   await fireEvent.press(screen.getByRole("button", { name: "Use my location" }));
   await fireEvent.press(await screen.findByRole("button", { name: "Unlock here" }));
   expect(await screen.findByText("You need to be at this place to unlock it.")).toBeOnTheScreen();
+});
+
+test("a demo discovery unlocks from anywhere, without asking for the location", async () => {
+  const motion = jest.spyOn(AccessibilityInfo, "isReduceMotionEnabled").mockResolvedValue(false);
+  mockApi.discoveryPreview.mockResolvedValue({ ...preview, unlockAnywhere: true });
+  mockApi.unlockDiscovery.mockResolvedValue({ variantVersionId: "v1" });
+  await open();
+  expect(screen.queryByRole("button", { name: "Use my location" })).toBeNull();
+  mockPosition.mockClear();
+  await fireEvent.press(await screen.findByRole("button", { name: "Unlock here" }));
+  await waitFor(() => expect(mockApi.unlockDiscovery).toHaveBeenCalledTimes(1));
+  expect(mockPosition).not.toHaveBeenCalled();
+  expect(mockApi.unlockDiscovery).toHaveBeenCalledWith("d1", expect.objectContaining({ lat: 44.4268, lng: 26.1025 }));
+  motion.mockRestore();
+});
+
+test("a demo discovery that is already in the collection shows the unlock again every time it is opened", async () => {
+  mockApi.discoveryPreview.mockResolvedValue({ ...preview, unlockAnywhere: true, unlocked: true });
+  await open();
+  expect(await screen.findByRole("button", { name: "Unlock here" })).toBeOnTheScreen();
+  expect(mockApi.discoveryContent).not.toHaveBeenCalled();
 });
 
 test("web has no unlock control", async () => {

@@ -2,7 +2,7 @@ import i18n from "@/i18n";
 import type { Database } from "@/lib/database.types";
 import { supabase } from "@/lib/supabase";
 
-import type { LiteraryPlace, MapItem } from "./types";
+import type { LatLng, LiteraryPlace, MapItem } from "./types";
 
 type Rows<F extends keyof Database["public"]["Functions"]> = Database["public"]["Functions"][F]["Returns"];
 
@@ -40,6 +40,9 @@ export function eventStartIso(day: string, time: string): string | null {
   return date.toISOString();
 }
 
+// "Will you come?": yes, maybe and no. Not a ticket.
+export type EventIntent = "going" | "interested" | "not_going";
+
 export type EventInput = {
   title: string;
   description: string | null;
@@ -49,7 +52,6 @@ export type EventInput = {
   venue: string | null;
   lat: number;
   lng: number;
-  registrationUrl: string | null;
   coverPath: string | null;
   participantIds: string[];
   workIds: string[];
@@ -66,14 +68,13 @@ export type EventDetail = {
   venue: string | null;
   lat: number;
   lng: number;
-  registrationUrl: string | null;
   coverPath: string | null;
   cancelled: boolean;
   isCreator: boolean;
   creator: { id: string; name: string };
   participants: { id: string; name: string; status: "pending" | "confirmed" | "declined" }[];
   works: { id: string; title: string; coverPath: string | null; coverTitleColor: number | null }[];
-  myIntent: "interested" | "going" | null;
+  myIntent: EventIntent | null;
   myInvitation: "pending" | "confirmed" | "declined" | null;
 };
 
@@ -119,9 +120,9 @@ export async function confirmParticipant(eventId: string, accept: boolean): Prom
   if (error) throw error;
 }
 
-export async function setEventIntent(eventId: string, intent: "interested" | "going" | null): Promise<void> {
+export async function setEventIntent(eventId: string, intent: EventIntent | null): Promise<void> {
   // The generated type marks the argument as required; null clears the intent.
-  const { error } = await supabase.rpc("set_event_intent", { event_id: eventId, intent: intent as "going" });
+  const { error } = await supabase.rpc("set_event_intent", { event_id: eventId, intent: intent as EventIntent });
   if (error) throw error;
 }
 
@@ -139,11 +140,15 @@ type PhotonFeature = {
 };
 
 // Photon's public instance permits occasional searches, including autocomplete.
-export async function searchPlaces(query: string, language: string, { worldwide = false, signal }: { worldwide?: boolean; signal?: AbortSignal } = {}): Promise<Place[]> {
+// With `near`, places close to that point come first, so "museum" finds the ones in the person's own city.
+export async function searchPlaces(query: string, language: string, { worldwide = false, signal, near, cities = false }: { worldwide?: boolean; signal?: AbortSignal; near?: LatLng; cities?: boolean } = {}): Promise<Place[]> {
   const q = query.trim();
   if (!q) return [];
   const country = worldwide ? "" : "&countrycode=RO";
-  const response = await fetch(`https://photon.komoot.io/api/?limit=5${country}&q=${encodeURIComponent(q)}`, {
+  // Cities only, for a profile's place: a street or a house would put a home address on a page.
+  const layer = cities ? "&layer=city" : "";
+  const bias = near ? `&lat=${near.lat}&lon=${near.lng}&location_bias_scale=0.6` : "";
+  const response = await fetch(`https://photon.komoot.io/api/?limit=5${country}${layer}${bias}&q=${encodeURIComponent(q)}`, {
     headers: { "Accept-Language": language },
     signal,
   });
