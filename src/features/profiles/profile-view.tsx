@@ -254,10 +254,17 @@ export function ProfileView({
   }
 
   const bio = profile.kind === "publisher" ? profile.publisher?.intro : profile.bio;
+  const location = profile.kind === "publisher" ? profile.publisher?.location : profile.location;
 
   return (
     <Screen title={title} hideTitle={visitorMasthead} backLabel={backLabel} action={topActions} behind={look.backdrop ? <PageBackdrop name={look.backdrop} /> : undefined}>
       {header}
+      {location ? (
+        <View testID="profile-location" style={[styles.location, !editorial && styles.rowCentered]}>
+          <Icon name="mapPin" color={colors.burgundy} size={18} />
+          <Text style={styles.locationText}>{location}</Text>
+        </View>
+      ) : null}
       {bio ? <ProfileBio text={bio} centered={!editorial} /> : null}
       {profile.kind === "person" && profile.links?.length ? (
         <View>
@@ -489,6 +496,8 @@ const styles = StyleSheet.create({
   muted: { fontFamily: fonts.ui, fontSize: 14, lineHeight: 20, color: colors.inkMuted },
   row: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: space.sm },
   rowCentered: { justifyContent: "center" },
+  location: { flexDirection: "row", alignItems: "center", gap: space.xs },
+  locationText: { fontFamily: fonts.ui, fontSize: 15, color: colors.inkMuted },
   topActions: { flexDirection: "row", alignItems: "center" },
   actions: { gap: space.sm },
   notice: { flexDirection: "row", alignItems: "flex-start", gap: space.sm },

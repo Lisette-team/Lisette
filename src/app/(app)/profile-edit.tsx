@@ -20,6 +20,7 @@ import {
   type LinkKind,
 } from "@/features/profiles/api";
 import { BackdropPicker } from "@/features/profiles/backdrop-picker";
+import { LocationField } from "@/features/profiles/location-field";
 import { PhotoBadges } from "@/features/profiles/photo-badges";
 import { PhotoCropper } from "@/features/profiles/photo-cropper";
 import type { Region } from "@/features/profiles/photo-crop";
@@ -49,6 +50,7 @@ export default function ProfileEdit() {
   const [displayName, setDisplayName] = useState("");
   const [penName, setPenName] = useState("");
   const [bio, setBio] = useState("");
+  const [location, setLocation] = useState("");
   const [links, setLinks] = useState<Record<LinkKind, string>>({ blog: "", website: "", social: "" });
   const [avatarPath, setAvatarPath] = useState<string | null>(null);
   const [candidate, setCandidate] = useState<ImagePicker.ImagePickerAsset | null>(null);
@@ -67,6 +69,7 @@ export default function ProfileEdit() {
         setDisplayName(profile.displayName ?? "");
         setPenName(profile.penName ?? "");
         setBio(profile.bio ?? "");
+        setLocation(profile.location ?? "");
         setAvatarPath(profile.avatarPath);
         setBackdrop(look.backdrop);
         const next: Record<LinkKind, string> = { blog: "", website: "", social: "" };
@@ -117,7 +120,7 @@ export default function ProfileEdit() {
     if (cleaned.some((link) => !isValidUrl(link.url))) return setError(t("profile.invalidUrl"));
     setBusy(true);
     try {
-      await saveProfile(userId, { displayName, penName, bio, links: cleaned, avatarPath, backdrop });
+      await saveProfile(userId, { displayName, penName, bio, location, links: cleaned, avatarPath, backdrop });
       router.back();
     } catch {
       setError(t("errors.generic"));
@@ -165,6 +168,7 @@ export default function ProfileEdit() {
           <TextField label={t("profile.displayName")} value={displayName} onChangeText={setDisplayName} maxLength={MAX_NAME} />
           <TextField label={t("profile.penName")} hint={t("profile.penNameHint")} value={penName} onChangeText={setPenName} maxLength={MAX_NAME} />
           <TextField label={t("profile.bio")} hint={t("profile.bioHint")} value={bio} onChangeText={setBio} maxLength={MAX_BIO} multiline />
+          <LocationField value={location} onChange={setLocation} />
         </View>
       </PageSection>
       <PageSection compact title={t("profile.backdrop")} hint={t("profile.backdropHint")}>

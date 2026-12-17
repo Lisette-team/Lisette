@@ -8,6 +8,7 @@ import * as community from "@/features/community/api";
 import { ReactionPickerProvider } from "@/features/community/reaction-picker";
 import type { PostCard } from "@/features/community/api";
 import * as api from "@/features/profiles/api";
+import * as mapApi from "@/features/map/api";
 import type { PersonProfile, PublisherProfile } from "@/features/profiles/api";
 import { ProfileView } from "@/features/profiles/profile-view";
 import { SPINES } from "@/features/library/parts";
@@ -51,6 +52,7 @@ jest.mock("@/features/profiles/api", () => ({
   savePublisherProfile: jest.fn(),
   deletePortfolioEntry: jest.fn(),
 }));
+jest.mock("@/features/map/api", () => ({ ...jest.requireActual("@/features/map/api"), searchPlaces: jest.fn() }));
 jest.mock("@/features/community/api", () => ({
   ...jest.requireActual("@/features/community/api"),
   setFollow: jest.fn(),
@@ -572,7 +574,7 @@ test("a publication edits its introduction and website and picks a backdrop", as
   await fireEvent.press(screen.getByRole("radio", { name: "Endpaper" }));
   await fireEvent.press(screen.getByRole("button", { name: "Save" }));
   await waitFor(() =>
-    expect(mockApi.savePublisherProfile).toHaveBeenCalledWith("pagina", { intro: "Publicăm proză și poezie.", website: "https://pagina.example", backdrop: "endpaper", logoPath: null, bannerPath: null }),
+    expect(mockApi.savePublisherProfile).toHaveBeenCalledWith("pagina", { intro: "Publicăm proză și poezie.", website: "https://pagina.example", backdrop: "endpaper", logoPath: null, bannerPath: null, location: "" }),
   );
 });
 
@@ -849,4 +851,58 @@ describe("adding a writer profile", () => {
     expect(screen.queryByRole("button", { name: "Add a writer profile" })).toBeNull();
     expect(screen.queryByText(i18n.t("roles.writerBody"))).toBeNull();
   });
+});
+
+// The optional place on a profile: a city, searched like places on the map, and shown under the name.
+test("a profile shows the city its owner chose", async () => {
+  mockApi.getProfile.mockResolvedValue({ ...ana, location: "Timișoara, România" });
+  await render(<Account />);
+  expect(await screen.findByText("Timișoara, România")).toBeOnTheScreen();
+});
+
+test("a publication's profile shows its city", async () => {
+  mockParams = { id: "pagina" };
+  mockApi.getProfile.mockResolvedValue({ ...pagina, publisher: { ...pagina.publisher!, location: "Cluj-Napoca, România" } });
+  await render(<Account />);
+  expect(await screen.findByText("Cluj-Napoca, România")).toBeOnTheScreen();
+});
+
+test("a person searches a city for their profile, and only cities are asked for", async () => {
+  mockSession = { userId: "radu", kind: "person", authorEnabled: false };
+  mockApi.getProfile.mockResolvedValue({ ...ana, id: "radu", isMe: true, isAuthor: false });
+  mockApi.profileLook.mockResolvedValue({ backdrop: null, bannerPath: null });
+  mockApi.saveProfile.mockResolvedValue();
+  jest.mocked(mapApi.searchPlaces).mockResolvedValue([{ name: "Timișoara, România", lat: 45.75, lng: 21.23 }]);
+  await render(<ProfileEdit />);
+  await fireEvent.changeText(await screen.findByLabelText("Search a place"), "timisoara");
+  await fireEvent.press(await screen.findByText("Timișoara, România"));
+  expect(mapApi.searchPlaces).toHaveBeenCalledWith("timisoara", "en", expect.objectContaining({ cities: true }));
+  expect(screen.getByText("Timișoara, România")).toBeOnTheScreen();
+  await fireEvent.press(screen.getByRole("button", { name: "Save" }));
+  await waitFor(() => expect(mockApi.saveProfile).toHaveBeenCalledWith("radu", expect.objectContaining({ location: "Timișoara, România" })));
+});
+
+test("the city can be taken off again", async () => {
+  mockSession = { userId: "radu", kind: "person", authorEnabled: false };
+  mockApi.getProfile.mockResolvedValue({ ...ana, id: "radu", isMe: true, isAuthor: false, location: "Iași, România" });
+  mockApi.profileLook.mockResolvedValue({ backdrop: null, bannerPath: null });
+  mockApi.saveProfile.mockResolvedValue();
+  await render(<ProfileEdit />);
+  expect(await screen.findByText("Iași, România")).toBeOnTheScreen();
+  await fireEvent.press(screen.getByRole("button", { name: "Remove the location" }));
+  await fireEvent.press(screen.getByRole("button", { name: "Save" }));
+  await waitFor(() => expect(mockApi.saveProfile).toHaveBeenCalledWith("radu", expect.objectContaining({ location: "" })));
+});
+
+test("a publication picks its city", async () => {
+  mockSession = { userId: "pagina", kind: "publisher", authorEnabled: false };
+  mockApi.getProfile.mockResolvedValue({ ...pagina, isMe: true });
+  mockApi.profileLook.mockResolvedValue({ backdrop: null, bannerPath: null });
+  mockApi.savePublisherProfile.mockResolvedValue();
+  jest.mocked(mapApi.searchPlaces).mockResolvedValue([{ name: "Sibiu, România", lat: 45.8, lng: 24.15 }]);
+  await render(<PublisherEdit />);
+  await fireEvent.changeText(await screen.findByLabelText("Search a place"), "sibiu");
+  await fireEvent.press(await screen.findByText("Sibiu, România"));
+  await fireEvent.press(screen.getByRole("button", { name: "Save" }));
+  await waitFor(() => expect(mockApi.savePublisherProfile).toHaveBeenCalledWith("pagina", expect.objectContaining({ location: "Sibiu, România" })));
 });

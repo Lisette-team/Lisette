@@ -11,6 +11,7 @@ import { MAX_INTRO, getProfile, isValidUrl, normaliseUrl, profileLook, savePubli
 import { BackdropPicker } from "@/features/profiles/backdrop-picker";
 import { PhotoBadges } from "@/features/profiles/photo-badges";
 import type { Region } from "@/features/profiles/photo-crop";
+import { LocationField } from "@/features/profiles/location-field";
 import { PhotoCropper } from "@/features/profiles/photo-cropper";
 import type { BackdropKey } from "@/features/profiles/backdrops";
 import { Avatar } from "@/ui/avatar";
@@ -32,6 +33,7 @@ export default function PublisherEdit() {
   const [loaded, setLoaded] = useState(false);
   const [intro, setIntro] = useState("");
   const [website, setWebsite] = useState("");
+  const [location, setLocation] = useState("");
   const [backdrop, setBackdrop] = useState<BackdropKey | null>(null);
   const [logoPath, setLogoPath] = useState<string | null>(null);
   const [bannerPath, setBannerPath] = useState<string | null>(null);
@@ -47,6 +49,7 @@ export default function PublisherEdit() {
         if (profile?.kind !== "publisher") return;
         setIntro(profile.publisher?.intro ?? "");
         setWebsite(profile.publisher?.website ?? "");
+        setLocation(profile.publisher?.location ?? "");
         // For a publication the profile photo is its logo.
         setLogoPath(profile.avatarPath);
         setBackdrop(look.backdrop);
@@ -96,7 +99,7 @@ export default function PublisherEdit() {
     if (link && !isValidUrl(link)) return setError(t("profile.invalidUrl"));
     setBusy(true);
     try {
-      await savePublisherProfile(userId, { intro, website: link, backdrop, logoPath, bannerPath });
+      await savePublisherProfile(userId, { intro, website: link, location, backdrop, logoPath, bannerPath });
       router.back();
     } catch {
       setError(t("errors.generic"));
@@ -147,6 +150,7 @@ export default function PublisherEdit() {
         <View style={styles.group}>
           <TextField label={t("profile.publisherIntro")} value={intro} onChangeText={setIntro} maxLength={MAX_INTRO} multiline />
           <TextField label={t("profile.link_website")} value={website} onChangeText={setWebsite} autoCapitalize="none" keyboardType="url" />
+          <LocationField value={location} onChange={setLocation} />
         </View>
       </PageSection>
       <PageSection compact title={t("profile.backdrop")} hint={t("profile.backdropHint")}>

@@ -42,6 +42,8 @@ export type PersonProfile = Base & {
   displayName?: string;
   penName?: string | null;
   bio?: string | null;
+  // The city the person chose to show, if any.
+  location?: string | null;
   links?: ProfileLink[];
   isAuthor?: boolean;
   portfolio?: PortfolioEntry[];
@@ -52,7 +54,7 @@ export type PersonProfile = Base & {
 
 export type PublisherProfile = Base & {
   kind: "publisher";
-  publisher?: { kind: PublisherKind; intro: string | null; website: string | null; approved: boolean; genreIds: string[] };
+  publisher?: { kind: PublisherKind; intro: string | null; website: string | null; location?: string | null; approved: boolean; genreIds: string[] };
   openCalls?: { id: string; title: string; closesAt: string | null }[];
   authors?: NamedAccount[];
   books?: BookCard[];
@@ -123,12 +125,14 @@ export async function setBlock(targetId: string, blocked: boolean): Promise<void
 // Limits from the schema page; the database checks the same ones.
 export const MAX_NAME = 80;
 export const MAX_BIO = 1000;
+export const MAX_LOCATION = 120;
 export const MAX_PORTFOLIO_TITLE = 200;
 
 export type ProfileDraft = {
   displayName: string;
   penName: string;
   bio: string;
+  location: string;
   links: ProfileLink[];
   avatarPath: string | null;
   backdrop: BackdropKey | null;
@@ -142,6 +146,7 @@ export async function saveProfile(userId: string, draft: ProfileDraft): Promise<
       display_name: draft.displayName.trim(),
       pen_name: draft.penName.trim() || null,
       bio: draft.bio.trim() || null,
+      location: draft.location.trim() || null,
       links: draft.links.filter((link) => link.url.trim()).map((link) => ({ kind: link.kind, url: link.url.trim() })),
       avatar_path: draft.avatarPath,
       backdrop: draft.backdrop,
@@ -177,7 +182,7 @@ export async function accountAvatarPath(accountId: string, kind: "person" | "pub
 export const MAX_INTRO = 2000;
 
 // A publication edits its own introduction, website, logo, banner and backdrop. Its name and type are fixed once it is approved.
-export type PublisherDraft = { intro: string; website: string; backdrop: BackdropKey | null; logoPath: string | null; bannerPath: string | null };
+export type PublisherDraft = { intro: string; website: string; location: string; backdrop: BackdropKey | null; logoPath: string | null; bannerPath: string | null };
 
 export async function savePublisherProfile(userId: string, draft: PublisherDraft): Promise<void> {
   const { error } = await supabase
@@ -185,6 +190,7 @@ export async function savePublisherProfile(userId: string, draft: PublisherDraft
     .update({
       intro: draft.intro.trim() || null,
       website: draft.website.trim() || null,
+      location: draft.location.trim() || null,
       backdrop: draft.backdrop,
       logo_path: draft.logoPath,
       banner_path: draft.bannerPath,
