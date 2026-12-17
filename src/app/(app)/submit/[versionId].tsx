@@ -29,7 +29,7 @@ import { Checkbox } from "@/ui/checkbox";
 import { VersionTree } from "@/features/manuscripts/version-tree";
 import { ErrorText, Screen } from "@/ui/screen";
 import { TextField } from "@/ui/text-field";
-import { colors, fonts, radius, space } from "@/ui/theme";
+import { colors, fonts, space } from "@/ui/theme";
 
 type Step = "version" | "calls" | "materials" | "review" | "result";
 type Picked = { name: string; path: string };
@@ -141,9 +141,13 @@ export default function Submit() {
   useEffect(() => {
     if (!params.callId) return;
     getOpenCall(params.callId)
-      .then((call) => (call ? setSelected(new Map([[call.id, call]])) : setCallClosed(true)))
+      .then((call) => {
+        if(call?.announcement) router.replace({pathname:"/entry/[id]",params:{id:call.id,...(!choosing ? {versionId:params.versionId}:{})}});
+        else if(call) setSelected(new Map([[call.id,call]]));
+        else setCallClosed(true);
+      })
       .catch(() => setError(t("errors.network")));
-  }, [params.callId, t]);
+  }, [params.callId, params.versionId, choosing, t]);
 
   // Android's back button steps back inside the flow instead of leaving it. Only while this screen is
   // focused: on the PDF preview pushed from the review step, back must close the preview.
@@ -380,6 +384,7 @@ export default function Submit() {
           <Catalogue
             initialTab="calls"
             selectable={{
+              versionId,
               selected,
               onToggle: (call) => {
                 setReasons(new Map());

@@ -3,9 +3,10 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import { Icon } from "./icon";
 import { colors, fonts, space } from "./theme";
 
-type Props = { label: string; checked: boolean; onChange(next: boolean): void; disabled?: boolean };
+// `dense` packs a long list closer together.
+type Props = { label: string; checked: boolean; onChange(next: boolean): void; disabled?: boolean; dense?: boolean };
 
-export function Checkbox({ label, checked, onChange, disabled = false }: Props) {
+export function Checkbox({ label, checked, onChange, disabled = false, dense = false }: Props) {
   return (
     <Pressable
       accessibilityRole="checkbox"
@@ -13,7 +14,7 @@ export function Checkbox({ label, checked, onChange, disabled = false }: Props) 
       accessibilityState={{ checked, disabled }}
       disabled={disabled}
       onPress={() => onChange(!checked)}
-      style={styles.row}
+      style={[styles.row, dense && styles.dense]}
     >
       <View style={[styles.box, checked && styles.checked]}>
         {checked ? <Icon name="check" color={colors.onBurgundy} size={18} /> : null}
@@ -25,6 +26,7 @@ export function Checkbox({ label, checked, onChange, disabled = false }: Props) 
 
 const styles = StyleSheet.create({
   row: { flexDirection: "row", alignItems: "center", gap: space.md, minHeight: 48 },
+  dense: { minHeight: 36 },
   box: {
     width: 24,
     height: 24,

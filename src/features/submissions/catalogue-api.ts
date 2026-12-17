@@ -1,3 +1,4 @@
+import type { Announcement } from "@/features/calls/announcement";
 import { supabase } from "@/lib/supabase";
 
 export type PublisherKind = "publishing_house" | "literary_magazine" | "independent_editor";
@@ -5,6 +6,7 @@ export type SharingPolicy = "author_controlled" | "synopsis_approval" | "synopsi
 
 // One row of the open_calls view (supabase/migrations/*_calls.sql).
 export type OpenCall = {
+  announcement?: Announcement | null;
   id: string;
   publisher_id: string;
   publisher_name: string;

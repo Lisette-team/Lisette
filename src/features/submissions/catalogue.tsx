@@ -33,6 +33,7 @@ type Props = {
   // Only the composer passes this: readers and publications browse without checkboxes. Keyed by call id.
   selectable?: {
     selected: Map<string, OpenCall>;
+    versionId?: string | null;
     onToggle(call: OpenCall): void;
   };
 };
@@ -275,9 +276,9 @@ export function Catalogue({ initialTab, selectable, embedded = false }: Props) {
                   { label: call.genre_ids.length ? genreList(call.genre_ids) : t("submit.anyGenre"), icon: "book" },
                 )}
                 selected={checked}
-                onPress={selectable ? () => selectable.onToggle(call) : () => router.push(`/open-call/${call.id}`)}
-                right={selectable ? <Tick checked={checked} /> : undefined}
-                {...(selectable
+                onPress={selectable && call.announcement ? () => router.push({ pathname: "/entry/[id]", params: { id: call.id, ...(selectable.versionId ? {versionId:selectable.versionId}: {}) } }) : selectable ? () => selectable.onToggle(call) : () => router.push(`/open-call/${call.id}`)}
+                right={selectable && !call.announcement ? <Tick checked={checked} /> : undefined}
+                {...(selectable && !call.announcement
                   ? { accessibilityRole: "checkbox" as const, accessibilityState: { checked }, accessibilityLabel: label }
                   : {})}
               />

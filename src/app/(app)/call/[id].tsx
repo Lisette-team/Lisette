@@ -1,7 +1,15 @@
+import { CallPreview } from "@/features/calls/call-preview";
+import { formatDate } from "@/i18n/format";
+import * as ImagePicker from "expo-image-picker";
+import { prepareImage, uploadImage } from "@/features/community/api";
+import { Steps } from "@/ui/steps";
+import { AnnouncementFields, RewardSection } from "@/features/calls/announcement-fields";
+import { AiSection, AuthorFields, MaterialsSection, RightsSection, SimultaneousSection, ThemeSection } from "@/features/calls/announcement-sections";
+import { defaultWork, emptyAnnouncement, validDetails, validReward, withConditions } from "@/features/calls/announcement";
 import { Redirect, useLocalSearchParams } from "expo-router";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 
 import { useSession } from "@/features/account/session";
 import {
@@ -22,7 +30,11 @@ import { StatusBadge } from "@/features/calls/status-badge";
 import { Banner } from "@/ui/banner";
 import { Button } from "@/ui/button";
 import { Checkbox } from "@/ui/checkbox";
+import { Toggle } from "@/ui/toggle";
+import { DateRange } from "@/ui/date-range";
+import { FramedSection, PageSection } from "@/ui/page-section";
 import { Icon } from "@/ui/icon";
+import { IconButton } from "@/ui/icon-button";
 import { ErrorText, Screen } from "@/ui/screen";
 import { TextField } from "@/ui/text-field";
 import { colors, fonts, space } from "@/ui/theme";
@@ -77,22 +89,8 @@ const REQUIREMENT_KEYS: [keyof Requirements, string][] = [
   ["fullManuscript", "publisher.reqFullManuscript"],
   ["synopsis", "publisher.reqSynopsis"],
   ["sample", "publisher.reqSample"],
-  ["genre", "publisher.reqGenre"],
   ["authorIntro", "publisher.reqAuthorIntro"],
 ];
-
-// A titled group of the form, set apart by a fine line as in the v6 screens.
-function Section({ title, hint, children }: { title: string; hint?: string; children: ReactNode }) {
-  return (
-    <View style={styles.section}>
-      <Text accessibilityRole="header" style={styles.sectionTitle}>
-        {title}
-      </Text>
-      {hint ? <Text style={styles.muted}>{hint}</Text> : null}
-      {children}
-    </View>
-  );
-}
 
 const toggle = (list: string[], value: string) =>
   list.includes(value) ? list.filter((item) => item !== value) : [...list, value];
@@ -104,6 +102,9 @@ export default function CallEditor() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const [savedId, setSavedId] = useState<string | null>(id === "new" ? null : id);
   const [form, setForm] = useState<Form>(EMPTY);
+  const [configured,setConfigured]=useState(id==="new");
+  const [step, setStep] = useState(1);
+  const [announcement, setAnnouncement] = useState(emptyAnnouncement);
   const [genres, setGenres] = useState<Genre[]>([]);
   const [published, setPublished] = useState(false);
   const [cancelled, setCancelled] = useState(false);
@@ -124,6 +125,8 @@ export default function CallEditor() {
     getCall(id)
       .then((call) => {
         setForm(fromCall(call));
+        setConfigured(!!call.announcement);
+        setAnnouncement({ ...emptyAnnouncement, ...call.announcement });
         setPublished(call.published_at !== null);
         setCancelled(call.cancelled_at !== null);
         setSavedDates({ opens_at: call.opens_at, closes_at: call.closes_at });
@@ -144,6 +147,7 @@ export default function CallEditor() {
   };
 
   // The typed form as the server expects it, or the message explaining what is missing.
+  const text = (key: string, options?: Record<string, string>) => t(key, options) as string;
   function toInput(): CallInput | string {
     if (!form.title.trim() || form.languages.length === 0) return t("errors.requiredFields");
     const opensAt = form.startsOn.trim() ? dayToIso(form.startsOn) : null;
@@ -151,6 +155,7 @@ export default function CallEditor() {
     if ((form.startsOn.trim() && !opensAt) || (!form.alwaysOpen && !closesAt)) return t("publisher.invalidDate");
     if (closesAt && opensAt && closesAt <= opensAt) return t("publisher.deadlineBeforeStart");
     return {
+      ...(configured ? { announcement: { ...withConditions(announcement, text), works: [defaultWork(text)] } } : {}),
       title: form.title.trim(),
       description: form.description.trim() || null,
       opensAt,
@@ -176,6 +181,8 @@ export default function CallEditor() {
 
   // Publishing saves first, so what goes live is what is on screen.
   function save(publish = false) {
+    if (configured && (publish || published) && (!announcement.author.some(k=>k==="name"||k==="penName") || !announcement.author.some(k=>k==="email"||k==="phone"))) return setError(t("publisher.entry.identityRequired"));
+    if (configured && (publish || published) && (!validDetails(announcement) || !validReward(announcement.reward))) return setError(t("publisher.announcement.invalid"));
     const input = toInput();
     if (typeof input === "string") return setError(input);
     return run(async () => {
@@ -191,6 +198,10 @@ export default function CallEditor() {
     });
   }
 
+  const changeAnnouncement = (patch: Partial<typeof announcement>) => {
+    setConfigured(true);
+    setAnnouncement(current => ({ ...current, ...patch }));
+  };
   const genreName = (genre: Genre) => (i18n.language === "ro" ? genre.name_ro : genre.name_en);
   // callStatus reads only the dates and the published/cancelled stamps.
   const status = callStatus({
@@ -208,14 +219,23 @@ export default function CallEditor() {
           <Text style={styles.muted}>{notice}</Text>
         </View>
       ) : null}
+      {loaded && (
+        <View style={styles.nav}>
+          {step > 1 ? (
+            <Pressable accessibilityRole="button" accessibilityLabel={t("common.back")} onPress={() => setStep(step - 1)} style={styles.arrow}>
+              <View style={styles.flip}><Icon name="chevronRight" color={colors.ink} size={22} /></View>
+            </Pressable>
+          ) : <View />}
+          {step < 5 ? (
+            <Pressable accessibilityRole="button" accessibilityLabel={t("common.continue")} onPress={() => setStep(step + 1)} style={[styles.arrow, styles.next]}>
+              <Icon name="chevronRight" color={colors.onBurgundy} size={22} />
+            </Pressable>
+          ) : null}
+        </View>
+      )}
       {cancelled || !loaded ? null : (
         <>
-          <Button
-            label={savedId ? t("publisher.saveChanges") : t("publisher.saveDraft")}
-            busy={busy}
-            onPress={() => save()}
-          />
-          {savedId && !published ? (
+          {step === 5 && savedId && !published ? (
             <Button label={t("publisher.publish")} variant="secondary" busy={busy} onPress={() => save(true)} />
           ) : null}
           {savedId ? (
@@ -242,12 +262,38 @@ export default function CallEditor() {
   );
 
   return (
-    <Screen title={form.title || t("publisher.newCall")} backLabel={t("common.back")} footer={footer}>
+    <Screen
+      title={form.title || t("publisher.newCall")}
+      backLabel={t("common.back")}
+      footer={footer}
+      action={loaded && !cancelled ? <IconButton icon="save" label={savedId ? t("publisher.saveChanges") : t("publisher.saveDraft")} onPress={() => !busy && save()} /> : undefined}
+    >
       {cancelled ? <Banner text={t("publisher.cancelledReadOnly")} /> : null}
-      {loaded && !cancelled ? <StatusBadge status={status} /> : null}
+      {loaded && !cancelled && status !== "draft" ? <StatusBadge status={status} /> : null}
       {loaded ? (
         <View pointerEvents={cancelled ? "none" : "auto"} style={styles.form}>
-          <Section title={t("publisher.aboutCall")}>
+          <Steps current={step} total={5} label={t("submit.step", {current:step,total:5})} />
+          {step === 3 && <>
+            <ThemeSection value={announcement} change={changeAnnouncement} />
+            <RightsSection value={announcement} change={changeAnnouncement} />
+            <SimultaneousSection value={announcement} change={changeAnnouncement} />
+            <AiSection value={announcement} change={changeAnnouncement} />
+          </>}
+          {(step === 1 || step === 2 || step === 4) && <PageSection compact plain title={t("publisher.announcement." + (step === 4 ? "extraMaterials" : "step" + step))}>
+            {step === 2 ? <AuthorFields value={announcement} change={changeAnnouncement} intro={form.requirements.authorIntro}
+              onIntro={authorIntro => set(current => ({ requirements: { ...current.requirements, authorIntro } }))} /> :
+            <AnnouncementFields step={step} value={announcement}
+              change={changeAnnouncement}
+              pickCover={()=>void run(async()=>{
+                if (!session) return;
+                const pick = await ImagePicker.launchImageLibraryAsync({mediaTypes:["images"], quality:0.8});
+                if (!pick.canceled) {
+                  const cover = await uploadImage(session.userId, await prepareImage(pick.assets[0]), "public-media", "covers");
+                  setConfigured(true);setAnnouncement(current=>({...current,cover,backdrop:null}));
+                }
+              })} />}
+          </PageSection>}
+          {step === 1 && <><FramedSection plain title={t("publisher.aboutCall")}>
             <TextField
               label={t("publisher.callTitle")}
               value={form.title}
@@ -263,35 +309,21 @@ export default function CallEditor() {
               multiline
               editable={!cancelled}
             />
-          </Section>
+          </FramedSection>
 
-          <Section title={t("publisher.dates")}>
-            <TextField
-              label={t("publisher.startsOn")}
-              hint={t("publisher.dateHint")}
-              value={form.startsOn}
-              onChangeText={(startsOn) => set({ startsOn })}
-              // shortcut: a typed date instead of a date picker (none is installed); add one when a picker is chosen.
-              editable={!cancelled}
-            />
-            <Checkbox
-              label={t("publisher.alwaysOpen")}
-              checked={form.alwaysOpen}
-              onChange={(alwaysOpen) => set({ alwaysOpen })}
-              disabled={cancelled}
-            />
-            {form.alwaysOpen ? null : (
-              <TextField
-                label={t("publisher.deadline")}
-                hint={t("publisher.deadlineHint")}
-                value={form.deadline}
-                onChangeText={(deadline) => set({ deadline })}
-                editable={!cancelled}
-              />
+          <FramedSection plain title={t("publisher.dates")}
+            action={<Toggle accessibilityLabel={t("publisher.limitedPeriod")} value={!form.alwaysOpen}
+              onValueChange={limited => set({ alwaysOpen: !limited })} disabled={cancelled} />}>
+            {form.alwaysOpen ? (
+              <Text style={styles.muted}>{t("publisher.alwaysOpenHint")}</Text>
+            ) : (
+              <DateRange start={form.startsOn} end={form.deadline} onChange={(startsOn, deadline) => set({ startsOn, deadline })} />
             )}
-          </Section>
+          </FramedSection>
+          <RewardSection value={announcement} change={changeAnnouncement} />
 
-          <Section title={t("publisher.languages")}>
+          </>}
+          {step === 3 && <FramedSection plain title={t("publisher.languages")}>
             <View>
               {CALL_LANGUAGES.map((code) => (
                 <Checkbox
@@ -303,25 +335,12 @@ export default function CallEditor() {
                 />
               ))}
             </View>
-          </Section>
+          </FramedSection>
 
-          <Section title={t("publisher.requirements")}>
-            <View>
-              {REQUIREMENT_KEYS.map(([key, label]) => (
-                <Checkbox
-                  key={key}
-                  label={t(label)}
-                  checked={form.requirements[key]}
-                  onChange={(checked) =>
-                    set((current) => ({ requirements: { ...current.requirements, [key]: checked } }))
-                  }
-                  disabled={cancelled}
-                />
-              ))}
-            </View>
-          </Section>
-
-          <Section title={t("publisher.genres")} hint={t("publisher.genresHint")}>
+          }
+          {step === 4 && <MaterialsSection value={announcement} change={changeAnnouncement} requirements={form.requirements}
+            onRequirement={(key, on) => set(current => ({ requirements: { ...current.requirements, [key]: on } }))} />}
+          {step === 3 && <FramedSection plain title={t("publisher.genres")} hint={t("publisher.genresHint")}>
             <View>
               {genres.map((genre) => (
                 <Checkbox
@@ -333,7 +352,20 @@ export default function CallEditor() {
                 />
               ))}
             </View>
-          </Section>
+          </FramedSection>}
+          {step === 5 && <PageSection compact plain title={t("publisher.announcement.preview")}>
+            <CallPreview
+              title={form.title}
+              open={form.alwaysOpen || !dayToIso(form.deadline, true) ? t("submit.alwaysOpen") : t("submit.openUntil", { date: formatDate(dayToIso(form.deadline, true)!, i18n.language) })}
+              description={form.description}
+              announcement={announcement}
+              facts={{
+                materials: REQUIREMENT_KEYS.filter(([key]) => form.requirements[key]).map(([, label]) => t(label)),
+                languages: form.languages.map(code => t("language." + code)).join(", "),
+                genres: genres.filter(g => form.genreIds.includes(g.id)).map(genreName).join(", "),
+              }}
+            />
+          </PageSection>}
         </View>
       ) : null}
     </Screen>
@@ -341,14 +373,12 @@ export default function CallEditor() {
 }
 
 const styles = StyleSheet.create({
-  form: { gap: space.xl, marginTop: space.sm },
-  section: {
-    gap: space.md,
-    paddingTop: space.lg,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: colors.hairline,
-  },
+  form: { gap: space.sm },
   sectionTitle: { fontFamily: fonts.heading, fontSize: 22, lineHeight: 28, color: colors.ink },
+  nav: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
+  arrow: { width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center" },
+  next: { backgroundColor: colors.burgundy },
+  flip: { transform: [{ rotate: "180deg" }] },
   notice: { flexDirection: "row", alignItems: "center", gap: space.sm },
   cancel: { marginTop: space.sm, gap: space.xs },
   confirm: {
