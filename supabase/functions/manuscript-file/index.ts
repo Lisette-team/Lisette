@@ -12,6 +12,14 @@ Deno.serve(async (req) => {
 
   const body = await req.json().catch(() => null);
   const { versionId, submissionId, materialId, purpose, shareVersionId, textVersionId, betaShareId } = body ?? {};
+  if (purpose === "entry_read") {
+    if (typeof body.entryFileId !== "string" || !UUID.test(body.entryFileId)) return json(400, { error: "bad_request" });
+    const { data: path } = await admin.rpc("entry_file_path", { file_id: body.entryFileId, reader_id: who.user.id });
+    if (!path) return json(403, { error: "forbidden" });
+    const { data: pdf } = await admin.storage.from("manuscripts").download(path);
+    if (!pdf) return json(404, { error: "not_found" });
+    return new Response(pdf, { headers: { ...cors, "Content-Type": "application/pdf", "Cache-Control": "no-store", "Content-Disposition": "inline" } });
+  }
   // Beta pages are read in the app only: any other purpose naming a beta share (a download) is refused.
   if (purpose === "beta_read" || betaShareId != null) {
     if (purpose !== "beta_read") return json(403, { error: "forbidden" });

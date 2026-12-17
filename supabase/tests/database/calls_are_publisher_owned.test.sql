@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(29);
+select plan(32);
 
 -- P is an approved publishing house, Q a pending magazine, R a person (reader).
 insert into auth.users (id, email, raw_user_meta_data) values
@@ -32,6 +32,15 @@ select set_config('test.c6', public.save_call(null, 'Anulat', null, null, null, 
   true, false, false, false, false, '{}')::text, true);
 select public.publish_call(current_setting('test.c6')::uuid);
 select public.cancel_call(current_setting('test.c6')::uuid);
+
+select is((select announcement from public.calls where id=current_setting('test.c1')::uuid), null::jsonb,
+  'legacy calls keep their existing fields without an announcement payload');
+select set_config('test.announcement', public.save_announcement(null,'Mixed',null,null,null,'{ro}',
+  true,false,false,false,false,'{}','{"kind":"contest","reward":"Prize"}')::text,true);
+select is((select announcement->>'reward' from public.calls where id=current_setting('test.announcement')::uuid),
+  'Prize','announcement settings are saved with the call');
+select is((select title from public.calls where id=current_setting('test.c1')::uuid),'Apel de poezie',
+  'saving a new announcement preserves the existing call');
 
 select results_eq(
   $$ select title, genre_ids = array[(select id from public.genres where code = 'poetry')], accepted_languages
