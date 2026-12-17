@@ -7,10 +7,12 @@ insert into auth.users (id, email, raw_user_meta_data) values
   ('96000000-0000-0000-0000-000000000001', 'feed-ana@test.local', '{"display_name": "Ana"}'),
   ('96000000-0000-0000-0000-000000000002', 'feed-radu@test.local', '{"display_name": "Radu"}'),
   ('96000000-0000-0000-0000-000000000003', 'feed-bogdan@test.local', '{"display_name": "Bogdan"}'),
-  ('96000000-0000-0000-0000-000000000004', 'feed-cezar@test.local', '{"display_name": "Cezar"}');
+  ('96000000-0000-0000-0000-000000000004', 'feed-cezar@test.local', '{"display_name": "Cezar"}'),
+  ('96000000-0000-0000-0000-000000000005', 'feed-dana@test.local', '{"display_name": "Dana"}');
 update public.profiles set author_enabled = true where id = '96000000-0000-0000-0000-000000000003';
 insert into public.follows (follower_id, followed_id) values
-  ('96000000-0000-0000-0000-000000000002', '96000000-0000-0000-0000-000000000001');
+  ('96000000-0000-0000-0000-000000000002', '96000000-0000-0000-0000-000000000001'),
+  ('96000000-0000-0000-0000-000000000005', '96000000-0000-0000-0000-000000000003');
 insert into public.blocks (blocker_id, blocked_id) values
   ('96000000-0000-0000-0000-000000000002', '96000000-0000-0000-0000-000000000004');
 
@@ -53,13 +55,21 @@ select is(
 );
 select is(
   (select array_agg(x ->> 'id' order by x ->> 'id') from public.feed_page(null, null, 50, 'everyone') x where x ->> 'id' like '98000000-%'),
-  array['98000000-0000-0000-0000-000000000001', '98000000-0000-0000-0000-000000000002', '98000000-0000-0000-0000-000000000003'],
-  'everyone adds strangers'' posts and public excerpts, never followers-only, private-book or blocked content'
+  array['98000000-0000-0000-0000-000000000001', '98000000-0000-0000-0000-000000000002', '98000000-0000-0000-0000-000000000003', '98000000-0000-0000-0000-000000000005'],
+  'everyone adds strangers'' posts and public excerpts, also those shared from a private book, never followers-only or blocked content'
 );
 select is(
   (select count(*)::int from public.feed_page(null, null, 50, 'everyone') x where x is null or x = 'null'::jsonb),
   0, 'no empty cards'
 );
+-- An excerpt is shared from a manuscript, whose book is private: the people it is shared with still see it, in Home too.
+set local request.jwt.claims to '{"sub": "96000000-0000-0000-0000-000000000005", "role": "authenticated"}';
+select is(
+  (select array_agg(x ->> 'id' order by x ->> 'id') from public.feed_page(null, null, 50, 'following') x where x ->> 'id' like '98000000-%'),
+  array['98000000-0000-0000-0000-000000000002', '98000000-0000-0000-0000-000000000003', '98000000-0000-0000-0000-000000000004', '98000000-0000-0000-0000-000000000005'],
+  'a follower sees the followed account''s posts and its excerpts, followers-only ones and those from a private book included'
+);
+set local request.jwt.claims to '{"sub": "96000000-0000-0000-0000-000000000002", "role": "authenticated"}';
 select throws_ok($$ select * from public.feed_page(null, null, 20, 'trending') $$, '22023', null, 'an unknown scope is refused');
 
 -- Pages continue from the last card, newest first.
@@ -76,7 +86,11 @@ select is(
 );
 select is(
   (select array_agg(x ->> 'id') from public.feed_page(null, null, 50, 'everyone', 'fragment') x where x ->> 'id' like '98000000-%'),
-  array['98000000-0000-0000-0000-000000000003'], 'and published excerpt text, never followers-only or private-book excerpts'
+  array['98000000-0000-0000-0000-000000000003'], 'and published excerpt text, never followers-only excerpts'
+);
+select is(
+  (select array_agg(x ->> 'id') from public.feed_page(null, null, 50, 'everyone', 'privată') x where x ->> 'id' like '98000000-%'),
+  array['98000000-0000-0000-0000-000000000005'], 'an excerpt from a private book is found by its text'
 );
 select is(
   (select count(*)::int from public.feed_page(null, null, 50, 'everyone', '100%') x where x ->> 'id' like '98000000-%'),

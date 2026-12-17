@@ -65,6 +65,29 @@ select throws_ok($$ select * from public.search_catalogue('l') $$, '22023', null
 select throws_ok($$ select * from public.search_catalogue(repeat('a', 101)) $$, '22023', null, 'a query has at most 100 characters');
 select throws_ok($$ select * from public.search_catalogue('lunar', array['secrets']) $$, '22023', null, 'an unknown category is refused');
 
+-- Discover lists before anything is typed: an empty query browses authors, readers, publications and books only.
+select is(
+  (select array_agg(title order by title) from public.search_catalogue('', array['author'], 50, 0) where title like '%Lunar'),
+  array['Ana Lunar', 'Bogdan Lunar'], 'an empty query lists the authors'
+);
+select is(
+  (select array_agg(title order by title) from public.search_catalogue('', array['reader'], 50, 0) where title like '%Lunar' or title like 'Luna %'),
+  array['Radu Lunar'], 'and the readers, except one hidden from search'
+);
+select is(
+  (select array_agg(title order by title) from public.search_catalogue('', array['publisher'], 50, 0) where title like '%Lunar%'),
+  array['Editura Lunară'], 'and the approved publications'
+);
+select is(
+  (select count(*)::int from public.search_catalogue('', array['reader'], 50, 0) where id = '91000000-0000-0000-0000-000000000004'),
+  0, 'the person is not listed among the accounts to find'
+);
+select throws_ok($$ select * from public.search_catalogue('', array['excerpt']) $$, '22023', null, 'excerpts and calls need a query');
+select is(
+  (select array_agg(title order by title) from public.search_catalogue('', array['work'], 50, 0) where title like '%unar%'),
+  array['Lunar de Bogdan', 'Peisaj lunar', 'Ziua lunară'], 'and books are listed without one, public ones only'
+);
+
 -- Each result lands in its own category; matching ignores case and diacritics typed exactly.
 select is(
   (select array_agg(title order by title) from public.search_catalogue('lunar', array['author'])),
