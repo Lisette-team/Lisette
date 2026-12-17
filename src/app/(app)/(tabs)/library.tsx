@@ -2,7 +2,7 @@ import { Image } from "expo-image";
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { useCallback, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Platform, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from "react-native";
+import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { ProfileButton } from "@/features/account/profile-button";
@@ -27,7 +27,7 @@ import { Dialog } from "@/ui/dialog";
 import { Icon } from "@/ui/icon";
 import { useWide } from "@/ui/layout";
 import { ErrorText, TopBar, titleStyle } from "@/ui/screen";
-import { colors, contentMaxWidth, fonts, gutter, radius, space } from "@/ui/theme";
+import { colors, contentMaxWidth, fonts, gutter, radius, space, desk } from "@/ui/theme";
 
 const MAGNIFIER = require("../../../../assets/illustrations/semn-lupa.svg");
 const READING = require("../../../../assets/illustrations/semn-citeste.svg");
@@ -62,7 +62,6 @@ export default function Library() {
   const [error, setError] = useState<string | null>(null);
   // Errors from the entry sheet are shown inside it, next to the control that was refused.
   const [sheetError, setSheetError] = useState<string | null>(null);
-  const { height } = useWindowDimensions();
   const wide = useWide();
 
   // Reloaded on every visit, so a book added from the scanner shows up when coming back.
@@ -291,7 +290,15 @@ export default function Library() {
   ) : null;
 
   return (
-    <SafeAreaView style={styles.safeArea} edges={["top"]}>
+    <SafeAreaView style={[styles.safeArea, wide && styles.sheet]} edges={["top"]}>
+      {wide ? (
+        <TopBar wide>
+          <Text accessibilityRole="header" style={styles.wideTitle}>{t("library.title")}</Text>
+          <View>
+            <Button label={t("library.addByHand")} size="compact" onPress={() => router.push("/book/add")} />
+          </View>
+        </TopBar>
+      ) : null}
       {!wide ? (
         <TopBar>
           <Text accessibilityRole="header" style={titleStyle}>{t("library.myLibrary")}</Text>
@@ -303,11 +310,8 @@ export default function Library() {
           // v6 S-60 web: the title, the shelf chips and the arched bookcase on the left; the privacy
           // note, this year's Read count and manual add (at the bottom) on the right. The followed
           // authors' strip has room in the right column, above the fold.
-          <View style={[styles.wide, { minHeight: height }]}>
+          <View style={styles.wide}>
             <View style={styles.wideMain}>
-              <Text accessibilityRole="header" style={styles.wideTitle}>
-                {t("library.title")}
-              </Text>
               <ShelfChips value={shelf} onChange={setShelf} />
               {entries ? (
                 <Bookcase
@@ -334,9 +338,6 @@ export default function Library() {
               {notices}
               <BetaInvitationsLink />
               {followedStrip}
-              <View style={styles.wideBottom}>
-                <Button label={t("library.addByHand")} variant="secondary" onPress={() => router.push("/book/add")} />
-              </View>
             </View>
           </View>
         ) : (
@@ -393,11 +394,11 @@ const styles = StyleSheet.create({
   scroll: { flexGrow: 1, alignItems: "center", paddingBottom: space.xl },
   column: { width: "100%", maxWidth: contentMaxWidth, paddingHorizontal: gutter, paddingTop: space.lg, gap: space.md + 4 },
   // Measured from s-60-biblioteca-web.png: 32 px margins, a 380 px right column 32 px from the bookcase.
-  wide: { width: "100%", flexDirection: "row", gap: space.xl, padding: space.xl, paddingTop: space.lg + 4 },
+  wide: { width: "100%", flexDirection: "row", gap: space.xl, padding: desk.pad, paddingTop: space.lg },
+  sheet: { backgroundColor: colors.surface },
   wideMain: { flex: 1, minWidth: 0, maxWidth: 760, gap: space.md },
-  wideTitle: { fontFamily: fonts.heading, fontSize: 30, color: colors.ink },
-  wideSide: { width: 380, gap: space.md + 4, paddingTop: 104 },
-  wideBottom: { flex: 1, justifyContent: "flex-end", paddingTop: space.lg },
+  wideTitle: { flex: 1, fontFamily: fonts.heading, fontSize: 22, color: colors.ink },
+  wideSide: { width: 320, gap: space.md, paddingTop: 52 },
   wideEmptyArt: { width: 96, height: 96 },
   readCount: { fontFamily: fonts.ui, fontSize: 15, color: colors.inkMuted },
   notice: {

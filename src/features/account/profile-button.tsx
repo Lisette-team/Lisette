@@ -4,13 +4,16 @@ import { Pressable, StyleSheet } from "react-native";
 
 import { useSession } from "@/features/account/session";
 import { Avatar } from "@/ui/avatar";
+import { useWide } from "@/ui/layout";
 import { radius } from "@/ui/theme";
 
 // Signed-in users can reach Profile from the main screen headers.
 export function ProfileButton() {
   const { t } = useTranslation();
   const session = useSession();
-  if (!session) return null;
+  // Laptops reach the profile from the sidebar, so headers do not repeat it.
+  const wide = useWide();
+  if (!session || wide) return null;
 
   return (
     <Pressable

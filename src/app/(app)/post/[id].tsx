@@ -33,7 +33,9 @@ import {
 import { relativeTime } from "@/features/community/time";
 import { Avatar } from "@/ui/avatar";
 import { Button } from "@/ui/button";
+import { Columns } from "@/ui/columns";
 import { Dialog } from "@/ui/dialog";
+import { useWide } from "@/ui/layout";
 import { Icon, type IconName } from "@/ui/icon";
 import { ErrorText, Screen } from "@/ui/screen";
 import { TextField } from "@/ui/text-field";
@@ -45,6 +47,7 @@ type Mode = "view" | "edit" | "reshare";
 // owner edit/delete, comments and replies.
 export default function PostPage() {
   const { t, i18n } = useTranslation();
+  const wide = useWide();
   // focus comes from the feed card's Comment and Reshare buttons.
   const { id, focus } = useLocalSearchParams<{ id: string; focus?: "comment" | "reshare" | "edit" }>();
   const userId = useSession()?.userId ?? "";
@@ -127,8 +130,8 @@ export default function PostPage() {
     void run(() => setReaction(post.id, kind));
   }
 
-  return (
-    <Screen title={t("community.postTitle")} backLabel={t("common.back")} scrollRef={scrollRef}>
+  const article = (
+    <>
       <AuthorRow
         post={post}
         under={
@@ -213,8 +216,11 @@ export default function PostPage() {
       ) : null}
 
       {error ? <ErrorText>{error}</ErrorText> : null}
-
-      <Text accessibilityRole="header" style={styles.heading}>
+    </>
+  );
+  const discussion = (
+    <>
+      <Text accessibilityRole="header" style={[styles.heading, wide && styles.deskHeading]}>
         {t("community.comments")}
       </Text>
       {comments.length === 0 ? <Text style={styles.muted}>{t("community.noComments")}</Text> : null}
@@ -300,12 +306,25 @@ export default function PostPage() {
               setReplyTo(null);
             })
           }
-          style={[styles.send, !comment.trim() && styles.sendIdle]}
+          style={[styles.send, wide && styles.deskSend, !comment.trim() && styles.sendIdle]}
         >
-          <Icon name="send" color={comment.trim() ? colors.onBurgundy : colors.inkMuted} size={22} />
+          <Icon name="send" color={comment.trim() ? colors.onBurgundy : colors.inkMuted} size={wide ? 18 : 22} />
         </Pressable>
       </View>
       {replyTo ? <TextAction label={t("common.cancel")} onPress={() => setReplyTo(null)} /> : null}
+    </>
+  );
+
+  return (
+    <Screen title={t("community.postTitle")} backLabel={t("common.back")} scrollRef={scrollRef} width={wide ? "page" : "reading"}>
+      {wide ? (
+        <Columns side={discussion} sideWidth={400}>{article}</Columns>
+      ) : (
+        <>
+          {article}
+          {discussion}
+        </>
+      )}
       <Dialog
         visible={deletingComment !== null}
         title={t("community.deleteCommentTitle")}
@@ -359,6 +378,7 @@ function PillAction({
   selected?: boolean;
   onPress: () => void;
 }) {
+  const wide = useWide();
   return (
     <Pressable
       accessibilityRole="button"
@@ -366,7 +386,7 @@ function PillAction({
       accessibilityState={{ selected }}
       hitSlop={6}
       onPress={onPress}
-      style={({ pressed }) => [styles.pill, selected && styles.pillSelected, pressed && styles.pillPressed]}
+      style={({ pressed }) => [styles.pill, wide && styles.deskPill, selected && styles.pillSelected, pressed && styles.pillPressed]}
     >
       <Icon name={icon} color={colors.burgundy} size={16} />
       <Text style={styles.pillLabel}>{label}</Text>
@@ -401,6 +421,9 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     backgroundColor: colors.burgundy,
   },
+  deskHeading: { fontSize: 17, paddingTop: 0 },
+  deskSend: { width: 36, height: 36, borderRadius: 8 },
+  deskPill: { minHeight: 28, borderRadius: 8, borderWidth: 0, paddingHorizontal: space.xs },
   sendIdle: { backgroundColor: colors.surfaceMuted },
   headerActions: { flexDirection: "row", alignItems: "center", gap: space.sm },
   heading: { fontFamily: fonts.heading, fontSize: 24, color: colors.ink, paddingTop: space.md },

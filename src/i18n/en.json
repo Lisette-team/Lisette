@@ -250,7 +250,8 @@
     "status_selected": "Selected by publication",
     "status_rejected": "Rejected",
     "status_withdrawn": "Withdrawn",
-    "featuredVersion": "Version {{number}} · PDF"
+    "featuredVersion": "Version {{number}} · PDF",
+    "chooseWork": "Choose a manuscript from the list."
   },
   "reader": {
     "pages": "Pages",
@@ -504,7 +505,15 @@
     "declineRequest": "Decline",
     "declineTitle": "Decline the request from {{name}}?",
     "declineBody": "The account won't be able to receive manuscripts. You can't undo this here.",
-    "declineConfirm": "Decline request"
+    "declineConfirm": "Decline request",
+    "sectionDetails": "Details",
+    "sectionEvaluation": "Evaluation and decision",
+    "searchSubmissions": "Search by work or author",
+    "moveSelected": "Move to in review ({{count}})",
+    "chooseCall": "Choose a call from the list or create one.",
+    "chooseRequest": "Choose a request from the list.",
+    "filterSelected": "Selected",
+    "noneInFilter": "No submissions here."
   },
   "community": {
     "greeting": {
@@ -885,6 +894,7 @@
     "alsoByEmail": "Also sent by email"
   },
   "settings": {
+    "account": "Account",
     "title": "Settings",
     "language": "Language",
     "appearance": "Appearance",
@@ -911,5 +921,20 @@
     "invalidEmail": "This email address doesn’t look right.",
     "emailTaken": "An account with this email already exists. Try signing in.",
     "publisherKind": "Choose the type of publication."
+  },
+  "table": {
+    "author": "Author",
+    "work": "Work",
+    "call": "Call",
+    "received": "Received",
+    "status": "Status",
+    "mark": "Mark",
+    "publication": "Publication",
+    "sentOn": "Sent",
+    "versions": "Versions",
+    "submissions": "Submissions",
+    "updated": "Updated",
+    "openRow": "Open: {{name}}",
+    "selectRow": "Select: {{name}}"
   }
 }

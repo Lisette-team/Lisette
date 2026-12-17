@@ -6,6 +6,7 @@ import { StyleSheet, Text, View } from "react-native";
 import { useSessionContext } from "@/features/account/session";
 import { LOCALES } from "@/i18n";
 import { Button } from "@/ui/button";
+import { useWide } from "@/ui/layout";
 import { Screen } from "@/ui/screen";
 import { colors, fonts, space } from "@/ui/theme";
 
@@ -18,6 +19,7 @@ const LANGUAGE_LABELS = { ro: "Română", en: "English" } as const;
 export default function Start() {
   const { t } = useTranslation();
   const { state, chooseLocale } = useSessionContext();
+  const wide = useWide();
   const languageChosen = state.status === "signedOut" && state.locale !== null;
 
   return (
@@ -49,13 +51,16 @@ export default function Start() {
         )
       }
     >
-      <View style={styles.hero}>
-        <Image source={mark} style={styles.mark} contentFit="contain" accessibilityIgnoresInvertColors />
-        <Text accessibilityRole="header" style={styles.wordmark}>
-          Lisette
-        </Text>
-        {languageChosen ? <Text style={styles.tagline}>{t("brand.tagline")}</Text> : null}
-      </View>
+      {/* On laptops the brand panel beside this form carries the mark, the name and the tagline. */}
+      {wide ? null : (
+        <View style={styles.hero}>
+          <Image source={mark} style={styles.mark} contentFit="contain" accessibilityIgnoresInvertColors />
+          <Text accessibilityRole="header" style={styles.wordmark}>
+            Lisette
+          </Text>
+          {languageChosen ? <Text style={styles.tagline}>{t("brand.tagline")}</Text> : null}
+        </View>
+      )}
     </Screen>
   );
 }

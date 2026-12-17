@@ -3,6 +3,8 @@ import type React from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
 import { Icon } from "@/ui/icon";
+import { useWide } from "@/ui/layout";
+import { Segmented } from "@/ui/segmented";
 import { colors, fonts, radius, space, tints } from "@/ui/theme";
 
 import { SHELVES, type Shelf } from "./api";
@@ -22,6 +24,10 @@ export function authorLine(names: string[]) {
 
 export function ShelfChips({ value, onChange }: { value: Shelf; onChange: (shelf: Shelf) => void }) {
   const { t } = useTranslation();
+  const wide = useWide();
+  if (wide) {
+    return <Segmented<Shelf> value={value} onChange={onChange} options={SHELVES.map((shelf) => ({ value: shelf, label: t(SHELF_LABEL[shelf]) }))} />;
+  }
   return (
     <View style={styles.chips}>
       {SHELVES.map((shelf) => {
@@ -45,10 +51,11 @@ export function ShelfChips({ value, onChange }: { value: Shelf; onChange: (shelf
 
 export function PrivacyBanner() {
   const { t } = useTranslation();
+  const wide = useWide();
   return (
-    <View style={styles.banner}>
-      <Icon name="lock" color={colors.burgundy} size={22} />
-      <Text style={styles.bannerText}>{t("library.privateBanner")}</Text>
+    <View style={[styles.banner, wide && styles.deskBanner]}>
+      <Icon name="lock" color={colors.burgundy} size={wide ? 16 : 22} />
+      <Text style={[styles.bannerText, wide && styles.deskBannerText]}>{t("library.privateBanner")}</Text>
     </View>
   );
 }
@@ -210,6 +217,8 @@ const styles = StyleSheet.create({
     backgroundColor: colors.goldSoft,
   },
   bannerText: { flex: 1, fontFamily: fonts.ui, fontSize: 15, lineHeight: 22, color: colors.ink },
+  deskBanner: { padding: 12, gap: 10, borderRadius: 8 },
+  deskBannerText: { fontSize: 13, lineHeight: 19 },
   cover: { borderRadius: 4, padding: 3 },
   coverFrame: { flex: 1, alignItems: "center", justifyContent: "space-between", borderWidth: 1, borderTopWidth: 3, paddingVertical: 2 },
   coverLetter: { fontFamily: fonts.heading },

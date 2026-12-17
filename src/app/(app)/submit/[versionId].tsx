@@ -26,6 +26,8 @@ import { Banner } from "@/ui/banner";
 import { Button } from "@/ui/button";
 import { Checkbox } from "@/ui/checkbox";
 import { VersionTree } from "@/features/manuscripts/version-tree";
+import { Columns, Panel } from "@/ui/columns";
+import { useWide } from "@/ui/layout";
 import { ErrorText, Screen } from "@/ui/screen";
 import { TextField } from "@/ui/text-field";
 import { colors, fonts, radius, space } from "@/ui/theme";
@@ -58,6 +60,7 @@ const RETRYABLE = new Set(["call_not_open", "missing_phone"]);
 export default function Submit() {
   const { t, i18n } = useTranslation();
   const session = useSession();
+  const wide = useWide();
   const params = useLocalSearchParams<{ versionId: string; callId?: string; workId?: string }>();
   const choosing = params.versionId === "choose";
   const [versionId, setVersionId] = useState<string | null>(choosing ? null : params.versionId);
@@ -344,9 +347,66 @@ export default function Submit() {
       <Button label={t("submit.backToManuscripts")} onPress={() => router.replace("/manuscripts")} />
     );
 
+  const receivers = step === "review" ? (
+          <View>
+            {calls.map((call) => {
+              const item = contentFor(call);
+              return (
+                <View key={call.id} style={styles.entry}>
+                  <Text style={styles.title}>{call.title}</Text>
+                  <Text style={styles.subtitle}>{call.publisher_name}</Text>
+                  {/* What this publication receives: the version always, the rest only if it asks. */}
+                  <View style={styles.receives}>
+                    <Text style={styles.meta}>{t("publisher.reqFullManuscript")}</Text>
+                    {item.materials.synopsis && synopsis ? (
+                      <Text style={styles.meta}>
+                        {t("submit.materialFile", { material: t("publisher.reqSynopsis"), name: synopsis.name })}
+                      </Text>
+                    ) : null}
+                    {item.materials.sample && sample ? (
+                      <Text style={styles.meta}>
+                        {t("submit.materialFile", { material: t("publisher.reqSample"), name: sample.name })}
+                      </Text>
+                    ) : null}
+                    {item.materials.author_intro !== undefined ? (
+                      <Text style={styles.meta}>{t("publisher.reqAuthorIntro")}</Text>
+                    ) : null}
+                    {item.genreId ? (
+                      <Text style={styles.meta}>
+                        {t("submit.materialFile", { material: t("publisher.reqGenre"), name: genreLabel(item.genreId) })}
+                      </Text>
+                    ) : null}
+                  </View>
+                  <Text style={styles.muted}>
+                    {t(SHARING_KEYS[call.sharing_policy], { publisher: call.publisher_name })}
+                  </Text>
+                </View>
+              );
+            })}
+            <Button label={t("submit.previewPdf")} variant="link" onPress={() => router.push({ pathname: "/reader/[versionId]", params: { versionId, mode: "pages" } })} />
+          </View>
+  ) : null;
+  const consents = step === "review" ? (
+    <>
+          <Checkbox label={t("submit.acceptRules")} checked={rules} onChange={setRules} />
+          <View style={styles.section}>
+            <Text style={styles.heading}>{t("submit.contactTitle")}</Text>
+            <View style={styles.panel}>
+              <Text style={styles.body}>
+                {contact?.phone
+                  ? t("submit.contactBody", { email: contact.contact_email, phone: contact.phone })
+                  : contact?.contact_email}
+              </Text>
+            </View>
+            <Checkbox label={t("submit.agreeContact")} checked={contactConsent} onChange={setContactConsent} />
+          </View>
+          <Checkbox label={t("submit.declaration")} checked={rights} onChange={setRights} />
+    </>
+  ) : null;
+
   return (
     // The materials step has a text field; a pinned footer would sit over the keyboard.
-    <Screen footer={footer} pinFooter={step !== "materials"}>
+    <Screen footer={footer} pinFooter={step !== "materials"} width={step === "calls" || step === "review" ? "page" : "form"}>
       {!choosing || works !== null ? <StepHeader
         title={t(TITLE_KEYS[step])}
         backLabel={t("common.back")}
@@ -448,58 +508,14 @@ export default function Submit() {
       ) : null}
 
       {step === "review" ? (
-        <View style={styles.sections}>
-          <View>
-            {calls.map((call) => {
-              const item = contentFor(call);
-              return (
-                <View key={call.id} style={styles.entry}>
-                  <Text style={styles.title}>{call.title}</Text>
-                  <Text style={styles.subtitle}>{call.publisher_name}</Text>
-                  {/* What this publication receives: the version always, the rest only if it asks. */}
-                  <View style={styles.receives}>
-                    <Text style={styles.meta}>{t("publisher.reqFullManuscript")}</Text>
-                    {item.materials.synopsis && synopsis ? (
-                      <Text style={styles.meta}>
-                        {t("submit.materialFile", { material: t("publisher.reqSynopsis"), name: synopsis.name })}
-                      </Text>
-                    ) : null}
-                    {item.materials.sample && sample ? (
-                      <Text style={styles.meta}>
-                        {t("submit.materialFile", { material: t("publisher.reqSample"), name: sample.name })}
-                      </Text>
-                    ) : null}
-                    {item.materials.author_intro !== undefined ? (
-                      <Text style={styles.meta}>{t("publisher.reqAuthorIntro")}</Text>
-                    ) : null}
-                    {item.genreId ? (
-                      <Text style={styles.meta}>
-                        {t("submit.materialFile", { material: t("publisher.reqGenre"), name: genreLabel(item.genreId) })}
-                      </Text>
-                    ) : null}
-                  </View>
-                  <Text style={styles.muted}>
-                    {t(SHARING_KEYS[call.sharing_policy], { publisher: call.publisher_name })}
-                  </Text>
-                </View>
-              );
-            })}
-            <Button label={t("submit.previewPdf")} variant="link" onPress={() => router.push({ pathname: "/reader/[versionId]", params: { versionId, mode: "pages" } })} />
+        wide ? (
+          <Columns side={<Panel>{consents}</Panel>} sideWidth={380}>{receivers}</Columns>
+        ) : (
+          <View style={styles.sections}>
+            {receivers}
+            {consents}
           </View>
-          <Checkbox label={t("submit.acceptRules")} checked={rules} onChange={setRules} />
-          <View style={styles.section}>
-            <Text style={styles.heading}>{t("submit.contactTitle")}</Text>
-            <View style={styles.panel}>
-              <Text style={styles.body}>
-                {contact?.phone
-                  ? t("submit.contactBody", { email: contact.contact_email, phone: contact.phone })
-                  : contact?.contact_email}
-              </Text>
-            </View>
-            <Checkbox label={t("submit.agreeContact")} checked={contactConsent} onChange={setContactConsent} />
-          </View>
-          <Checkbox label={t("submit.declaration")} checked={rights} onChange={setRights} />
-        </View>
+        )
       ) : null}
 
       {step === "result" ? (

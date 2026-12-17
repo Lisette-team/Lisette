@@ -53,7 +53,7 @@ export function BetaInvitationsList() {
   const { t } = useTranslation();
   const { invitations, failed } = useBetaInvitations();
   return (
-    <Screen title={t("beta.invitationsTitle")} backLabel={t("beta.backToLibrary")}>
+    <Screen width="form" title={t("beta.invitationsTitle")} backLabel={t("beta.backToLibrary")}>
       {failed ? <ErrorText>{t("errors.network")}</ErrorText> : null}
       {!invitations ? (
         failed ? null : <ActivityIndicator accessibilityLabel={t("common.loading")} color={colors.burgundy} />

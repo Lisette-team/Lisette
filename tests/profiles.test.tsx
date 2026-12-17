@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react-native";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react-native";
 
 import Account from "@/app/(app)/account/[id]";
 import PortfolioEditor from "@/app/(app)/portfolio/[id]";
@@ -57,6 +57,9 @@ const AccountProfile = () => (
     <Account />
   </ReactionPickerProvider>
 );
+
+let mockWide = false;
+jest.mock("@/ui/layout", () => ({ useWide: () => mockWide, wideBreakpoint: 960 }));
 
 const mockApi = jest.mocked(api);
 const mockCommunity = jest.mocked(community);
@@ -119,6 +122,7 @@ const pagina: PublisherProfile = {
 beforeAll(() => i18n.changeLanguage("en"));
 beforeEach(() => {
   jest.clearAllMocks();
+  mockWide = false;
   mockParams = { id: "ana" };
   mockSession = { userId: "radu", kind: "person", authorEnabled: true };
   mockApi.getProfile.mockResolvedValue(ana);
@@ -325,4 +329,17 @@ test("the portfolio editor cannot save an entry before it has loaded", async () 
   release({ ...ana, isMe: true });
   await waitFor(() => expect(screen.getByRole("button", { name: "Save" })).toBeEnabled());
   expect(screen.getByLabelText("Title").props.value).toBe("Povestire");
+});
+
+test("on a wide screen the publication's actions sit in the page header, once", async () => {
+  mockWide = true;
+  mockParams = { id: "pagina" };
+  mockApi.getProfile.mockResolvedValue(pagina);
+  await render(<AccountProfile />);
+  await screen.findByText("Publicăm proză.");
+  const header = within(screen.getByTestId("screen-header"));
+  expect(header.getByRole("button", { name: "Follow" })).toBeOnTheScreen();
+  await fireEvent.press(header.getByRole("button", { name: "Submit a manuscript" }));
+  expect(mockPush).toHaveBeenCalledWith("/open-call/call1");
+  expect(screen.getAllByRole("button", { name: "Submit a manuscript" })).toHaveLength(1);
 });

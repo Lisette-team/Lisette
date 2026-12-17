@@ -5,6 +5,8 @@ import type { CallInput } from "@/features/calls/api";
 import { createFakeSupabase, type FakeSupabase } from "./helpers/fake-supabase";
 
 const mockDeviceStorage = new Map<string, string>();
+let mockWide = false;
+jest.mock("@/ui/layout", () => ({ useWide: () => mockWide, wideBreakpoint: 960 }));
 let mockSupabase: FakeSupabase;
 
 jest.mock("@/lib/storage", () => ({
@@ -32,6 +34,7 @@ const api = jest.requireMock("@/features/calls/api");
 
 beforeEach(() => {
   jest.clearAllMocks();
+  mockWide = false;
   mockDeviceStorage.clear();
   mockDeviceStorage.set("lisette.locale", "en");
   mockSupabase = createFakeSupabase();
@@ -193,5 +196,21 @@ describe("call_editor", () => {
     await fireEvent.press(screen.getByRole("checkbox", { name: "Română" }));
     await fireEvent.press(screen.getByRole("button", { name: "Save draft" }));
     expect(api.saveCall).not.toHaveBeenCalled();
+  });
+});
+
+describe("calls_wide", () => {
+  test("the list stays beside the form and reloads after a save", async () => {
+    mockWide = true;
+    api.listMyCalls.mockResolvedValueOnce([storedCall({ id: "c-1", title: "Debut 2027" })]);
+    api.listMyCalls.mockResolvedValue([storedCall({ id: "call-1", title: "Apel proaspăt", published_at: null })]);
+    await renderRouter("./src/app", { initialUrl: "/call/new" });
+
+    expect(await screen.findByRole("button", { name: /Debut 2027/ })).toBeOnTheScreen();
+    await fireEvent.changeText(screen.getByLabelText("Title"), "Apel proaspăt");
+    await fireEvent.press(screen.getByRole("button", { name: "Save draft" }));
+
+    expect(await screen.findByRole("button", { name: /Apel proaspăt/ })).toBeOnTheScreen();
+    expect(screen.getByLabelText("Title").props.value).toBe("Apel proaspăt");
   });
 });

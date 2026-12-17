@@ -8,7 +8,7 @@ import { Screen } from "@/ui/screen";
 export default function Discover() {
   const { t } = useTranslation();
   return (
-    <Screen title={t("nav.discover")} action={<ProfileButton />}>
+    <Screen title={t("nav.discover")} action={<ProfileButton />} width="page">
       <Catalogue initialTab="publications" />
     </Screen>
   );

@@ -1,6 +1,8 @@
 import { ActivityIndicator, Pressable, StyleSheet, Text, type StyleProp, type ViewStyle } from "react-native";
 
-import { colors, fonts, radius, space } from "./theme";
+import { isHovered } from "./hover";
+import { useWide } from "./layout";
+import { colors, desk, fonts, radius, space } from "./theme";
 
 type Variant = "primary" | "secondary" | "link";
 
@@ -15,6 +17,7 @@ type Props = {
 };
 
 export function Button({ label, onPress, variant = "primary", busy = false, disabled = false, size = "default", style }: Props) {
+  const wide = useWide();
   return (
     <Pressable
       accessibilityRole="button"
@@ -22,12 +25,12 @@ export function Button({ label, onPress, variant = "primary", busy = false, disa
       accessibilityState={{ busy, disabled: busy || disabled }}
       disabled={busy || disabled}
       onPress={onPress}
-      style={({ pressed }) => [styles.base, styles[variant], size === "compact" && styles.compact, (pressed || disabled) && styles.pressed, style]}
+      style={(state) => [styles.base, styles[variant], size === "compact" && styles.compact, wide && styles.desk, wide && variant === "secondary" && styles.deskSecondary, isHovered(state) && styles.hover, (state.pressed || disabled) && styles.pressed, style]}
     >
       {busy ? (
         <ActivityIndicator color={variant === "primary" ? colors.onBurgundy : colors.burgundy} />
       ) : (
-        <Text style={[styles.label, labelStyles[variant], size === "compact" && styles.compactLabel]}>{label}</Text>
+        <Text style={[styles.label, labelStyles[variant], size === "compact" && styles.compactLabel, wide && styles.deskLabel]}>{label}</Text>
       )}
     </Pressable>
   );
@@ -46,6 +49,10 @@ const styles = StyleSheet.create({
   link: { minHeight: 48 },
   compact: { minHeight: 44, alignSelf: "flex-start", paddingHorizontal: space.md },
   compactLabel: { fontSize: 14 },
+  desk: { minHeight: desk.height, borderRadius: desk.radius, paddingHorizontal: 14 },
+  deskSecondary: { borderWidth: 1, borderColor: desk.control, backgroundColor: colors.surface },
+  deskLabel: { fontSize: 14 },
+  hover: { opacity: 0.88 },
   pressed: { opacity: 0.8 },
   label: { fontFamily: fonts.uiSemiBold, fontSize: 17, textAlign: "center" },
 });

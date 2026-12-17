@@ -24,7 +24,7 @@ import { Button } from "@/ui/button";
 import { Icon, type IconName } from "@/ui/icon";
 import { useWide } from "@/ui/layout";
 import { ErrorText, TopBar } from "@/ui/screen";
-import { colors, contentMaxWidth, fonts, gutter, radius, space } from "@/ui/theme";
+import { colors, contentMaxWidth, fonts, gutter, radius, readingMaxWidth, space, desk } from "@/ui/theme";
 
 const HEADERS = {
   morning: require("../../../../assets/illustrations/antet-dimineata.svg"),
@@ -112,12 +112,14 @@ export default function Home() {
   const empty = posts?.length === 0;
 
   return (
-    <SafeAreaView style={styles.safeArea} edges={["top"]}>
+    <SafeAreaView style={[styles.safeArea, wide && styles.sheet]} edges={["top"]}>
       {/* Stays at the top while the street illustration and the feed scroll under it. */}
-      <TopBar>
+      <TopBar wide={wide}>
         {wide ? (
           // The sidebar already carries the wordmark; on wide screens the page has its own create
           // action instead of the phone's + button.
+          <>
+          <Text accessibilityRole="header" style={styles.pageTitle}>{t("nav.home")}</Text>
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={t("community.composerTitle")}
@@ -127,6 +129,7 @@ export default function Home() {
             <Icon name="plus" color={colors.onBurgundy} size={18} />
             <Text style={styles.newPostLabel}>{t("community.composerTitle")}</Text>
           </Pressable>
+          </>
         ) : (
           <View style={styles.brand}>
             <Image source={MARK} style={styles.mark} contentFit="contain" accessibilityIgnoresInvertColors />
@@ -135,15 +138,12 @@ export default function Home() {
         )}
         <ProfileButton />
       </TopBar>
-      <ScrollView contentContainerStyle={styles.scroll}>
-        <Image
-          source={HEADERS[part]}
-          style={styles.header}
-          contentFit="cover"
-          accessibilityIgnoresInvertColors
-        />
+      <ScrollView contentContainerStyle={[styles.scroll, wide && styles.wideScroll]}>
+        {wide ? null : (
+          <Image source={HEADERS[part]} style={styles.header} contentFit="cover" accessibilityIgnoresInvertColors />
+        )}
 
-        <View style={styles.column}>
+        <View style={[styles.column, wide && styles.wideColumn]}>
           <ApprovalNotice />
           {empty ? (
             <View style={styles.empty}>
@@ -160,14 +160,14 @@ export default function Home() {
               </Text>
               <Text style={styles.subtitle}>{t("community.feedSubtitle")}</Text>
 
-              <View style={styles.composer}>
+              <View style={[styles.composer, wide && styles.deskComposer]}>
                 <View style={styles.composerRow}>
-                  <Avatar id={userId} size={44} />
-                  <Pressable accessibilityRole="button" onPress={() => router.push("/create")} style={styles.prompt}>
-                    <Text style={styles.promptLabel}>{t("community.composerPrompt")}</Text>
+                  <Avatar id={userId} size={wide ? 32 : 44} />
+                  <Pressable accessibilityRole="button" onPress={() => router.push("/create")} style={[styles.prompt, wide && styles.deskPrompt]}>
+                    <Text style={[styles.promptLabel, wide && styles.deskPromptLabel]}>{t("community.composerPrompt")}</Text>
                   </Pressable>
                 </View>
-                <View style={styles.chips}>
+                <View style={[styles.chips, wide && styles.deskChips]}>
                   <Chip icon="edit" label={t("community.chipProgress")} onPress={() => router.push("/create")} />
                   <Chip
                     icon="book"
@@ -201,14 +201,23 @@ export default function Home() {
           )}
           {error ? <ErrorText>{error}</ErrorText> : null}
         </View>
+        {wide ? (
+          <View style={styles.rail}>
+            <Image source={HEADERS[part]} style={styles.railImage} contentFit="cover" accessibilityIgnoresInvertColors />
+            {empty ? null : (
+              <Button label={t("community.discoverAccounts")} variant="secondary" size="compact" onPress={() => router.push("/discover")} />
+            )}
+          </View>
+        ) : null}
       </ScrollView>
     </SafeAreaView>
   );
 }
 
 function Chip({ icon, label, onPress }: { icon: IconName; label: string; onPress: () => void }) {
+  const wide = useWide();
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={styles.chip}>
+    <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={[styles.chip, wide && styles.deskChip]}>
       <Icon name={icon} color={colors.burgundy} size={15} />
       <Text style={styles.chipLabel} numberOfLines={1}>
         {label}
@@ -225,17 +234,23 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: space.sm,
-    minHeight: 40,
-    marginVertical: space.sm,
-    paddingHorizontal: space.md + 4,
-    borderRadius: radius.pill,
+    minHeight: 34,
+    paddingHorizontal: 14,
+    borderRadius: 8,
     backgroundColor: colors.burgundy,
   },
-  newPostLabel: { fontFamily: fonts.uiSemiBold, fontSize: 15, color: colors.onBurgundy },
+  newPostLabel: { fontFamily: fonts.uiSemiBold, fontSize: 14, color: colors.onBurgundy },
   mark: { width: 24, height: 35 },
   wordmark: { fontFamily: fonts.heading, fontSize: 22, color: colors.ink },
   header: { width: "100%", aspectRatio: 360 / 150, maxHeight: 220 },
   column: { flex: 1, width: "100%", maxWidth: contentMaxWidth, paddingHorizontal: gutter, gap: space.md },
+  // Wide screens: the street and the feed share one reading column.
+  wideColumn: { maxWidth: readingMaxWidth, paddingHorizontal: 0 },
+  sheet: { backgroundColor: colors.surface },
+  pageTitle: { flex: 1, fontFamily: fonts.heading, fontSize: 22, color: colors.ink },
+  wideScroll: { flexDirection: "row", alignItems: "flex-start", justifyContent: "center", gap: space.xl, paddingHorizontal: desk.pad },
+  rail: { width: 300, gap: space.md, paddingTop: space.lg },
+  railImage: { width: "100%", aspectRatio: 4 / 3, borderRadius: desk.sheetRadius },
   greeting: { fontFamily: fonts.heading, fontSize: 30, lineHeight: 36, color: colors.ink, marginTop: space.lg },
   greetingName: { color: colors.burgundy },
   subtitle: { fontFamily: fonts.ui, fontSize: 14, lineHeight: 20, color: colors.inkMuted },
@@ -265,6 +280,12 @@ const styles = StyleSheet.create({
     borderRadius: radius.pill,
     backgroundColor: colors.surfaceMuted,
   },
+  // Laptops: a compact box, with the three shortcuts at their own width under the field.
+  deskComposer: { gap: space.sm, borderRadius: 12, borderWidth: 1, borderColor: desk.edge },
+  deskPrompt: { minHeight: 36, borderRadius: 8, borderColor: desk.control },
+  deskPromptLabel: { fontSize: 14 },
+  deskChips: { marginLeft: 32 + space.md },
+  deskChip: { flexGrow: 0, flexShrink: 0, flexBasis: "auto", minHeight: 28, paddingHorizontal: space.sm, borderRadius: 8 },
   chipLabel: { flexShrink: 1, fontFamily: fonts.ui, fontSize: 13, color: colors.ink },
   sectionRow: { flexDirection: "row", alignItems: "baseline", justifyContent: "space-between", marginTop: space.sm },
   section: { fontFamily: fonts.heading, fontSize: 20, color: colors.ink },

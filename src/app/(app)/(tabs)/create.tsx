@@ -18,7 +18,9 @@ import {
   type WorkOption,
 } from "@/features/community/api";
 import { Button } from "@/ui/button";
+import { Columns, Panel } from "@/ui/columns";
 import { Icon } from "@/ui/icon";
+import { useWide } from "@/ui/layout";
 import { ErrorText, Screen } from "@/ui/screen";
 import { TextField } from "@/ui/text-field";
 import { ImageTiles } from "@/features/community/image-tiles";
@@ -42,6 +44,7 @@ export default function Create() {
 function PostComposer({ switcher }: { switcher: React.ReactNode }) {
   const { t } = useTranslation();
   const session = useSession();
+  const wide = useWide();
   const userId = session?.userId ?? "";
   const { pick } = useLocalSearchParams<{ pick?: string }>();
   const [body, setBody] = useState("");
@@ -114,15 +117,15 @@ function PostComposer({ switcher }: { switcher: React.ReactNode }) {
     }
   }
 
-  return (
-    <Screen
-      title={t("community.composerTitle")}
-      backLabel={t("common.back")}
-    >
+  const writing = (
+    <>
       {switcher}
       <RichEditor label={t("community.bodyLabel")} value={body} onChange={setBody} reading={false} />
       <Text style={styles.note}>{t("community.publicNote")}</Text>
-
+    </>
+  );
+  const extras = (
+    <>
       <ImageTiles images={images} max={MAX_IMAGES} onAdd={() => void pickImages()} onRemove={(image) => setImages(images.filter((other) => other !== image))} />
       <Text style={styles.note}>{t("community.limitsNote", { images: MAX_IMAGES, chars: MAX_POST_LENGTH })}</Text>
 
@@ -162,9 +165,32 @@ function PostComposer({ switcher }: { switcher: React.ReactNode }) {
           <Text style={[styles.note, styles.flex]}>{t("community.excerptNote")}</Text>
         </View>
       ) : null}
+    </>
+  );
+  const publishBar = (
+    <PublishBar previewDisabled={!plainText(body) && images.length === 0} onPreview={() => setPreview(true)} label={t("community.publish")} busy={busy} onPublish={() => void publish()} />
+  );
 
-      {error ? <ErrorText>{error}</ErrorText> : null}
-      <PublishBar previewDisabled={!plainText(body) && images.length === 0} onPreview={() => setPreview(true)} label={t("community.publish")} busy={busy} onPublish={() => void publish()} />
+  return (
+    <Screen
+      title={t("community.composerTitle")}
+      backLabel={t("common.back")}
+      width={wide ? "page" : "reading"}
+      action={wide ? publishBar : undefined}
+    >
+      {wide ? (
+        <Columns side={<Panel>{extras}</Panel>}>
+          {writing}
+          {error ? <ErrorText>{error}</ErrorText> : null}
+        </Columns>
+      ) : (
+        <>
+          {writing}
+          {extras}
+          {error ? <ErrorText>{error}</ErrorText> : null}
+          {publishBar}
+        </>
+      )}
       <PreviewModal visible={preview} onClose={() => setPreview(false)}>
         <PostPreview userId={userId} body={body} imageUri={images[0]?.uri} note={work ? t("community.linkedTo", { title: work.title }) : undefined} />
       </PreviewModal>

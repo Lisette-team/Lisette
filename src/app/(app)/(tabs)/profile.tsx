@@ -6,12 +6,14 @@ import { useSession } from "@/features/account/session";
 import { ProfileView } from "@/features/profiles/profile-view";
 import { ApprovalNotice } from "@/features/publisher/approval-notice";
 import { Button } from "@/ui/button";
+import { useWide } from "@/ui/layout";
 import { colors, fonts, space } from "@/ui/theme";
 
 // One's own profile (S-10, S-11, S-13), with the way to the writer role (S-05) and to Settings.
 export default function Profile() {
   const { t } = useTranslation();
   const session = useSession();
+  const wide = useWide();
   if (!session) return null;
   const author = session.authorEnabled;
   // A publication cannot become a writer: the account kind is fixed at sign-up.
@@ -37,7 +39,7 @@ export default function Profile() {
         ) : canAddWriter ? (
           <View style={styles.section}>
             <Text style={styles.body}>{t("roles.writerBody")}</Text>
-            <Button label={t("roles.writerTitle")} onPress={() => router.push("/role")} />
+            <Button label={t("roles.writerTitle")} size={wide ? "compact" : "default"} onPress={() => router.push("/role")} />
           </View>
         ) : null
       }

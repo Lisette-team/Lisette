@@ -253,7 +253,8 @@
     "status_selected": "Selectat de publicație",
     "status_rejected": "Respins",
     "status_withdrawn": "Retras",
-    "featuredVersion": "Versiunea {{number}} · PDF"
+    "featuredVersion": "Versiunea {{number}} · PDF",
+    "chooseWork": "Alege un manuscris din listă."
   },
   "reader": {
     "pages": "Pagini",
@@ -512,7 +513,15 @@
     "declineRequest": "Refuză",
     "declineTitle": "Refuzi cererea de la {{name}}?",
     "declineBody": "Contul nu va putea primi manuscrise. Decizia nu poate fi anulată de aici.",
-    "declineConfirm": "Refuză cererea"
+    "declineConfirm": "Refuză cererea",
+    "sectionDetails": "Detalii",
+    "sectionEvaluation": "Evaluare și decizie",
+    "searchSubmissions": "Caută după operă sau autor",
+    "moveSelected": "Mută în evaluare ({{count}})",
+    "chooseCall": "Alege un apel din listă sau creează unul.",
+    "chooseRequest": "Alege o cerere din listă.",
+    "filterSelected": "Selectate",
+    "noneInFilter": "Nicio trimitere aici."
   },
   "community": {
     "greeting": {
@@ -901,6 +910,7 @@
     "alsoByEmail": "Trimis și pe email"
   },
   "settings": {
+    "account": "Cont",
     "title": "Setări",
     "language": "Limbă",
     "appearance": "Aspect",
@@ -927,5 +937,20 @@
     "invalidEmail": "Adresa de email nu pare corectă.",
     "emailTaken": "Există deja un cont cu acest email. Încearcă să intri în cont.",
     "publisherKind": "Alege tipul publicației."
+  },
+  "table": {
+    "author": "Autor",
+    "work": "Operă",
+    "call": "Apel",
+    "received": "Primită",
+    "status": "Stare",
+    "mark": "Marcaj",
+    "publication": "Publicație",
+    "sentOn": "Trimisă",
+    "versions": "Versiuni",
+    "submissions": "Trimiteri",
+    "updated": "Actualizată",
+    "openRow": "Deschide: {{name}}",
+    "selectRow": "Selectează: {{name}}"
   }
 }

@@ -10,6 +10,7 @@ import { PageShareCover, ShareReader } from "@/features/sharing/share-reader";
 import { Avatar } from "@/ui/avatar";
 import { Dialog } from "@/ui/dialog";
 import { Icon, type IconName } from "@/ui/icon";
+import { useWide } from "@/ui/layout";
 import { colors, contentMaxWidth, fonts, radius, space } from "@/ui/theme";
 
 import { REACTION_KINDS, imageUrl, type PostCard, type ReactionKind } from "./api";
@@ -169,6 +170,7 @@ function ReactionSummary({ post }: { post: PostCard }) {
 function ReactButton({ post, onReact }: { post: PostCard; onReact: (kind: ReactionKind | null) => void }) {
   const { t } = useTranslation();
   const picker = useReactionPicker();
+  const wide = useWide();
   const button = useRef<HostInstance>(null);
   const mine = post.myReaction;
   const label = mine ? t(`community.reaction.${mine}`) : t("community.react");
@@ -191,7 +193,7 @@ function ReactButton({ post, onReact }: { post: PostCard; onReact: (kind: Reacti
       }}
       onTouchMove={(event) => picker.move(event.nativeEvent.pageX, event.nativeEvent.pageY)}
       onTouchEnd={() => picker.release()}
-      style={({ pressed }) => [styles.react, mine && styles.reactMine, pressed && styles.pressed]}
+      style={({ pressed }) => [styles.react, wide && styles.deskReact, mine && styles.reactMine, pressed && styles.pressed]}
     >
       {mine ? <ReactionFace kind={mine} size={24} /> : <Icon name="reactionLove" color={colors.inkMuted} size={22} />}
       <Text style={[styles.reactLabel, mine && styles.reactLabelMine]} numberOfLines={1}>
@@ -466,6 +468,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.pill,
   },
   pressed: { backgroundColor: colors.surfaceMuted },
+  deskReact: { minHeight: 32, borderRadius: 8 },
   actions: { gap: space.sm },
   summary: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: space.sm },
   summaryFaces: { flexDirection: "row", alignItems: "center", gap: space.xs },

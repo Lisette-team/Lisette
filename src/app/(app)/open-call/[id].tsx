@@ -9,6 +9,8 @@ import { listGenres, type Genre } from "@/features/calls/api";
 import { getOpenCall, type OpenCall, type SharingPolicy } from "@/features/submissions/catalogue-api";
 import { Banner } from "@/ui/banner";
 import { Button } from "@/ui/button";
+import { Columns, Panel } from "@/ui/columns";
+import { useWide } from "@/ui/layout";
 import { ErrorText, Screen } from "@/ui/screen";
 import { colors, fonts, space } from "@/ui/theme";
 
@@ -23,6 +25,7 @@ export default function OpenCallPage() {
   const { t, i18n } = useTranslation();
   const { id } = useLocalSearchParams<{ id: string }>();
   const session = useSession();
+  const wide = useWide();
   // undefined while loading, null when the call is closed or not visible.
   const [call, setCall] = useState<OpenCall | null | undefined>(undefined);
   const [genres, setGenres] = useState<Genre[]>([]);
@@ -63,53 +66,82 @@ export default function OpenCallPage() {
     .map((genre) => (i18n.language === "ro" ? genre.name_ro : genre.name_en))
     .join(", ");
 
-  return (
-    <Screen title={call.title} backLabel={t("common.back")}>
-      <Text style={styles.kind}>
-        {call.publisher_name} · {t(`submit.kind_${call.publisher_kind}`)}
-      </Text>
-      <Banner
-        text={
-          call.closes_at
-            ? t("submit.openUntil", { date: formatDate(call.closes_at, i18n.language) })
-            : t("submit.alwaysOpen")
-        }
-      />
-      {call.description ? <Text style={styles.description}>{call.description}</Text> : null}
-      {session?.authorEnabled ? (
-        <Button label={t("submit.sendToCall")} onPress={() => router.push(`/submit/choose?callId=${call.id}`)} />
-      ) : null}
-
-      <Text accessibilityRole="header" style={styles.section}>
+  const deadline = (
+    <Banner
+      text={
+        call.closes_at
+          ? t("submit.openUntil", { date: formatDate(call.closes_at, i18n.language) })
+          : t("submit.alwaysOpen")
+      }
+    />
+  );
+  const send = session?.authorEnabled ? (
+    <Button label={t("submit.sendToCall")} onPress={() => router.push(`/submit/choose?callId=${call.id}`)} />
+  ) : null;
+  const sharing = (
+    <Text style={[styles.body, wide && styles.deskText]}>
+      {t(SHARING_KEYS[call.sharing_policy], {
+        publisher: call.publisher_name,
+      })}
+    </Text>
+  );
+  const description = call.description ? <Text style={styles.description}>{call.description}</Text> : null;
+  const lists = (
+    <>
+      <Text accessibilityRole="header" style={[styles.section, wide && styles.deskSection]}>
         {t("submit.whatToSend")}
       </Text>
       <View>
         {materials.map((material) => (
-          <Text key={material} style={styles.item}>
+          <Text key={material} style={[styles.item, wide && styles.deskText]}>
             {material}
           </Text>
         ))}
       </View>
 
-      <Text accessibilityRole="header" style={styles.section}>
+      <Text accessibilityRole="header" style={[styles.section, wide && styles.deskSection]}>
         {t("submit.genresAndLanguages")}
       </Text>
       <View>
-        <Text style={styles.item}>
+        <Text style={[styles.item, wide && styles.deskText]}>
           {call.genre_ids.length ? t("submit.genresLine", { list: genreNames }) : t("submit.anyGenre")}
         </Text>
-        <Text style={styles.item}>
+        <Text style={[styles.item, wide && styles.deskText]}>
           {t("submit.languagesLine", {
             list: call.accepted_languages.map((code) => t(`submit.lang_${code}`)).join(", "),
           })}
         </Text>
       </View>
+    </>
+  );
 
-      <Text style={styles.body}>
-        {t(SHARING_KEYS[call.sharing_policy], {
-          publisher: call.publisher_name,
-        })}
+  return (
+    <Screen title={call.title} backLabel={t("common.back")} width={wide ? "page" : "reading"}>
+      <Text style={styles.kind}>
+        {call.publisher_name} · {t(`submit.kind_${call.publisher_kind}`)}
       </Text>
+      {wide ? (
+        <Columns
+          side={
+            <Panel>
+              {deadline}
+              {send}
+              {sharing}
+            </Panel>
+          }
+        >
+          {description}
+          {lists}
+        </Columns>
+      ) : (
+        <>
+          {deadline}
+          {description}
+          {send}
+          {lists}
+          {sharing}
+        </>
+      )}
     </Screen>
   );
 }
@@ -150,6 +182,8 @@ const styles = StyleSheet.create({
     lineHeight: 23,
     color: colors.ink,
   },
+  deskText: { fontSize: 14, lineHeight: 21 },
+  deskSection: { fontSize: 17, lineHeight: 24 },
   gone: {
     flex: 1,
     justifyContent: "center",

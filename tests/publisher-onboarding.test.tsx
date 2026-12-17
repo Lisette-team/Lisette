@@ -5,6 +5,8 @@ import { createFakeSupabase, type FakeSupabase } from "./helpers/fake-supabase";
 
 const mockDeviceStorage = new Map<string, string>();
 let mockSupabase: FakeSupabase;
+let mockWide = false;
+jest.mock("@/ui/layout", () => ({ useWide: () => mockWide, wideBreakpoint: 960 }));
 
 jest.mock("@/lib/storage", () => ({
   getItem: async (key: string) => mockDeviceStorage.get(key) ?? null,
@@ -53,6 +55,7 @@ beforeEach(() => {
   publisher.listAssociations.mockReset().mockResolvedValue([]);
   publisher.updatePublisher.mockReset().mockResolvedValue(undefined);
   admin.publisherRequests.mockReset().mockResolvedValue(null);
+  mockWide = false;
   mockDeviceStorage.clear();
   mockDeviceStorage.set("lisette.locale", "en");
   mockSupabase = createFakeSupabase();
@@ -325,6 +328,33 @@ describe("admin_publisher_requests", () => {
     await fireEvent.press(screen.getByRole("button", { name: "Decline request" }));
 
     await waitFor(() => expect(admin.rejectPublisher).toHaveBeenCalledWith("p-1"));
+  });
+
+  test("a wide screen shows the chosen request beside the queue", async () => {
+    mockWide = true;
+    onWeb();
+    signInPerson();
+    admin.publisherRequests.mockResolvedValue([request]);
+    const app = await start("/admin/publisher-requests");
+
+    expect(await screen.findByText("Choose a request from the list.")).toBeOnTheScreen();
+    expect(screen.queryByText("office@editura.test")).toBeNull();
+    await fireEvent.press(screen.getByRole("button", { name: new RegExp(request.name) }));
+
+    expect(await screen.findByText("office@editura.test")).toBeOnTheScreen();
+    expect(screen.getByRole("button", { name: "Approve" })).toBeOnTheScreen();
+    expect(app.getSearchParams()).toMatchObject({ id: "p-1" });
+  });
+
+  test("an id that names no request leaves the detail empty", async () => {
+    mockWide = true;
+    onWeb();
+    signInPerson();
+    admin.publisherRequests.mockResolvedValue([request]);
+    await start("/admin/publisher-requests?id=gone");
+
+    expect(await screen.findByText("Choose a request from the list.")).toBeOnTheScreen();
+    expect(screen.getByRole("button", { name: new RegExp(request.name) })).toBeOnTheScreen();
   });
 
   test("someone who is not an admin is sent home", async () => {

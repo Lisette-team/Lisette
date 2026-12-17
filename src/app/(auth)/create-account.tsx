@@ -6,6 +6,7 @@ import { StyleSheet, Text, View } from "react-native";
 import { useSessionContext, type AuthErrorKey } from "@/features/account/session";
 import type { PublisherKind } from "@/features/submissions/catalogue-api";
 import { Button } from "@/ui/button";
+import { useWide } from "@/ui/layout";
 import { Checkbox } from "@/ui/checkbox";
 import { ErrorText, Screen } from "@/ui/screen";
 import { TextField } from "@/ui/text-field";
@@ -17,6 +18,7 @@ const PUBLISHER_KINDS: PublisherKind[] = ["publishing_house", "literary_magazine
 export default function CreateAccount() {
   const { t } = useTranslation();
   const { signUp } = useSessionContext();
+  const wide = useWide();
   const [publisher, setPublisher] = useState(false);
   const [publisherKind, setPublisherKind] = useState<PublisherKind | null>(null);
   const [name, setName] = useState("");
@@ -52,7 +54,7 @@ export default function CreateAccount() {
         </>
       }
     >
-      <Text style={styles.tagline}>{t("brand.tagline")}</Text>
+      {wide ? null : <Text style={styles.tagline}>{t("brand.tagline")}</Text>}
       {publisher ? (
         <>
           <Text style={styles.note}>{t("roles.publisherManual")}</Text>

@@ -17,8 +17,10 @@ import { ExcerptTeaser, FeedCard } from "@/features/community/post-card";
 import { formatDate } from "@/i18n/format";
 import { Avatar } from "@/ui/avatar";
 import { Button } from "@/ui/button";
+import { Columns } from "@/ui/columns";
 import { Dialog } from "@/ui/dialog";
 import { Icon } from "@/ui/icon";
+import { useWide } from "@/ui/layout";
 import { ListRow } from "@/ui/list-row";
 import { PageSection } from "@/ui/page-section";
 import { ErrorText, Screen } from "@/ui/screen";
@@ -63,6 +65,7 @@ export function ProfileView({
   own?: boolean;
 }) {
   const { t } = useTranslation();
+  const wide = useWide();
   const session = useSession();
   const userId = session?.userId ?? "";
   const viewerKind = session?.kind;
@@ -174,9 +177,9 @@ export function ProfileView({
 
   const header = (
     <View style={styles.header}>
-      <Avatar id={profile.id} uri={avatarUri} size={72} />
+      <Avatar id={profile.id} uri={avatarUri} size={wide ? 96 : 72} />
       <View style={styles.headerText}>
-        <Text accessibilityRole="header" style={styles.name}>{profile.name}</Text>
+        <Text accessibilityRole="header" style={[styles.name, wide && styles.deskName]}>{profile.name}</Text>
         {kindLabel && !profile.unavailable ? <Text style={styles.muted}>{kindLabel}</Text> : null}
       </View>
     </View>
@@ -200,52 +203,69 @@ export function ProfileView({
 
   const bio = profile.kind === "publisher" ? profile.publisher?.intro : profile.bio;
 
-  return (
-    <Screen title={title} backLabel={backLabel}>
-      {header}
-      {bio ? <Text style={styles.bio}>{bio}</Text> : null}
-      {profile.kind === "person" && profile.links?.length ? (
-        <View>
-          {profile.links.map((link) => (
-            <ExternalLink key={link.url} label={t(`profile.link_${link.kind}`)} url={link.url} />
-          ))}
-        </View>
-      ) : null}
-      {profile.kind === "publisher" && profile.publisher?.website ? (
-        <ExternalLink label={t("profile.link_website")} url={profile.publisher.website} />
-      ) : null}
+  const links = [
+    ...(profile.kind === "person" ? profile.links ?? [] : []),
+    ...(profile.kind === "publisher" && profile.publisher?.website ? [{ kind: "website" as const, url: profile.publisher.website }] : []),
+  ];
+  const linkList = links.length ? (
+    <View style={wide && styles.deskLinks}>
+      {links.map((link) => (
+        <ExternalLink key={link.url} label={t(`profile.link_${link.kind}`)} url={link.url} />
+      ))}
+    </View>
+  ) : null;
 
+  // A writer sending to a publication, and why not when they cannot.
+  const publication = profile.kind === "publisher" && !profile.isMe ? profile : null;
+  const calls = publication?.openCalls ?? [];
+  const canSend = session?.kind === "person" && session.authorEnabled;
+  const sendReason = !publication ? null : !canSend ? t("profile.writerOnly") : calls.length === 0 ? t("profile.noCalls") : null;
+  const submit = publication ? (
+    <Button
+      label={t("profile.submitManuscript")}
+      size={wide ? "compact" : "default"}
+      disabled={sendReason !== null}
+      onPress={() => router.push(`/open-call/${calls[0].id}`)}
+    />
+  ) : null;
+
+  // Small and side by side, so the page leads with the profile, not with buttons.
+  const buttons = (
+    <View style={styles.row}>
       {profile.isMe ? (
-        <View style={styles.actions}>
-          {/* Small and side by side, so the page leads with the profile, not with buttons. */}
-          <View style={styles.row}>
-            {profile.kind === "person" ? (
-              <Button label={t("profile.editProfile")} variant="secondary" size="compact" onPress={() => router.push("/profile-edit")} />
-            ) : null}
-            {ownActions}
-          </View>
-          <View style={styles.notice}>
-            <Icon name="lock" color={colors.inkMuted} size={16} />
-            <Text style={styles.noticeText}>{t("profile.privacyNote")}</Text>
-          </View>
-        </View>
+        <>
+          {profile.kind === "person" ? (
+            <Button label={t("profile.editProfile")} variant="secondary" size="compact" onPress={() => router.push("/profile-edit")} />
+          ) : null}
+          {ownActions}
+        </>
       ) : (
-        <View style={styles.actions}>
-          <View style={styles.row}>
-            <Button
-              // Following reads as a state with a tick; pressing it again stops following.
-              label={profile.following ? `✓ ${t("common.following")}` : t("common.follow")}
-              // On a publication, submitting a manuscript is the primary action.
-              variant={profile.following || profile.kind === "publisher" ? "secondary" : "primary"}
-              size="compact"
-              busy={busy}
-              onPress={() => void run(() => setFollow(profile.id, !profile.following))}
-            />
-            <Button label={t("profile.block")} variant="link" size="compact" onPress={() => setConfirmBlock(true)} />
-          </View>
-        </View>
+        <>
+          <Button
+            // Following reads as a state with a tick; pressing it again stops following.
+            label={profile.following ? `✓ ${t("common.following")}` : t("common.follow")}
+            // On a publication, submitting a manuscript is the primary action.
+            variant={profile.following || profile.kind === "publisher" ? "secondary" : "primary"}
+            size="compact"
+            busy={busy}
+            onPress={() => void run(() => setFollow(profile.id, !profile.following))}
+          />
+          <Button label={t("profile.block")} variant="link" size="compact" onPress={() => setConfirmBlock(true)} />
+          {wide ? submit : null}
+        </>
       )}
+    </View>
+  );
 
+  const privacy = profile.isMe ? (
+    <View style={styles.notice}>
+      <Icon name="lock" color={colors.inkMuted} size={16} />
+      <Text style={styles.noticeText}>{t("profile.privacyNote")}</Text>
+    </View>
+  ) : null;
+
+  const pending = (
+    <>
       {requests.length ? (
         <PageSection title={t("profile.requestsTitle")}>
           {requests.map((request) => (
@@ -266,7 +286,7 @@ export function ProfileView({
         <View style={styles.request}>
           {association === "none" ? (
             <>
-              <Button label={t("profile.propose")} variant="secondary" busy={busy} onPress={() => void run(() => proposeAssociation(profile.id))} />
+              <Button label={t("profile.propose")} variant="secondary" size={wide ? "compact" : "default"} busy={busy} onPress={() => void run(() => proposeAssociation(profile.id))} />
               <Text style={styles.muted}>{t("profile.proposeHint")}</Text>
             </>
           ) : (
@@ -274,18 +294,60 @@ export function ProfileView({
           )}
         </View>
       ) : null}
+    </>
+  );
 
-      {profile.kind === "publisher" ? (
-        <PublisherSections profile={profile} canSend={session?.kind === "person" && session.authorEnabled} />
+  const sections = (part?: Part) =>
+    profile.kind === "publisher" ? (
+      <PublisherSections profile={profile} part={part} />
+    ) : (
+      <PersonSections profile={profile} cards={cards} part={part} />
+    );
+
+  const postList = (
+    <PageSection title={t("profile.posts")} hint={posts.length ? undefined : t("profile.noPosts")}>
+      {posts.length ? cards(posts) : null}
+      {hasMore ? <Button label={t("community.loadMore")} variant="link" onPress={loadMore} /> : null}
+    </PageSection>
+  );
+
+  return (
+    // Laptops open one's own profile from the sidebar, so there is nowhere to go back to.
+    <Screen title={title} backLabel={wide && own ? undefined : backLabel} width={wide ? "page" : "reading"} action={wide ? buttons : undefined}>
+      {wide ? (
+        <>
+          <View style={styles.identity}>
+            {header}
+            {bio ? <Text style={[styles.bio, styles.deskBio]}>{bio}</Text> : null}
+            {linkList}
+            {sendReason ? <Text style={styles.muted}>{sendReason}</Text> : null}
+          </View>
+          <Columns side={<>{sections("side")}{privacy}</>}>
+            {pending}
+            {sections("main")}
+            {postList}
+          </Columns>
+        </>
       ) : (
-        <PersonSections profile={profile} cards={cards} />
+        <>
+          {header}
+          {bio ? <Text style={styles.bio}>{bio}</Text> : null}
+          {linkList}
+          <View style={styles.actions}>
+            {buttons}
+            {privacy}
+          </View>
+          {pending}
+          {publication ? (
+            <View style={styles.actions}>
+              {submit}
+              {sendReason ? <Text style={styles.muted}>{sendReason}</Text> : null}
+            </View>
+          ) : null}
+          {sections()}
+          {postList}
+        </>
       )}
-
-      <PageSection title={t("profile.posts")} hint={posts.length ? undefined : t("profile.noPosts")}>
-        {posts.length ? cards(posts) : null}
-        {hasMore ? <Button label={t("community.loadMore")} variant="link" onPress={loadMore} /> : null}
-      </PageSection>
-
       {error ? <ErrorText>{error}</ErrorText> : null}
       <Dialog
         visible={confirmBlock}
@@ -303,18 +365,23 @@ export function ProfileView({
   );
 }
 
-function PersonSections({ profile, cards }: { profile: PersonProfile; cards: (list: PostCard[]) => ReactNode }) {
+// On laptops the writing goes in the main column and the facts about the account beside it.
+type Part = "main" | "side";
+
+function PersonSections({ profile, cards, part }: { profile: PersonProfile; cards: (list: PostCard[]) => ReactNode; part?: Part }) {
   const { t } = useTranslation();
   const portfolio = profile.portfolio ?? [];
   const showPortfolio = profile.isAuthor && (portfolio.length > 0 || profile.isMe);
+  const main = part !== "side";
+  const side = part !== "main";
   return (
     <>
-      {profile.workInProgress?.length ? (
+      {main && profile.workInProgress?.length ? (
         <PageSection title={t("profile.workInProgress")}>
           {profile.workInProgress.map((group) => <Group key={group.workId} group={group} />)}
         </PageSection>
       ) : null}
-      {showPortfolio ? (
+      {side && showPortfolio ? (
         <PageSection
           title={t("profile.recentlyPublished")}
           action={
@@ -326,27 +393,27 @@ function PersonSections({ profile, cards }: { profile: PersonProfile; cards: (li
           {portfolio.slice(0, RECENT).map((entry) => <EntryRow key={entry.id} entry={entry} own={profile.isMe} />)}
         </PageSection>
       ) : null}
-      {profile.inspirations?.length ? (
+      {side && profile.inspirations?.length ? (
         <PageSection title={t("profile.inspirations")}>
           {profile.inspirations.map((book) => <BookRow key={book.id} book={book} />)}
         </PageSection>
       ) : null}
-      {profile.excerptGroups?.length ? (
+      {main && profile.excerptGroups?.length ? (
         <PageSection title={t("profile.excerpts")}>
           {profile.excerptGroups.map((group) => <Group key={group.workId} group={group} />)}
         </PageSection>
       ) : null}
-      {portfolio.length > RECENT ? (
+      {side && portfolio.length > RECENT ? (
         <PageSection title={t("profile.portfolio")}>
           {portfolio.slice(RECENT).map((entry) => <EntryRow key={entry.id} entry={entry} own={profile.isMe} />)}
         </PageSection>
       ) : null}
-      {profile.library?.length ? (
+      {side && profile.library?.length ? (
         <PageSection title={t("profile.fromLibrary")}>
           {profile.library.map((book) => <BookRow key={book.id} book={book} />)}
         </PageSection>
       ) : null}
-      {profile.publications?.length ? (
+      {side && profile.publications?.length ? (
         <PageSection title={t("profile.publications")}>
           {profile.publications.map((p) => (
             <ListRow key={p.id} title={p.name} onPress={() => router.push(`/account/${p.id}`)} />
@@ -357,23 +424,14 @@ function PersonSections({ profile, cards }: { profile: PersonProfile; cards: (li
   );
 }
 
-function PublisherSections({ profile, canSend }: { profile: PublisherProfile; canSend: boolean }) {
+function PublisherSections({ profile, part }: { profile: PublisherProfile; part?: Part }) {
   const { t, i18n } = useTranslation();
   const calls = profile.openCalls ?? [];
-  const reason = !canSend ? t("profile.writerOnly") : calls.length === 0 ? t("profile.noCalls") : null;
+  const main = part !== "side";
+  const side = part !== "main";
   return (
     <>
-      {profile.isMe ? null : (
-        <View style={styles.actions}>
-          <Button
-            label={t("profile.submitManuscript")}
-            disabled={reason !== null}
-            onPress={() => router.push(`/open-call/${calls[0].id}`)}
-          />
-          {reason ? <Text style={styles.muted}>{reason}</Text> : null}
-        </View>
-      )}
-      {calls.length ? (
+      {main && calls.length ? (
         <PageSection title={t("profile.openCalls")}>
           {calls.map((call) => (
             <ListRow
@@ -385,14 +443,14 @@ function PublisherSections({ profile, canSend }: { profile: PublisherProfile; ca
           ))}
         </PageSection>
       ) : null}
-      {profile.authors?.length ? (
+      {side && profile.authors?.length ? (
         <PageSection title={t("profile.authors")}>
           {profile.authors.map((a) => (
             <ListRow key={a.id} title={a.name} onPress={() => router.push(`/account/${a.id}`)} />
           ))}
         </PageSection>
       ) : null}
-      {profile.books?.length ? (
+      {main && profile.books?.length ? (
         <PageSection title={t("profile.books")}>
           {profile.books.map((book) => <BookRow key={book.id} book={book} />)}
         </PageSection>
@@ -437,6 +495,10 @@ function ExternalLink({ label, url }: { label: string; url: string }) {
 }
 
 const styles = StyleSheet.create({
+  identity: { gap: space.sm, paddingBottom: space.lg },
+  deskName: { fontSize: 32, lineHeight: 40 },
+  deskBio: { maxWidth: 720 },
+  deskLinks: { flexDirection: "row", flexWrap: "wrap", columnGap: space.lg },
   header: { flexDirection: "row", alignItems: "center", gap: space.md },
   headerText: { flex: 1, gap: 2 },
   name: { fontFamily: fonts.heading, fontSize: 26, lineHeight: 32, color: colors.ink },
@@ -452,5 +514,5 @@ const styles = StyleSheet.create({
   request: { gap: space.sm, paddingVertical: space.sm },
   link: { minHeight: 48, flexDirection: "row", alignItems: "center", gap: space.sm },
   linkLabel: { fontFamily: fonts.uiMedium, fontSize: 15, color: colors.burgundy },
-  linkUrl: { flex: 1, fontFamily: fonts.ui, fontSize: 14, color: colors.inkMuted },
+  linkUrl: { flexShrink: 1, fontFamily: fonts.ui, fontSize: 14, color: colors.inkMuted },
 });

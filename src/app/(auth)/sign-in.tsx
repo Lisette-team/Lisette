@@ -5,6 +5,7 @@ import { StyleSheet, Text } from "react-native";
 
 import { useSessionContext, type AuthErrorKey } from "@/features/account/session";
 import { Button } from "@/ui/button";
+import { useWide } from "@/ui/layout";
 import { ErrorText, Screen } from "@/ui/screen";
 import { TextField } from "@/ui/text-field";
 import { colors, fonts } from "@/ui/theme";
@@ -12,6 +13,7 @@ import { colors, fonts } from "@/ui/theme";
 export default function SignIn() {
   const { t } = useTranslation();
   const { signIn } = useSessionContext();
+  const wide = useWide();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<AuthErrorKey | null>(null);
@@ -36,7 +38,7 @@ export default function SignIn() {
         </>
       }
     >
-      <Text style={styles.tagline}>{t("brand.tagline")}</Text>
+      {wide ? null : <Text style={styles.tagline}>{t("brand.tagline")}</Text>}
       <TextField
         label={t("auth.email")}
         value={email}

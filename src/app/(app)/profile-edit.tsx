@@ -20,6 +20,8 @@ import {
 } from "@/features/profiles/api";
 import { Avatar } from "@/ui/avatar";
 import { Button } from "@/ui/button";
+import { FieldRow } from "@/ui/columns";
+import { useWide } from "@/ui/layout";
 import { PageSection } from "@/ui/page-section";
 import { ErrorText, Screen } from "@/ui/screen";
 import { TextField } from "@/ui/text-field";
@@ -33,6 +35,7 @@ type Project = { id: string; title: string; visible: boolean };
 export default function ProfileEdit() {
   const { t } = useTranslation();
   const session = useSession();
+  const wide = useWide();
   const userId = session?.userId ?? "";
   const [loaded, setLoaded] = useState(false);
   const [displayName, setDisplayName] = useState("");
@@ -106,11 +109,12 @@ export default function ProfileEdit() {
 
   return (
     <Screen
+      width="form"
       title={t("profile.editTitle")}
       backLabel={t("profile.backToProfile")}
-      footer={<Button label={t("common.save")} busy={busy} disabled={!loaded} onPress={save} />}
+      footer={<Button label={t("common.save")} size={wide ? "compact" : "default"} busy={busy} disabled={!loaded} onPress={save} />}
     >
-      <PageSection title={t("profile.aboutYou")}>
+      <PageSection side title={t("profile.aboutYou")}>
         <View style={styles.photo}>
           <Avatar id={userId} uri={avatarPath ? imageUrl(avatarPath) : null} size={80} />
           <View style={styles.photoActions}>
@@ -120,12 +124,16 @@ export default function ProfileEdit() {
           </View>
         </View>
         <View style={styles.group}>
-          <TextField label={t("profile.displayName")} value={displayName} onChangeText={setDisplayName} maxLength={MAX_NAME} />
-          <TextField label={t("profile.penName")} hint={t("profile.penNameHint")} value={penName} onChangeText={setPenName} maxLength={MAX_NAME} />
+          <FieldRow>
+            {[
+              <TextField key="name" label={t("profile.displayName")} value={displayName} onChangeText={setDisplayName} maxLength={MAX_NAME} />,
+              <TextField key="pen" label={t("profile.penName")} hint={t("profile.penNameHint")} value={penName} onChangeText={setPenName} maxLength={MAX_NAME} />,
+            ]}
+          </FieldRow>
           <TextField label={t("profile.bio")} hint={t("profile.bioHint")} value={bio} onChangeText={setBio} maxLength={MAX_BIO} multiline />
         </View>
       </PageSection>
-      <PageSection title={t("profile.links")}>
+      <PageSection side title={t("profile.links")}>
         <View style={styles.group}>
           {LINK_KINDS.map((kind) => (
             <TextField
@@ -140,7 +148,7 @@ export default function ProfileEdit() {
         </View>
       </PageSection>
       {session?.authorEnabled ? (
-        <PageSection title={t("profile.projects")} hint={projects.length === 0 ? t("profile.noProjects") : t("profile.projectsHint")}>
+        <PageSection side title={t("profile.projects")} hint={projects.length === 0 ? t("profile.noProjects") : t("profile.projectsHint")}>
           {projects.map((project) => (
             <View key={project.id} style={styles.project}>
               <Text style={styles.projectTitle}>{project.title}</Text>
@@ -159,10 +167,10 @@ export default function ProfileEdit() {
 }
 
 const styles = StyleSheet.create({
-  group: { gap: space.md },
+  group: { gap: space.md, alignSelf: "stretch" },
   photo: { flexDirection: "row", alignItems: "center", gap: space.md },
   photoActions: { flex: 1, alignItems: "flex-start", gap: space.xs },
   label: { fontFamily: fonts.uiMedium, fontSize: 15, color: colors.ink },
-  project: { minHeight: 56, flexDirection: "row", alignItems: "center", gap: space.md, borderBottomWidth: 1, borderBottomColor: colors.hairline },
+  project: { alignSelf: "stretch", minHeight: 56, flexDirection: "row", alignItems: "center", gap: space.md, borderBottomWidth: 1, borderBottomColor: colors.hairline },
   projectTitle: { flex: 1, fontFamily: fonts.headingItalic, fontSize: 17, color: colors.ink },
 });

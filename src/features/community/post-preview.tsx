@@ -9,6 +9,7 @@ import { PageShareCover } from "@/features/sharing/share-reader";
 import { Avatar } from "@/ui/avatar";
 import { Button } from "@/ui/button";
 import { Icon } from "@/ui/icon";
+import { useWide } from "@/ui/layout";
 import { TopBar } from "@/ui/screen";
 import { colors, fonts, radius, space } from "@/ui/theme";
 
@@ -48,11 +49,12 @@ export function PostPreview({ userId, body, imageUri, note, reading = false, tit
 // preview eye and the publish button on the right.
 export function PublishBar({ left, previewDisabled, onPreview, label, busy, disabled, onPublish }: { left?: ReactNode; previewDisabled?: boolean; onPreview(): void; label: string; busy?: boolean; disabled?: boolean; onPublish(): void }) {
   const { t } = useTranslation();
+  const wide = useWide();
   return (
     <View style={styles.bar}>
       {left ?? <View />}
       <View style={styles.send}>
-        <Pressable accessibilityRole="button" accessibilityLabel={t("sharing.preview")} disabled={previewDisabled} onPress={onPreview} style={({ pressed }) => [styles.eye, previewDisabled && styles.eyeDisabled, pressed && styles.eyePressed]}>
+        <Pressable accessibilityRole="button" accessibilityLabel={t("sharing.preview")} disabled={previewDisabled} onPress={onPreview} style={({ pressed }) => [styles.eye, wide && styles.deskEye, previewDisabled && styles.eyeDisabled, pressed && styles.eyePressed]}>
           <Icon name="eye" color={colors.burgundy} size={20} />
         </Pressable>
         <Button size="compact" style={styles.publish} label={label} busy={busy} disabled={disabled} onPress={onPublish} />
@@ -85,6 +87,7 @@ const styles = StyleSheet.create({
   bar: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: space.sm },
   send: { flexDirection: "row", alignItems: "center", gap: space.sm },
   eye: { width: 44, height: 44, borderRadius: radius.pill, borderWidth: 1.5, borderColor: colors.burgundy, alignItems: "center", justifyContent: "center" },
+  deskEye: { width: 34, height: 34, borderRadius: 8, borderWidth: 1 },
   eyeDisabled: { opacity: 0.4 },
   eyePressed: { backgroundColor: colors.primarySoft },
   publish: { minWidth: 112 },
