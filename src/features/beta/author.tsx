@@ -1,8 +1,9 @@
-import { useFocusEffect } from "expo-router";
+import { router, useFocusEffect } from "expo-router";
 import { useCallback, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
 
+import { sharesWithReadings } from "@/features/patterns/api";
 import { Button } from "@/ui/button";
 import { Checkbox } from "@/ui/checkbox";
 import { Dialog } from "@/ui/dialog";
@@ -32,11 +33,14 @@ export function BetaReaders({ workId, title: workTitle }: { workId: string; titl
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [revoking, setRevoking] = useState<{ shareId: string; readerId: string | null } | null>(null);
+  // Shares with at least one recorded reading: only those link to their reading patterns (S-57).
+  const [read, setRead] = useState<string[]>([]);
 
   const load = useCallback(async () => {
     try {
       const data = await betaWorkspace(workId);
       setWorkspace(data);
+      setRead(await sharesWithReadings(workId).catch(() => []));
       setVersionId((current) => current ?? data.versions[0]?.id ?? null);
       setError(null);
     } catch {
@@ -169,7 +173,7 @@ export function BetaReaders({ workId, title: workTitle }: { workId: string; titl
           </PageSection>
 
           {workspace.shares.length ? (
-            <PageSection title={t("beta.shares")}>
+            <PageSection framed title={t("beta.shares")}>
               {workspace.shares.map((s) => {
                 const open = s.readers.filter((r) => r.status !== "revoked");
                 return (
@@ -193,6 +197,17 @@ export function BetaReaders({ workId, title: workTitle }: { workId: string; titl
                         ) : null}
                       </View>
                     ))}
+                    {read.includes(s.id) ? (
+                      <Pressable
+                        accessibilityRole="button"
+                        accessibilityLabel={t("beta.patternsFor", { pages: formatPageRanges(s.pageRanges) })}
+                        hitSlop={8}
+                        onPress={() => router.push(`/patterns/${s.id}`)}
+                        style={({ pressed }) => [styles.patterns, pressed && { opacity: 0.8 }]}
+                      >
+                        <Text style={styles.patternsLabel}>{t("patterns.title")}</Text>
+                      </Pressable>
+                    ) : null}
                     {open.length > 1 ? <Button label={t("beta.revokeAll")} variant="secondary" size="compact" onPress={() => setRevoking({ shareId: s.id, readerId: null })} /> : null}
                   </View>
                 );
@@ -226,12 +241,14 @@ const styles = StyleSheet.create({
   noticeText: { fontFamily: fonts.ui, fontSize: 14, lineHeight: 20, color: colors.ink },
   noticeName: { fontFamily: fonts.uiSemiBold, fontSize: 14, color: colors.ink },
   // Shares are set apart by space, not lines, as the list rows elsewhere; no rule trails the last one.
-  card: { gap: space.xs, paddingVertical: space.md },
+  card: { gap: space.xs, padding: space.md, borderWidth: 1, borderColor: colors.gold, borderRadius: radius.card, backgroundColor: colors.surface },
+  patterns: { minHeight: 48, marginTop: space.sm, alignItems: "center", justifyContent: "center", borderRadius: radius.pill, backgroundColor: colors.burgundy },
+  patternsLabel: { fontFamily: fonts.uiSemiBold, fontSize: 15, color: colors.onBurgundy },
   pages: { fontFamily: fonts.heading, fontSize: 18, color: colors.ink },
   state: { fontFamily: fonts.uiSemiBold, fontSize: 14, color: colors.burgundy },
   readerRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: space.md, minHeight: 48 },
   readerText: { flex: 1, fontFamily: fonts.ui, fontSize: 15, color: colors.ink },
   readerGone: { color: colors.inkMuted },
-  linkTarget: { minHeight: 44, minWidth: 44, justifyContent: "center", alignItems: "flex-end" },
+  linkTarget: { minHeight: 44, minWidth: 44, justifyContent: "center", alignItems: "flex-start" },
   link: { fontFamily: fonts.uiSemiBold, fontSize: 14, color: colors.burgundy },
 });

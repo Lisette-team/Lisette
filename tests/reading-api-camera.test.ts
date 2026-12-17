@@ -17,7 +17,7 @@ jest.mock("@/lib/supabase", () => ({
   },
 }));
 
-const payload = { pages: [], stopSegment: null } as unknown as Parameters<typeof recordSession>[2];
+const payload = { pages: [], stopSegment: null } as unknown as Parameters<typeof recordSession>[1];
 
 describe("reading api camera", () => {
   beforeEach(() => {
@@ -32,9 +32,9 @@ describe("reading api camera", () => {
   });
 
   it("sends used_camera true when the camera was used, false otherwise", async () => {
-    await recordSession("e", "v", payload, true);
-    expect(mockRpc.mock.calls[0][1]).toMatchObject({ used_camera: true });
-    await recordSession("e", "v", payload);
+    await recordSession("s", payload, true);
+    expect(mockRpc).toHaveBeenCalledWith("record_reading_session", expect.objectContaining({ share_id: "s", used_camera: true }));
+    await recordSession("s", payload);
     expect(mockRpc.mock.calls[1][1]).toMatchObject({ used_camera: false });
   });
 

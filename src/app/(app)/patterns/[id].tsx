@@ -3,8 +3,8 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 
-import { getPost } from "@/features/community/api";
-import { getPatterns, sharePatterns, type ContextFilter, type ExcerptPatterns, type Proportions } from "@/features/patterns/api";
+import { formatPageRanges } from "@/features/beta/pages";
+import { getPatterns, sharePatterns, type ContextFilter, type SharePatterns, type Proportions } from "@/features/patterns/api";
 import { barWidth, LAYERS, shadeColor, stepLabelKey, type Layer } from "@/features/patterns/heatmap";
 import { PatternParagraph, ReplayView } from "@/features/patterns/replay-view";
 import { countWords, textSegments } from "@/features/patterns/segments";
@@ -24,14 +24,13 @@ const LAYER_HINT: Record<Layer, string> = {
 
 const percent = (value: number) => `${Math.round(value * 100)}%`;
 
-// S-57: the aggregated reading patterns of one public excerpt, for its author or a publication the author
-// shared them with. The excerpt text with a single-hue shading and text labels, coarse reading context,
+// S-57: the aggregated reading patterns of the pages one beta share gave its readers, for the author or a
+// publication the author shared them with (route id = the beta share). The excerpt text with a single-hue shading and text labels, coarse reading context,
 // and (author only) the current shares. No readers, scores or comparisons.
 export default function ReadingPatterns() {
   const { t } = useTranslation();
   const { id } = useLocalSearchParams<{ id: string }>();
-  const [patterns, setPatterns] = useState<ExcerptPatterns | null | undefined>(undefined);
-  const [workTitle, setWorkTitle] = useState<string | null>(null);
+  const [patterns, setPatterns] = useState<SharePatterns | null | undefined>(undefined);
   const [picking, setPicking] = useState(false);
   const [layer, setLayer] = useState<Layer>("linger");
   const [filter, setFilter] = useState<ContextFilter>("all");
@@ -40,11 +39,9 @@ export default function ReadingPatterns() {
 
   useEffect(() => {
     let active = true;
-    Promise.all([getPatterns(id, filter), getPost(id).catch(() => null)])
-      .then(([loaded, post]) => {
-        if (!active) return;
-        setPatterns(loaded);
-        setWorkTitle(post?.workTitle ?? null);
+    getPatterns(id, filter)
+      .then((loaded) => {
+        if (active) setPatterns(loaded);
       })
       .catch((e: { code?: string }) => {
         if (!active) return;
@@ -67,7 +64,7 @@ export default function ReadingPatterns() {
     }
   }
 
-  const title = workTitle ?? t("patterns.title");
+  const title = patterns?.title ?? t("patterns.title");
   if (patterns === undefined) {
     return (
       <Screen title={title} backLabel={t("common.back")}>
@@ -100,6 +97,7 @@ export default function ReadingPatterns() {
   const filters = patterns.filters ?? ["all"];
   return (
     <Screen title={title} backLabel={t("common.back")}>
+      {patterns.pageRanges.length > 0 ? <Text style={styles.muted}>{t("beta.pageList", { pages: formatPageRanges(patterns.pageRanges) })}</Text> : null}
       <Text style={styles.lead}>
         {shown ? t("patterns.basedOn", { count: patterns.readers }) : t("patterns.belowThreshold")}
       </Text>
@@ -119,7 +117,7 @@ export default function ReadingPatterns() {
       ) : null}
 
       {shown ? (
-        <PageSection title={t("patterns.legendTitle")}>
+        <PageSection framed title={t("patterns.legendTitle")}>
           <View style={styles.legend} accessibilityLabel={t("patterns.legend")}>
             {[0, 1, 2, 3, 4].map((step) => (
               <View key={step} style={styles.legendItem}>
@@ -135,7 +133,7 @@ export default function ReadingPatterns() {
         </PageSection>
       ) : null}
 
-      <PageSection title={t("patterns.textTitle")} hint={shown ? t(LAYER_HINT[layer]) : undefined}>
+      <PageSection framed title={t("patterns.textTitle")} hint={shown ? t(LAYER_HINT[layer]) : undefined}>
         {shown ? (
           <Segmented<Layer>
             options={LAYERS.map((value) => ({ value, label: t(`patterns.layer.${value}`) }))}
@@ -152,7 +150,7 @@ export default function ReadingPatterns() {
       </PageSection>
 
       {shown ? (
-        <PageSection
+        <PageSection framed
           title={t("patterns.context")}
           hint={patterns.context.motion || patterns.context.noise ? t("patterns.contextHint") : t("patterns.noContext")}
         >
@@ -166,7 +164,7 @@ export default function ReadingPatterns() {
       ) : null}
 
       {patterns.shares ? (
-        <PageSection title={t("patterns.sharedTitle")} hint={patterns.shares.length === 0 ? t("patterns.noShares") : undefined}>
+        <PageSection framed title={t("patterns.sharedTitle")} hint={patterns.shares.length === 0 ? t("patterns.noShares") : undefined}>
           {patterns.shares.map((s) => (
             <ListRow
               key={s.publisherId}

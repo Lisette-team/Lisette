@@ -690,6 +690,11 @@
     "pagesFailed": "Nu am putut deschide paginile. Încearcă din nou mai târziu."
   },
   "beta": {
+    "patternsFor": "Tipare de citire: paginile {{pages}}",
+    "closePages": "Închide paginile",
+    "tabText": "Text",
+    "tabPdf": "PDF",
+    "noText": "Paginile acestea sunt scanate, deci nu au text de afișat aici. Citește-le în tabul PDF.",
     "title": "Beta-cititori",
     "invite": "Invită un beta-cititor",
     "pages": "Paginile {{from}}–{{to}}",
@@ -797,7 +802,7 @@
     "notQuality": "Tipare de citire, nu o măsură a calității.",
     "replay": "Reluare",
     "replayPause": "Pauză",
-    "replayNote": "O reluare a felului în care cititorii au trecut prin fragment, alcătuită din toți cei care au împărtășit. Nu e un cititor real.",
+    "replayNote": "O reluare a felului în care cititorii au trecut prin aceste pagini, alcătuită din toți cei care au împărtășit. Nu e un cititor real.",
     "replayPosition": "Poziția în reluare",
     "context": "Contextul lecturii",
     "still": "Telefon nemișcat",
@@ -808,7 +813,7 @@
     "shareWithPublisher": "Arată unei edituri",
     "sharedWith": "Arătat către",
     "optInTitle": "Vrei să-ți împărtășești tiparele de citire cu autorii?",
-    "optInBody": "Dacă accepți, autorii văd unde zăbovesc cititorii în fragmentele lor, niciodată numele tău. Alege mai jos cum vrei să fii inclus. „Nu, mulțumesc” nu adună nimic și nu vei mai fi întrebat. Poți schimba oricând din Setări.",
+    "optInBody": "Dacă accepți, autorii văd unde zăbovesc cititorii în paginile trimise ție ca beta-cititor, niciodată numele tău. Alege mai jos cum vrei să fii inclus. „Nu, mulțumesc” nu adună nimic și nu vei mai fi întrebat. Poți schimba oricând din Setări.",
     "noiseSwitch": "Include nivelul de zgomot din jurul meu",
     "noiseBody": "Doar în aplicație și doar dacă permiți microfonul. Zgomotul se măsoară pe telefonul tău și se păstrează doar un nivel (liniște, puțin zgomot, zgomot). Lisette nu înregistrează, nu păstrează și nu trimite sunet. Dacă refuzi microfonul, tot împărtășești unde ai citit.",
     "threadNote": "O linie subțire aurie pe marginea paginii arată timpul de citire care se numără.",
@@ -821,7 +826,7 @@
     "levelOff": "Nu împărtășesc",
     "levelOffHint": "Nu se adună nimic despre cum citești.",
     "open": "Tipare de citire",
-    "unavailable": "Tiparele de citire ale acestui fragment nu sunt disponibile pentru tine.",
+    "unavailable": "Tiparele de citire ale acestor pagini nu sunt disponibile pentru tine.",
     "onlyNoThreshold": "Sunt mai puțin de 10 cititori, așa că apar doar tiparele celor care au ales să fie incluși și când sunt puțini.",
     "legend": "Legenda: nuanța fiecărui paragraf, pentru stratul ales",
     "motionLabel": "Telefonul",
@@ -833,7 +838,7 @@
     "shareHint": "Editura vede aceleași tipare agregate, fără nume de cititori. Poți opri oricând.",
     "noPublications": "Nu mai sunt edituri cărora să le arăți tiparele.",
     "settingsTitle": "Tipare de citire",
-    "settingsBody": "Autorii pot vedea unde zăbovesc cititorii în fragmentele lor publice, doar din tiparele celor care aleg să le împărtășească. Numele tău nu apare niciodată. Alege mai jos cum ești inclus; ce ai citit se păstrează cel mult 12 luni."
+    "settingsBody": "Autorii pot vedea unde zăbovesc cititorii în paginile trimise beta-cititorilor, doar din tiparele celor care aleg să le împărtășească. Numele tău nu apare niciodată. Alege mai jos cum ești inclus; ce ai citit se păstrează cel mult 12 luni."
   },
   "library": {
     "fewRatings": "Încă sunt prea puține note pentru statistici.",

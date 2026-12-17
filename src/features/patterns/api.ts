@@ -6,9 +6,13 @@ import type { SessionPayload } from "./tracker";
 
 export type ConsentLevel = "off" | "standard" | "no_threshold";
 
-// What the excerpt page needs to know, from reading_patterns_context() on the server.
+// Reading patterns are recorded on pages shared with beta readers (moved from public excerpts on
+// 2026-12-17). What the text tab needs to know, from beta_reading_context() on the server.
 export type ReadingContext = {
-  // The author's own public excerpt, visible to the caller and not theirs: the only kind recorded.
+  // The share's pages as text: null = not extracted yet (ensureBetaText asks the gateway), false = the PDF
+  // has no text (a scan), so only the PDF tab is offered.
+  hasText: boolean | null;
+  // An accepted beta reader of an active share with text, not its author: the only kind recorded.
   recordable: boolean;
   // null = the reader has never been asked (no row); off = asked and said no.
   consent: ConsentLevel | null;
@@ -17,18 +21,20 @@ export type ReadingContext = {
   cameraAllowed: boolean | null;
   // The author, or a publication the author shared the patterns with.
   canSeePatterns: boolean;
-  textVersionId: string | null;
+  // The pages as <p>/<h3> HTML, for whoever may read the share.
   body: string | null;
 };
 
-// Steps 0–4 per layer, relative to the same excerpt; null where nobody has read the paragraph yet.
+// Steps 0–4 per layer, relative to the same share's text; null where nobody has read the paragraph yet.
 export type SegmentPattern = { segment: number; linger: number | null; reread: number | null; stop: number | null; uncertain: boolean };
 export type Proportions<K extends string> = Partial<Record<K, number>> | null;
 export type ContextFilter = "all" | NoiseLevel | MotionContext;
 
-// The aggregate from get_excerpt_patterns(): never reader IDs, per-reader rows or raw numbers.
-export type ExcerptPatterns = {
-  textVersionId: string;
+// The aggregate from get_beta_patterns(): never reader IDs, per-reader rows or raw numbers.
+export type SharePatterns = {
+  // The work and the pages shared, to name the report.
+  title: string;
+  pageRanges: [number, number][];
   body: string;
   filter: ContextFilter;
   belowThreshold: boolean;
@@ -41,10 +47,24 @@ export type ExcerptPatterns = {
   shares: { publisherId: string; name: string; sharedAt: string }[] | null;
 };
 
-export async function getReadingContext(excerptId: string): Promise<ReadingContext> {
-  const { data, error } = await supabase.rpc("reading_patterns_context", { excerpt_id: excerptId });
+export async function getReadingContext(shareId: string): Promise<ReadingContext> {
+  const { data, error } = await supabase.rpc("beta_reading_context", { share_id: shareId });
   if (error) throw error;
   return data as ReadingContext;
+}
+
+// Shares made before text extraction get their text from the gateway on first request.
+export async function ensureBetaText(shareId: string): Promise<boolean> {
+  const { data, error } = await supabase.functions.invoke<{ hasText: boolean }>("manuscript-file", { body: { purpose: "beta_text", betaShareId: shareId } });
+  if (error) throw error;
+  return Boolean(data?.hasText);
+}
+
+// The author's shares of a work that already have a recorded reading (S-58 links their report).
+export async function sharesWithReadings(workId: string): Promise<string[]> {
+  const { data, error } = await supabase.rpc("beta_shares_with_readings", { work_id: workId });
+  if (error) throw error;
+  return (data as string[] | null) ?? [];
 }
 
 export async function getConsent(): Promise<{ level: ConsentLevel; noiseAllowed: boolean; cameraAllowed: boolean | null } | null> {
@@ -68,10 +88,9 @@ export async function setConsent(level: ConsentLevel, noise = false, deleteHisto
 }
 
 // True when the server stored the session; false when it kept nothing (no consent, or the author).
-export async function recordSession(excerptId: string, textVersionId: string, payload: SessionPayload, usedCamera = false): Promise<boolean> {
+export async function recordSession(shareId: string, payload: SessionPayload, usedCamera = false): Promise<boolean> {
   const { data, error } = await supabase.rpc("record_reading_session", {
-    excerpt_id: excerptId,
-    text_version_id: textVersionId,
+    share_id: shareId,
     pages: payload.pages,
     stop_segment: payload.stopSegment,
     used_camera: usedCamera,
@@ -80,13 +99,13 @@ export async function recordSession(excerptId: string, textVersionId: string, pa
   return Boolean(data);
 }
 
-export async function getPatterns(excerptId: string, filter: ContextFilter = "all"): Promise<ExcerptPatterns> {
-  const { data, error } = await supabase.rpc("get_excerpt_patterns", { excerpt_id: excerptId, context_filter: filter });
+export async function getPatterns(shareId: string, filter: ContextFilter = "all"): Promise<SharePatterns> {
+  const { data, error } = await supabase.rpc("get_beta_patterns", { share_id: shareId, context_filter: filter });
   if (error) throw error;
-  return data as ExcerptPatterns;
+  return data as SharePatterns;
 }
 
-export async function sharePatterns(excerptId: string, publisherId: string, shared: boolean): Promise<void> {
-  const { error } = await supabase.rpc("share_excerpt_patterns", { excerpt_id: excerptId, publisher_id: publisherId, shared });
+export async function sharePatterns(shareId: string, publisherId: string, shared: boolean): Promise<void> {
+  const { error } = await supabase.rpc("share_beta_patterns", { share_id: shareId, publisher_id: publisherId, shared });
   if (error) throw error;
 }

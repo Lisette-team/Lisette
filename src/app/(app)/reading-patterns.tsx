@@ -137,19 +137,19 @@ export default function ReadingPatternsSettings() {
         />
       ) : null}
       {level ? (
-        <PageSection title={t("patterns.consentTitle")}>
+        <PageSection framed title={t("patterns.consentTitle")}>
           <ConsentOptions levels={["off", "standard", "no_threshold"]} value={level} onChange={(next) => void save(next, noise)} />
         </PageSection>
       ) : null}
       {noiseSupported && level && level !== "off" ? (
-        <PageSection
+        <PageSection framed
           title={t("patterns.noiseSwitch")}
           hint={t("patterns.noiseBody")}
           action={<Toggle accessibilityLabel={t("patterns.noiseSwitch")} value={noise} onValueChange={(on) => void toggleNoise(on)} />}
         />
       ) : null}
       {gazeSupported && level && level !== "off" ? (
-        <PageSection
+        <PageSection framed
           title={t("gaze.cameraSwitch")}
           hint={t("gaze.cameraHint")}
           action={<Toggle accessibilityLabel={t("gaze.cameraSwitch")} value={camera} disabled={savingCamera} onValueChange={(on) => void toggleCamera(on)} />}
@@ -160,7 +160,7 @@ export default function ReadingPatternsSettings() {
       <CameraSheet visible={asking} busy={savingCamera} onChoose={(allowed) => void chooseCamera(allowed)} />
       {level && level !== "off" ? <Text style={styles.note}>{t("patterns.threadNote")}</Text> : null}
       {level === "off" ? (
-        <PageSection title={t("patterns.historyTitle")} hint={deleted ? t("patterns.historyDeleted") : t("patterns.deleteHistoryHint")}>
+        <PageSection framed title={t("patterns.historyTitle")} hint={deleted ? t("patterns.historyDeleted") : t("patterns.deleteHistoryHint")}>
           {deleted ? null : <Button label={t("patterns.deleteHistory")} variant="secondary" busy={busy} onPress={() => void deleteHistory()} />}
         </PageSection>
       ) : null}

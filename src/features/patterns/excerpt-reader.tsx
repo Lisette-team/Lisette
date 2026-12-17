@@ -28,7 +28,7 @@ import { Button } from "@/ui/button";
 import { Icon } from "@/ui/icon";
 import { colors, fonts, radius, space } from "@/ui/theme";
 
-import { getReadingContext, recordSession, setCameraConsent, setConsent, type ConsentLevel, type ReadingContext } from "./api";
+import { ensureBetaText, getReadingContext, recordSession, setCameraConsent, setConsent, type ConsentLevel, type ReadingContext } from "./api";
 import { ConsentSheet } from "./consent-sheet";
 import { paragraphHash } from "./hash";
 import { createMotionMeter } from "./motion";
@@ -38,7 +38,7 @@ import { microphoneGranted, startNoiseBuffers } from "./noise-source";
 import { estimateLines, linesFromLayout, paginate, sliceRuns, type Line, type Page } from "./pager";
 import { recordsReading } from "./platform";
 import { readingType, type ReadingType } from "./reading-type";
-import { neverBack, threadFills } from "./reader-thread";
+import { neverBack, pageTimeMs, startCursor, stepCursor, threadFills, type Drawn, type ThreadCursor } from "./reader-thread";
 import { ReaderThread } from "./reader-thread-view";
 import { textParagraphs, type Paragraph } from "./segments";
 import {
@@ -63,23 +63,11 @@ const SETTLE_MS = 1500;
 // Room under the page for the page controls.
 const CONTROLS_HEIGHT = 72;
 
-// S-53 on the post page: the excerpt as posted and a button that opens it full screen. Nothing is asked or
-// recorded here; the author also finds the reading patterns here.
+// S-53 on the post page: the excerpt as posted and a button that opens it full screen. Excerpts are read
+// plainly: reading patterns moved to beta pages on 2026-12-17.
 export function ExcerptPreview({ post }: { post: PostCard }) {
   const { t } = useTranslation();
-  const [canSeePatterns, setCanSeePatterns] = useState(false);
   const isExcerpt = post.shareKind === "excerpt";
-  useEffect(() => {
-    if (!isExcerpt) return;
-    let active = true;
-    getReadingContext(post.id)
-      .then((loaded) => active && setCanSeePatterns(loaded.canSeePatterns))
-      .catch(() => undefined);
-    return () => {
-      active = false;
-    };
-  }, [post.id, isExcerpt]);
-
   return (
     <>
       {/* The frame whole with only the text's start, as in the feed: the excerpt is read on its own screen. */}
@@ -96,58 +84,82 @@ export function ExcerptPreview({ post }: { post: PostCard }) {
         <PostContent post={post} />
       )}
       {isExcerpt ? <Button label={t("patterns.readExcerpt")} onPress={() => router.push(`/read/${post.id}`)} /> : null}
-      {canSeePatterns ? (
-        <Pressable
-          accessibilityRole="link"
-          accessibilityLabel={t("patterns.open")}
-          onPress={() => router.push(`/patterns/${post.id}`)}
-          style={({ pressed }) => [styles.link, pressed && styles.pressed]}
-        >
-          <Icon name="eye" color={colors.burgundy} size={18} />
-          <Text style={styles.linkLabel}>{t("patterns.open")}</Text>
-        </Pressable>
-      ) : null}
     </>
   );
 }
 
-// S-53 full screen (route /read/[id]): an excerpt read page by page, the page filling the screen so the
-// front camera can tell paragraphs apart. Pages turn by swipe or by the buttons. Only in the phone app, with
-// the reader's opt-in and while the excerpt is open in the foreground, the time on each paragraph, rereads,
-// the stopping point and the reading context are kept on the phone and sent as one session when the reader
-// leaves. On the web the same reader shows, with no question and no recording.
+// S-53 full screen (route /read/[id]): an excerpt read page by page. Nothing is asked or recorded.
 export function ExcerptReader({ post }: { post: PostCard }) {
+  if (post.shareKind !== "excerpt" || !post.body) {
+    return (
+      <ScrollView contentContainerStyle={styles.fallback}>
+        <PostContent post={post} />
+      </ScrollView>
+    );
+  }
+  return <PagedText body={post.body} recording={false} noise={false} camera={false} onSession={notRecorded} />;
+}
+
+const notRecorded = async () => false;
+
+// The reading context with the pages' text. A share made before text extraction is extracted once.
+async function loadBetaContext(shareId: string): Promise<ReadingContext> {
+  const loaded = await getReadingContext(shareId);
+  if (loaded.hasText !== null) return loaded;
+  await ensureBetaText(shareId);
+  return getReadingContext(shareId);
+}
+
+// S-59 text tab (route /beta-read/[shareId]/read): the pages shared with a beta reader, read page by page,
+// the page filling the screen so the front camera can tell paragraphs apart. Only in the phone app, with the
+// reader's opt-in and while the pages are open in the foreground, the time on each paragraph, rereads, the
+// stopping point and the reading context are kept on the phone and sent as one session when the reader
+// leaves. On the web the same reader shows, with no question and no recording. `onNoText` tells the screen
+// the PDF has no text, so it offers the PDF tab instead.
+export function BetaTextReader({ shareId, onNoText }: { shareId: string; onNoText?: () => void }) {
   const { t } = useTranslation();
   const [context, setContext] = useState<ReadingContext | null>(null);
-  // The context could not be read: the text still shows, plainly, with nothing recorded.
+  // The context could not be read: nothing is shown but a retry, and nothing is recorded.
   const [failed, setFailed] = useState(false);
   const [saving, setSaving] = useState(false);
-  // True only after the reading context (and so the camera consent) was read since the excerpt last came in
+  // True only after the reading context (and so the camera consent) was read since the pages last came in
   // front: a withdrawal made in settings meanwhile must stop the camera before it can run again.
   const [fresh, setFresh] = useState(false);
-  const isExcerpt = post.shareKind === "excerpt";
   const phoneApp = recordsReading();
+  const noText = useRef(onNoText);
+  useEffect(() => {
+    noText.current = onNoText;
+  }, [onNoText]);
 
-  // Read again every time the excerpt comes back in front. If that fails, the camera stays off.
+  const apply = useCallback((loaded: ReadingContext) => {
+    setContext(loaded);
+    setFailed(false);
+    setFresh(true);
+    if (loaded.hasText === false) noText.current?.();
+    // Not allowed (never answered, or withdrawn on another device): nothing of it stays on this phone.
+    if (gazeSupported && loaded.cameraAllowed !== true) void clearCalibration().catch(() => undefined);
+  }, []);
+
+  // Read again every time the pages come back in front. If that fails, the camera stays off.
   useFocusEffect(
     useCallback(() => {
-      if (!isExcerpt) return;
       let active = true;
-      getReadingContext(post.id)
-        .then((loaded) => {
-          if (!active) return;
-          setContext(loaded);
-          setFresh(true);
-          // Not allowed (never answered, or withdrawn on another device): nothing of it stays on this phone.
-          if (gazeSupported && loaded.cameraAllowed !== true) void clearCalibration().catch(() => undefined);
-        })
+      loadBetaContext(shareId)
+        .then((loaded) => active && apply(loaded))
         .catch(() => active && setFailed(true));
       return () => {
         active = false;
         setFresh(false);
       };
-    }, [post.id, isExcerpt]),
+    }, [shareId, apply]),
   );
+
+  const retry = () => {
+    setFailed(false);
+    loadBetaContext(shareId)
+      .then(apply)
+      .catch(() => setFailed(true));
+  };
 
   async function choose(level: ConsentLevel, noise: boolean) {
     setSaving(true);
@@ -179,32 +191,39 @@ export function ExcerptReader({ post }: { post: PostCard }) {
     if (saved && allowed) void resolveCalibrationFor("full").catch(() => undefined);
   }
 
-  // Until the context is in, only a loading sign: the post's own layout never flashes before the pages.
-  if (!context && !failed) {
+  if (failed && !context) {
+    return (
+      <View style={styles.fallback}>
+        <Text style={styles.note}>{t("errors.network")}</Text>
+        <Button label={t("common.retry")} variant="secondary" onPress={retry} />
+      </View>
+    );
+  }
+  // Until the context is in, only a loading sign.
+  if (!context) {
     return (
       <View style={styles.loading}>
         <ActivityIndicator accessibilityLabel={t("common.loading")} color={colors.burgundy} />
       </View>
     );
   }
-  if (!context?.body || !context.textVersionId) {
+  if (!context.body) {
     return (
-      <ScrollView contentContainerStyle={styles.fallback}>
-        <PostContent post={post} />
-      </ScrollView>
+      <View style={styles.fallback}>
+        <Text style={styles.note}>{t("beta.noText")}</Text>
+      </View>
     );
   }
 
   const recording = phoneApp && context.recordable && (context.consent === "standard" || context.consent === "no_threshold");
   return (
     <>
-      <PagedExcerpt
-        post={post}
+      <PagedText
         body={context.body}
         recording={recording}
         noise={context.noiseAllowed}
         camera={recording && gazeSupported && fresh && context.cameraAllowed === true}
-        onSession={(payload, usedCamera) => recordSession(post.id, context.textVersionId as string, payload, usedCamera)}
+        onSession={(payload, usedCamera) => recordSession(shareId, payload, usedCamera)}
       />
       <ConsentSheet
         visible={phoneApp && context.recordable && context.consent === null}
@@ -219,15 +238,13 @@ export function ExcerptReader({ post }: { post: PostCard }) {
 type Measured = Record<number, Line[]>;
 const NO_LINES: Measured = {};
 
-function PagedExcerpt({
-  post,
+function PagedText({
   body,
   recording,
   noise,
   camera,
   onSession,
 }: {
-  post: PostCard;
   body: string;
   recording: boolean;
   // The reader allowed the noise level; the microphone permission is checked again before listening.
@@ -330,13 +347,30 @@ function PagedExcerpt({
     tracker.current = updatePage(tracker.current, { ...view.page, parts });
   }, []);
   // The reading thread of the open page, drawn again from the tracker on every tick and page change.
-  const [thread, setThread] = useState<{ page: number; fills: number[]; paused: boolean } | null>(null);
+  const [thread, setThread] = useState<Drawn | null>(null);
+  // With the camera, the thread of each page read so far: what was read stays when the reader comes back.
+  const cursors = useRef(new Map<number, ThreadCursor>());
+  const cursorPage = useRef<number | null>(null);
   const refreshThread = useCallback(() => {
     const page = live.current.trackerPages[live.current.current];
-    // With the camera running, the thread follows where the eyes were; otherwise the reader's pace.
-    const gaze = live.current.gaze.running ? live.current.gaze.peekDwell() : undefined;
-    const next = tracker.current && page ? { page: page.index, ...threadFills(tracker.current, page, gaze) } : null;
-    setThread((previous) => next && neverBack(previous, next));
+    const t = tracker.current;
+    if (!t || !page) return setThread(null);
+    const fills = threadFills(t, page);
+    let cursor: ThreadCursor | undefined;
+    // With the camera, the thread sits on the paragraph the gaze rests on, forward or back. A page the camera
+    // has followed keeps its thread while the camera is off for a moment (it would otherwise show the pace).
+    const running = live.current.gaze.running;
+    if (running || cursors.current.has(page.index)) {
+      const pageMs = pageTimeMs(t, page);
+      const kept = cursors.current.get(page.index);
+      cursor = !kept ? startCursor(t, page, fills.fills, pageMs) : cursorPage.current === page.index ? kept : { ...kept, atMs: pageMs };
+      cursor = stepCursor(cursor, t, page, pageMs, running ? live.current.gaze.gazeRun() : null);
+      cursors.current.set(page.index, cursor);
+      if (running) live.current.gaze.follow(page.parts[cursor.at]?.segment ?? null);
+    }
+    cursorPage.current = page.index;
+    const next: Drawn = cursor ? { page: page.index, paused: fills.paused, fills: cursor.fills, rereads: cursor.rereads } : { page: page.index, ...fills };
+    setThread((previous) => neverBack(previous, next));
   }, []);
 
   useEffect(() => {
@@ -372,7 +406,8 @@ function PagedExcerpt({
       const signals = () => {
         const latest = motion.latest();
         orientation = latest.orientation;
-        return { foreground, orientation, noise: noiseReducer?.latest() ?? null, motion: latest.motion, face: live.current.gaze.face() };
+        // The quick calibration covers the page: that time is not reading.
+        return { foreground: foreground && !live.current.gaze.checkView, orientation, noise: noiseReducer?.latest() ?? null, motion: latest.motion, face: live.current.gaze.face() };
       };
       const startSensors = () => {
         stopMotion ??= startMotionSamples((sample) => motion.add(sample));
@@ -494,7 +529,7 @@ function PagedExcerpt({
                 testID={`segment-${part.segment}`}
               >
                 <PartText paragraph={paragraph} start={part.start} end={part.end} muted={quotedAny && !paragraph.quoted} type={type} />
-                {recording ? <ReaderThread fill={shown?.fills[i] ?? 0} paused={shown?.paused ?? false} /> : null}
+                {recording ? <ReaderThread fill={shown?.fills[i] ?? 0} reread={shown?.rereads?.[i] ?? 0} paused={shown?.paused ?? false} /> : null}
               </View>
             );
           })}
@@ -594,7 +629,8 @@ const styles = StyleSheet.create({
   heading: { fontFamily: fonts.heading },
   full: { flex: 1, alignItems: "center", paddingBottom: space.md },
   area: { flex: 1, alignSelf: "stretch", alignItems: "center", paddingTop: space.md },
-  fallback: { padding: space.lg },
+  fallback: { padding: space.lg, gap: space.md },
+  note: { fontFamily: fonts.ui, fontSize: 15, lineHeight: 22, color: colors.inkMuted },
   loading: { flex: 1, alignItems: "center", justifyContent: "center" },
   hidden: { opacity: 0 },
   framePressed: { opacity: 0.85 },

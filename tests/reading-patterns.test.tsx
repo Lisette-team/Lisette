@@ -2,7 +2,7 @@ import { router } from "expo-router";
 import { act, fireEvent, renderRouter, screen, waitFor } from "expo-router/testing-library";
 
 import type { PostCard } from "@/features/community/api";
-import type { ExcerptPatterns, ReadingContext } from "@/features/patterns/api";
+import type { ReadingContext, SharePatterns } from "@/features/patterns/api";
 
 import { createFakeSupabase, type FakeSupabase } from "./helpers/fake-supabase";
 
@@ -37,6 +37,8 @@ jest.mock("@/features/patterns/api", () => ({
   recordSession: jest.fn(),
   getPatterns: jest.fn(),
   sharePatterns: jest.fn(),
+  ensureBetaText: jest.fn(),
+  sharesWithReadings: jest.fn(async () => []),
 }));
 jest.mock("@/features/submissions/catalogue-api", () => ({
   ...jest.requireActual("@/features/submissions/catalogue-api"),
@@ -72,6 +74,8 @@ const mockGaze = {
   setBoxes: jest.fn(),
   takeDwell: jest.fn((): Record<number, number> => ({})),
   peekDwell: jest.fn((): Record<number, number> => ({})),
+  gazeRun: jest.fn((): { segment: number; ms: number } | null => null),
+  follow: jest.fn(),
   running: false,
   missingOrientation: false,
   checkFailed: false,
@@ -136,15 +140,16 @@ function context(overrides: Partial<ReadingContext> = {}): ReadingContext {
     noiseAllowed: false,
     cameraAllowed: null,
     canSeePatterns: false,
-    textVersionId: "tv1",
+    hasText: true,
     body: BODY,
     ...overrides,
   };
 }
 
-function aggregate(overrides: Partial<ExcerptPatterns> = {}): ExcerptPatterns {
+function aggregate(overrides: Partial<SharePatterns> = {}): SharePatterns {
   return {
-    textVersionId: "tv1",
+    title: "Primele pagini",
+    pageRanges: [[3, 5]],
     body: BODY,
     belowThreshold: false,
     readers: 34,
@@ -201,10 +206,10 @@ function signedIn(initialUrl: string) {
 // The first render loads the whole router; on a busy machine (Metro, Docker running) it can pass 5 s.
 jest.setTimeout(20_000);
 
-describe("S-53 excerpt reader", () => {
+describe("S-59 beta text reader", () => {
   test("first open asks once; nothing is recorded before the reader says yes", async () => {
     patterns.getReadingContext.mockResolvedValue(context({ consent: null }));
-    await signedIn("/read/ex1");
+    await signedIn("/beta-read/s1/read");
 
     expect(await screen.findByText("Share your reading patterns with authors?")).toBeOnTheScreen();
     await fireEvent.press(screen.getByRole("radio", { name: "Also when few people read" }));
@@ -218,7 +223,7 @@ describe("S-53 excerpt reader", () => {
   test("ticking the noise level asks Android for the microphone; a refusal still shares position", async () => {
     patterns.getReadingContext.mockResolvedValue(context({ consent: null }));
     mic.requestMicrophone.mockResolvedValue(false);
-    await signedIn("/read/ex1");
+    await signedIn("/beta-read/s1/read");
 
     await fireEvent.press(await screen.findByRole("checkbox", { name: "Include the noise level around me" }));
     await fireEvent.press(screen.getByRole("button", { name: "Yes, share" }));
@@ -230,7 +235,7 @@ describe("S-53 excerpt reader", () => {
   test("the noise switch is not offered where there is no microphone source", async () => {
     mockNoiseSupported = false;
     patterns.getReadingContext.mockResolvedValue(context({ consent: null }));
-    await signedIn("/read/ex1");
+    await signedIn("/beta-read/s1/read");
 
     expect(await screen.findByText("Share your reading patterns with authors?")).toBeOnTheScreen();
     expect(screen.queryByRole("checkbox", { name: "Include the noise level around me" })).toBeNull();
@@ -238,7 +243,7 @@ describe("S-53 excerpt reader", () => {
 
   test("no, thanks is saved as off so the question is not asked again", async () => {
     patterns.getReadingContext.mockResolvedValue(context({ consent: null }));
-    await signedIn("/read/ex1");
+    await signedIn("/beta-read/s1/read");
 
     await fireEvent.press(await screen.findByRole("button", { name: "No, thanks" }));
     await waitFor(() => expect(patterns.setConsent).toHaveBeenCalledWith("off", false));
@@ -247,7 +252,7 @@ describe("S-53 excerpt reader", () => {
   test("an opted-in reader on Android sends one paged session with hashes when leaving, with no noise", async () => {
     jest.useFakeTimers();
     try {
-      const app = await signedIn("/read/ex1");
+      const app = await signedIn("/beta-read/s1/read");
       expect(await screen.findByText(/First paragraph/)).toBeOnTheScreen();
       await act(async () => {
         jest.advanceTimersByTime(6000);
@@ -257,8 +262,8 @@ describe("S-53 excerpt reader", () => {
       });
 
       await waitFor(() => expect(patterns.recordSession).toHaveBeenCalledTimes(1));
-      const [excerptId, versionId, payload] = patterns.recordSession.mock.calls[0];
-      expect([excerptId, versionId]).toEqual(["ex1", "tv1"]);
+      const [shareId, payload] = patterns.recordSession.mock.calls[0];
+      expect(shareId).toBe("s1");
       expect(payload.pages[0].page).toBe(0);
       expect(payload.pages[0].noise).toBeNull();
       expect(payload.pages[0].segments[0]).toEqual(expect.objectContaining({ segment: 0, revisits: 0, hash: expect.stringMatching(/^[0-9a-f]{64}$/) }));
@@ -276,7 +281,7 @@ describe("S-53 excerpt reader", () => {
     patterns.getReadingContext.mockResolvedValue(context({ consent: null }));
     jest.useFakeTimers();
     try {
-      const app = await signedIn("/read/ex1");
+      const app = await signedIn("/beta-read/s1/read");
       expect(await screen.findByText(/First paragraph/)).toBeOnTheScreen();
       expect(screen.getByRole("button", { name: "Next page" })).toBeOnTheScreen();
       await act(async () => {
@@ -297,7 +302,7 @@ describe("S-53 excerpt reader", () => {
 
   test("while the excerpt loads the reader shows only a loading sign, never the post in another layout", async () => {
     patterns.getReadingContext.mockReturnValue(new Promise(() => undefined));
-    await signedIn("/read/ex1");
+    await signedIn("/beta-read/s1/read");
     expect(await screen.findByLabelText("Loading")).toBeOnTheScreen();
     expect(screen.queryByText(/First paragraph/)).toBeNull();
   });
@@ -305,7 +310,7 @@ describe("S-53 excerpt reader", () => {
   test("the pages stay hidden until their lines are measured, so the text never jumps, and show within 1.5 s", async () => {
     jest.useFakeTimers();
     try {
-      await signedIn("/read/ex1");
+      await signedIn("/beta-read/s1/read");
       const page = await screen.findByTestId("reader-page");
       const { StyleSheet } = jest.requireActual("react-native") as typeof import("react-native");
       const opacity = () => StyleSheet.flatten(page.parent?.props.style)?.opacity;
@@ -317,15 +322,18 @@ describe("S-53 excerpt reader", () => {
     }
   });
 
-  test("an excerpt whose reading context cannot load still shows its text", async () => {
-    patterns.getReadingContext.mockRejectedValue(new Error("offline"));
-    await signedIn("/read/ex1");
+  // The pages' text comes with the reading context, so a failed load offers to try again.
+  test("pages whose reading context cannot load offer to try again", async () => {
+    patterns.getReadingContext.mockRejectedValueOnce(new Error("offline")).mockResolvedValue(context());
+    await signedIn("/beta-read/s1/read");
+    await fireEvent.press(await screen.findByRole("button", { name: "Try again" }));
     expect(await screen.findByText(/First paragraph/)).toBeOnTheScreen();
+    expect(patterns.recordSession).not.toHaveBeenCalled();
   });
 
   test("pages turn by the buttons and the last page has no next", async () => {
     patterns.getReadingContext.mockResolvedValue(context({ recordable: false, body: LONG }));
-    await signedIn("/read/ex1");
+    await signedIn("/beta-read/s1/read");
     expect(await screen.findByText(/Paragraph 0 /)).toBeOnTheScreen();
     expect(screen.queryByText(/Paragraph 11 /)).toBeNull();
     expect(screen.getByRole("button", { name: "Previous page" })).toBeDisabled();
@@ -345,7 +353,7 @@ describe("S-53 excerpt reader", () => {
     patterns.getReadingContext.mockResolvedValue(context({ body: LONG }));
     jest.useFakeTimers();
     try {
-      const app = await signedIn("/read/ex1");
+      const app = await signedIn("/beta-read/s1/read");
       expect(await screen.findByText(/Paragraph 0 /)).toBeOnTheScreen();
       await act(async () => {
         jest.advanceTimersByTime(4000);
@@ -362,7 +370,7 @@ describe("S-53 excerpt reader", () => {
         app.unmount();
       });
       await waitFor(() => expect(patterns.recordSession).toHaveBeenCalledTimes(1));
-      const payload = patterns.recordSession.mock.calls[0][2];
+      const payload = patterns.recordSession.mock.calls[0][1];
       expect(payload.pages.length).toBeGreaterThanOrEqual(2);
       expect(payload.pages[0].segments.some((part: any) => part.revisits === 1)).toBe(true);
       expect(payload.stopSegment).not.toBeNull();
@@ -378,7 +386,7 @@ describe("S-53 excerpt reader", () => {
     });
     jest.useFakeTimers();
     try {
-      const app = await signedIn("/read/ex1");
+      const app = await signedIn("/beta-read/s1/read");
       expect(await screen.findByText(/First paragraph/)).toBeOnTheScreen();
       await act(async () => {
         jest.advanceTimersByTime(10000);
@@ -403,7 +411,7 @@ describe("S-53 excerpt reader", () => {
     });
     jest.useFakeTimers();
     try {
-      const app = await signedIn("/read/ex1");
+      const app = await signedIn("/beta-read/s1/read");
       expect(await screen.findByText(/First paragraph/)).toBeOnTheScreen();
       await act(async () => {
         jest.advanceTimersByTime(6000);
@@ -413,7 +421,7 @@ describe("S-53 excerpt reader", () => {
       });
 
       await waitFor(() => expect(patterns.recordSession).toHaveBeenCalledTimes(1));
-      expect(patterns.recordSession.mock.calls[0][2].pages[0].noise).toBe("loud");
+      expect(patterns.recordSession.mock.calls[0][1].pages[0].noise).toBe("loud");
       expect(stop).toHaveBeenCalledTimes(1);
     } finally {
       jest.useRealTimers();
@@ -425,7 +433,7 @@ describe("S-53 excerpt reader", () => {
     mic.microphoneGranted.mockResolvedValue(false);
     jest.useFakeTimers();
     try {
-      const app = await signedIn("/read/ex1");
+      const app = await signedIn("/beta-read/s1/read");
       expect(await screen.findByText(/First paragraph/)).toBeOnTheScreen();
       await act(async () => {
         jest.advanceTimersByTime(6000);
@@ -435,7 +443,7 @@ describe("S-53 excerpt reader", () => {
       });
 
       await waitFor(() => expect(patterns.recordSession).toHaveBeenCalledTimes(1));
-      expect(patterns.recordSession.mock.calls[0][2].pages[0].noise).toBeNull();
+      expect(patterns.recordSession.mock.calls[0][1].pages[0].noise).toBeNull();
       expect(mic.startNoiseBuffers).not.toHaveBeenCalled();
     } finally {
       jest.useRealTimers();
@@ -446,7 +454,7 @@ describe("S-53 excerpt reader", () => {
     patterns.getReadingContext.mockResolvedValue(context({ consent: "off" }));
     jest.useFakeTimers();
     try {
-      const app = await signedIn("/read/ex1");
+      const app = await signedIn("/beta-read/s1/read");
       expect(await screen.findByText(/First paragraph/)).toBeOnTheScreen();
       await act(async () => {
         jest.advanceTimersByTime(8000);
@@ -464,7 +472,7 @@ describe("S-53 excerpt reader", () => {
     patterns.getReadingContext.mockResolvedValue(context({ recordable: false, consent: null }));
     jest.useFakeTimers();
     try {
-      const app = await signedIn("/read/ex1");
+      const app = await signedIn("/beta-read/s1/read");
       expect(await screen.findByText(/First paragraph/)).toBeOnTheScreen();
       expect(screen.queryByText("Share your reading patterns with authors?")).toBeNull();
       await act(async () => {
@@ -481,7 +489,7 @@ describe("S-53 excerpt reader", () => {
 
   // The thread is hidden from screen readers, so the queries include hidden elements.
   test("the reading thread shows only while recording", async () => {
-    const app = await signedIn("/read/ex1");
+    const app = await signedIn("/beta-read/s1/read");
     expect(await screen.findByText(/First paragraph/)).toBeOnTheScreen();
     const parts = screen.getAllByTestId(/^segment-\d+$/).length;
     expect(parts).toBeGreaterThan(0);
@@ -491,7 +499,7 @@ describe("S-53 excerpt reader", () => {
     });
 
     mockPhoneApp = false;
-    const web = await signedIn("/read/ex1");
+    const web = await signedIn("/beta-read/s1/read");
     expect(await screen.findByText(/First paragraph/)).toBeOnTheScreen();
     expect(screen.queryAllByTestId("reader-thread", { includeHiddenElements: true })).toHaveLength(0);
     await act(async () => {
@@ -500,7 +508,7 @@ describe("S-53 excerpt reader", () => {
 
     mockPhoneApp = true;
     patterns.getReadingContext.mockResolvedValue(context({ consent: "off" }));
-    await signedIn("/read/ex1");
+    await signedIn("/beta-read/s1/read");
     expect(await screen.findByText(/First paragraph/)).toBeOnTheScreen();
     expect(screen.queryAllByTestId("reader-thread", { includeHiddenElements: true })).toHaveLength(0);
   });
@@ -508,7 +516,7 @@ describe("S-53 excerpt reader", () => {
   test("the thread note is in the consent sheet and settings", async () => {
     const note = "A thin gold line at the edge of the page shows the reading time being counted.";
     patterns.getReadingContext.mockResolvedValue(context({ consent: null }));
-    const app = await signedIn("/read/ex1");
+    const app = await signedIn("/beta-read/s1/read");
     expect(await screen.findByText("Share your reading patterns with authors?")).toBeOnTheScreen();
     expect(screen.getByText(note)).toBeOnTheScreen();
     await act(async () => {
@@ -520,22 +528,30 @@ describe("S-53 excerpt reader", () => {
     expect(await screen.findByText(note)).toBeOnTheScreen();
   });
 
-  test("the author opens the patterns from the excerpt", async () => {
-    patterns.getReadingContext.mockResolvedValue(context({ recordable: false, canSeePatterns: true }));
-    const app = await signedIn("/post/ex1");
-    await fireEvent.press(await screen.findByRole("link", { name: "Reading patterns" }));
-    await waitFor(() => expect(app.getPathname()).toBe("/patterns/ex1"));
+  test("pages that are not prepared yet are extracted once, then read", async () => {
+    patterns.getReadingContext.mockResolvedValueOnce(context({ hasText: null, body: null })).mockResolvedValue(context());
+    patterns.ensureBetaText.mockResolvedValue(true);
+    await signedIn("/beta-read/s1/read");
+    expect(await screen.findByText(/First paragraph/)).toBeOnTheScreen();
+    expect(patterns.ensureBetaText).toHaveBeenCalledWith("s1");
+  });
+
+  test("scanned pages have no text: the PDF tab opens", async () => {
+    patterns.getReadingContext.mockResolvedValue(context({ hasText: false, body: null }));
+    await signedIn("/beta-read/s1/read");
+    expect(await screen.findByRole("tab", { name: "PDF" })).toBeSelected();
+    expect(patterns.recordSession).not.toHaveBeenCalled();
   });
 });
 
-describe("S-53 excerpt reader with the front camera", () => {
+describe("S-59 beta text reader with the front camera", () => {
   const TWO = "<blockquote><p>Alpha beta gamma delta</p><p>Epsilon zeta eta theta</p></blockquote>";
   const cameraQuestion = "Read with the front camera";
 
   async function readFor(ms: number) {
     jest.useFakeTimers();
     try {
-      const app = await signedIn("/read/ex1");
+      const app = await signedIn("/beta-read/s1/read");
       expect(await screen.findByText(/Alpha beta/)).toBeOnTheScreen();
       await act(async () => {
         jest.advanceTimersByTime(ms);
@@ -554,14 +570,14 @@ describe("S-53 excerpt reader with the front camera", () => {
 
   test("a recording reader with no camera answer is asked, on Android only", async () => {
     mockGazeSupported = true;
-    await signedIn("/read/ex1");
+    await signedIn("/beta-read/s1/read");
     expect(await screen.findByText(cameraQuestion)).toBeOnTheScreen();
   });
 
   test("the camera question is not asked again once answered, nor where the camera pipeline is missing", async () => {
     mockGazeSupported = true;
     patterns.getReadingContext.mockResolvedValue(context({ cameraAllowed: false }));
-    const app = await signedIn("/read/ex1");
+    const app = await signedIn("/beta-read/s1/read");
     expect(await screen.findByText(/First paragraph/)).toBeOnTheScreen();
     expect(screen.queryByText(cameraQuestion)).toBeNull();
     await act(async () => {
@@ -570,7 +586,7 @@ describe("S-53 excerpt reader with the front camera", () => {
 
     mockGazeSupported = false;
     patterns.getReadingContext.mockResolvedValue(context({ cameraAllowed: null }));
-    await signedIn("/read/ex1");
+    await signedIn("/beta-read/s1/read");
     expect(await screen.findByText(/First paragraph/)).toBeOnTheScreen();
     expect(screen.queryByText(cameraQuestion)).toBeNull();
   });
@@ -578,14 +594,14 @@ describe("S-53 excerpt reader with the front camera", () => {
   test("the camera question is not asked before the reading consent says record", async () => {
     mockGazeSupported = true;
     patterns.getReadingContext.mockResolvedValue(context({ consent: "off" }));
-    await signedIn("/read/ex1");
+    await signedIn("/beta-read/s1/read");
     expect(await screen.findByText(/First paragraph/)).toBeOnTheScreen();
     expect(screen.queryByText(cameraQuestion)).toBeNull();
   });
 
   test("no, thanks saves false", async () => {
     mockGazeSupported = true;
-    await signedIn("/read/ex1");
+    await signedIn("/beta-read/s1/read");
     await fireEvent.press(await screen.findByRole("button", { name: "No, thanks" }));
     await waitFor(() => expect(patterns.setCameraConsent).toHaveBeenCalledWith(false));
   });
@@ -593,7 +609,7 @@ describe("S-53 excerpt reader with the front camera", () => {
   test("the gaze hook is switched on only with a recording, support and a yes", async () => {
     mockGazeSupported = true;
     patterns.getReadingContext.mockResolvedValue(context({ cameraAllowed: true }));
-    await signedIn("/read/ex1");
+    await signedIn("/beta-read/s1/read");
     expect(await screen.findByText(/First paragraph/)).toBeOnTheScreen();
     expect(mockGazeEnabled).toContain(true);
   });
@@ -605,7 +621,7 @@ describe("S-53 excerpt reader with the front camera", () => {
     mockGaze.face.mockReturnValue(true);
     // The first take is the session start discarding anything older.
     mockGaze.takeDwell.mockReturnValueOnce({}).mockReturnValueOnce({ 0: 5400, 1: 600 });
-    const [, , payload, usedCamera] = await readFor(6000);
+    const [, payload, usedCamera] = await readFor(6000);
 
     expect(usedCamera).toBe(true);
     const first = msOf(payload, 0);
@@ -614,21 +630,30 @@ describe("S-53 excerpt reader with the front camera", () => {
     expect(first / (first + second)).toBeLessThan(0.95);
   });
 
-  test("with the camera running, the reading thread follows the eyes' dwell", async () => {
+  test("with the camera running, the reading thread asks where the gaze rests, to jump ahead", async () => {
     mockGazeSupported = true;
     patterns.getReadingContext.mockResolvedValue(context({ cameraAllowed: true, body: TWO }));
     Object.assign(mockGaze, { running: true });
     mockGaze.face.mockReturnValue(true);
     await readFor(6000);
-    expect(mockGaze.peekDwell).toHaveBeenCalled();
+    expect(mockGaze.gazeRun).toHaveBeenCalled();
+  });
+
+  test("with the camera running, the thread tells the gaze which paragraph it is on, so a slow slide is followed", async () => {
+    mockGazeSupported = true;
+    patterns.getReadingContext.mockResolvedValue(context({ cameraAllowed: true, body: TWO }));
+    Object.assign(mockGaze, { running: true });
+    mockGaze.face.mockReturnValue(true);
+    await readFor(6000);
+    expect(mockGaze.follow).toHaveBeenCalledWith(0);
   });
 
   test("without the camera running, the reading thread keeps the reader's pace", async () => {
     mockGazeSupported = true;
     patterns.getReadingContext.mockResolvedValue(context({ cameraAllowed: true, body: TWO }));
-    mockGaze.peekDwell.mockClear();
+    mockGaze.gazeRun.mockClear();
     await readFor(6000);
-    expect(mockGaze.peekDwell).not.toHaveBeenCalled();
+    expect(mockGaze.gazeRun).not.toHaveBeenCalled();
   });
 
   test("no usable dwell: the page splits by words as before, and the camera still counts as used", async () => {
@@ -636,7 +661,7 @@ describe("S-53 excerpt reader with the front camera", () => {
     patterns.getReadingContext.mockResolvedValue(context({ cameraAllowed: true, body: TWO }));
     Object.assign(mockGaze, { running: true });
     mockGaze.face.mockReturnValue(true);
-    const [, , payload, usedCamera] = await readFor(6000);
+    const [, payload, usedCamera] = await readFor(6000);
 
     expect(usedCamera).toBe(true);
     expect(Math.abs(msOf(payload, 0) - msOf(payload, 1))).toBeLessThanOrEqual(1);
@@ -650,7 +675,7 @@ describe("S-53 excerpt reader with the front camera", () => {
     jest.useFakeTimers();
     let credited = 0;
     try {
-      const app = await signedIn("/read/ex1");
+      const app = await signedIn("/beta-read/s1/read");
       expect(await screen.findByText(/Alpha beta/)).toBeOnTheScreen();
       await act(async () => {
         jest.advanceTimersByTime(4000);
@@ -663,7 +688,7 @@ describe("S-53 excerpt reader with the front camera", () => {
         app.unmount();
       });
       await waitFor(() => expect(patterns.recordSession).toHaveBeenCalledTimes(1));
-      const payload = patterns.recordSession.mock.calls[0][2];
+      const payload = patterns.recordSession.mock.calls[0][1];
       credited = payload.pages.flatMap((page: any) => page.segments).reduce((sum: number, part: any) => sum + part.ms, 0);
     } finally {
       jest.useRealTimers();
@@ -679,10 +704,10 @@ describe("S-53 excerpt reader with the front camera", () => {
     Object.assign(mockGaze, { running: false, missingOrientation: true });
     jest.useFakeTimers();
     try {
-      const app = await signedIn("/read/ex1");
+      const app = await signedIn("/beta-read/s1/read");
       expect(await screen.findByRole("link", { name: "Calibrate for this position" })).toBeOnTheScreen();
       expect(screen.queryByText(cameraQuestion)).toBeNull();
-      expect(app.getPathname()).toBe("/read/ex1");
+      expect(app.getPathname()).toBe("/beta-read/s1/read");
       await act(async () => {
         jest.advanceTimersByTime(6000);
       });
@@ -693,7 +718,7 @@ describe("S-53 excerpt reader with the front camera", () => {
     } finally {
       jest.useRealTimers();
     }
-    const [, , payload, usedCamera] = patterns.recordSession.mock.calls[0];
+    const [, payload, usedCamera] = patterns.recordSession.mock.calls[0];
     expect(usedCamera).toBe(false);
     expect(Math.abs(msOf(payload, 0) - msOf(payload, 1))).toBeLessThanOrEqual(1);
   });
@@ -703,7 +728,7 @@ describe("S-53 excerpt reader with the front camera", () => {
     patterns.getReadingContext.mockResolvedValue(context({ cameraAllowed: true, body: TWO }));
     Object.assign(mockGaze, { running: false, missingOrientation: true });
     mockDeviceStorage.set("gaze.calibration.portrait", "{}");
-    const app = await signedIn("/read/ex1");
+    const app = await signedIn("/beta-read/s1/read");
     expect(await screen.findByRole("link", { name: "Calibrate for this position" })).toBeOnTheScreen();
     expect(mockGazeEnabled[mockGazeEnabled.length - 1]).toBe(true);
 
@@ -714,7 +739,7 @@ describe("S-53 excerpt reader with the front camera", () => {
     // While away the camera is off and stays off until consent is read again.
     expect(mockGazeEnabled[mockGazeEnabled.length - 1]).toBe(false);
     await act(async () => router.back());
-    await waitFor(() => expect(app.getPathname()).toBe("/read/ex1"));
+    await waitFor(() => expect(app.getPathname()).toBe("/beta-read/s1/read"));
     await waitFor(() => expect(patterns.getReadingContext).toHaveBeenCalledTimes(2));
     expect(mockGazeEnabled[mockGazeEnabled.length - 1]).toBe(false);
     expect(screen.queryByRole("link", { name: "Calibrate for this position" })).toBeNull();
@@ -726,7 +751,7 @@ describe("S-53 excerpt reader with the front camera", () => {
   test("the camera waits for consent to be read again when the excerpt comes back in front, and a failed read keeps it off", async () => {
     mockGazeSupported = true;
     patterns.getReadingContext.mockResolvedValue(context({ cameraAllowed: true, body: TWO }));
-    const app = await signedIn("/read/ex1");
+    const app = await signedIn("/beta-read/s1/read");
     await waitFor(() => expect(mockGazeEnabled[mockGazeEnabled.length - 1]).toBe(true));
     patterns.getReadingContext.mockRejectedValue(new Error("offline"));
     await act(async () => router.push("/reading-patterns"));
@@ -740,7 +765,7 @@ describe("S-53 excerpt reader with the front camera", () => {
     patterns.getReadingContext.mockResolvedValue(context({ cameraAllowed: false, body: TWO }));
     mockDeviceStorage.set("gaze.calibration.portrait", "{}");
     mockDeviceStorage.set("gaze.calibration.landscape", "{}");
-    await signedIn("/read/ex1");
+    await signedIn("/beta-read/s1/read");
     expect(await screen.findByText(/Alpha beta/)).toBeOnTheScreen();
     await waitFor(() => expect(mockDeviceStorage.has("gaze.calibration.portrait")).toBe(false));
     expect(mockDeviceStorage.has("gaze.calibration.landscape")).toBe(false);
@@ -750,7 +775,7 @@ describe("S-53 excerpt reader with the front camera", () => {
     mockGazeSupported = true;
     patterns.getReadingContext.mockResolvedValue(context({ cameraAllowed: true, body: TWO }));
     mockDeviceStorage.set("gaze.calibration.portrait", "{}");
-    await signedIn("/read/ex1");
+    await signedIn("/beta-read/s1/read");
     expect(await screen.findByText(/Alpha beta/)).toBeOnTheScreen();
     expect(mockDeviceStorage.has("gaze.calibration.portrait")).toBe(true);
   });
@@ -759,7 +784,7 @@ describe("S-53 excerpt reader with the front camera", () => {
     mockGazeSupported = true;
     let fail: (reason: Error) => void = () => undefined;
     mockCalibration.mockReturnValue(new Promise((_, reject) => (fail = reject)));
-    await signedIn("/read/ex1");
+    await signedIn("/beta-read/s1/read");
     await fireEvent.press(await screen.findByRole("checkbox", { name: "I am at least 16" }));
     await fireEvent.press(screen.getByRole("button", { name: "Yes, use the camera" }));
 
@@ -776,7 +801,7 @@ describe("S-53 excerpt reader with the front camera", () => {
     mockGazeSupported = true;
     patterns.getReadingContext.mockResolvedValue(context({ cameraAllowed: true, body: TWO }));
     Object.assign(mockGaze, { running: true });
-    await signedIn("/read/ex1");
+    await signedIn("/beta-read/s1/read");
     expect(await screen.findByText(/Alpha beta/)).toBeOnTheScreen();
     expect(mockGaze.takeDwell).toHaveBeenCalled();
   });
@@ -785,7 +810,7 @@ describe("S-53 excerpt reader with the front camera", () => {
     mockGazeSupported = true;
     patterns.getReadingContext.mockResolvedValue(context({ cameraAllowed: true, body: LONG }));
     Object.assign(mockGaze, { running: true });
-    await signedIn("/read/ex1");
+    await signedIn("/beta-read/s1/read");
     await fireEvent.press(await screen.findByRole("button", { name: "Next page" }));
     expect(mockGaze.nudge).toHaveBeenCalledTimes(1);
     expect(mockGaze.nudge).toHaveBeenCalledWith(0.93);
@@ -798,16 +823,48 @@ describe("S-53 excerpt reader with the front camera", () => {
     patterns.getReadingContext.mockResolvedValue(context({ cameraAllowed: true, body: TWO }));
     const { Text } = jest.requireActual("react-native") as typeof import("react-native");
     Object.assign(mockGaze, { checkView: <Text>quick calibration</Text> });
-    await signedIn("/read/ex1");
+    await signedIn("/beta-read/s1/read");
     expect(await screen.findByText("quick calibration")).toBeOnTheScreen();
     expect(mockCalibration).not.toHaveBeenCalled();
+  });
+
+  // Reported 2026-12-17: the thread opened with its first paragraphs full after the quick calibration.
+  test("time stops counting while the quick calibration covers the page", async () => {
+    mockGazeSupported = true;
+    patterns.getReadingContext.mockResolvedValue(context({ cameraAllowed: true, body: TWO }));
+    const { Text } = jest.requireActual("react-native") as typeof import("react-native");
+    Object.assign(mockGaze, { checkView: <Text>quick calibration</Text> });
+    jest.useFakeTimers();
+    let credited = 0;
+    try {
+      const app = await signedIn("/beta-read/s1/read");
+      expect(await screen.findByText(/Alpha beta/)).toBeOnTheScreen();
+      await act(async () => {
+        jest.advanceTimersByTime(4000);
+      });
+      Object.assign(mockGaze, { checkView: null, running: true });
+      mockGaze.face.mockReturnValue(true);
+      await act(async () => {
+        jest.advanceTimersByTime(6000);
+      });
+      await act(async () => {
+        app.unmount();
+      });
+      await waitFor(() => expect(patterns.recordSession).toHaveBeenCalledTimes(1));
+      const payload = patterns.recordSession.mock.calls[0][1];
+      credited = payload.pages.flatMap((page: any) => page.segments).reduce((sum: number, part: any) => sum + part.ms, 0);
+    } finally {
+      jest.useRealTimers();
+    }
+    expect(credited).toBeGreaterThanOrEqual(5000);
+    expect(credited).toBeLessThanOrEqual(7000);
   });
 
   test("a failed check offers calibrating again or reading without the camera", async () => {
     mockGazeSupported = true;
     patterns.getReadingContext.mockResolvedValue(context({ cameraAllowed: true, body: TWO }));
     Object.assign(mockGaze, { checkFailed: true });
-    await signedIn("/read/ex1");
+    await signedIn("/beta-read/s1/read");
     await fireEvent.press(await screen.findByRole("button", { name: "Calibrate again" }));
     expect(mockGaze.recalibrate).toHaveBeenCalledTimes(1);
     await fireEvent.press(screen.getByRole("button", { name: "Read without the camera" }));
@@ -823,7 +880,7 @@ describe("S-57 reading patterns", () => {
   });
 
   test("shows the layers with a label per step, the reader count and coarse context, never readers", async () => {
-    await signedIn("/patterns/ex1");
+    await signedIn("/patterns/s1");
 
     expect(await screen.findByText("Based on 34 readers who chose to share reading patterns")).toBeOnTheScreen();
     expect(screen.getByRole("tab", { name: "Lingering" })).toBeSelected();
@@ -837,15 +894,26 @@ describe("S-57 reading patterns", () => {
   });
 
   test("the screen names the excerpt and bounds its sections", async () => {
-    await signedIn("/patterns/ex1");
+    await signedIn("/patterns/s1");
     expect(await screen.findByRole("header", { name: "Primele pagini" })).toBeOnTheScreen();
+    expect(screen.getByText("Pages 3–5")).toBeOnTheScreen();
     for (const name of ["Legend", "Text", "Reading context", "Shared with publications"]) {
       expect(screen.getByRole("header", { name })).toBeOnTheScreen();
     }
+    // Requested 2026-12-17: every section opens with the double gold line and the star.
+    const sections = screen.getAllByTestId("page-section").length;
+    expect(screen.getAllByTestId("section-divider", { includeHiddenElements: true })).toHaveLength(sections);
+  });
+
+  test("the reading patterns settings set their sections apart with the gold line and the star", async () => {
+    await signedIn("/reading-patterns");
+    await screen.findAllByTestId("page-section");
+    const sections = screen.getAllByTestId("page-section").length;
+    expect(screen.getAllByTestId("section-divider", { includeHiddenElements: true })).toHaveLength(sections);
   });
 
   test("each layer is explained in one line, with a legend of the five steps and a quiet note", async () => {
-    await signedIn("/patterns/ex1");
+    await signedIn("/patterns/s1");
     expect(await screen.findByText("How long readers stayed on each paragraph.")).toBeOnTheScreen();
     expect(screen.getByText("Legend")).toBeOnTheScreen();
     expect(screen.getByText(/“Few readers” means only a few people/)).toBeOnTheScreen();
@@ -855,7 +923,7 @@ describe("S-57 reading patterns", () => {
   });
 
   test("the layer switch changes the labels", async () => {
-    await signedIn("/patterns/ex1");
+    await signedIn("/patterns/s1");
     await fireEvent.press(await screen.findByRole("tab", { name: "Rereading" }));
     expect(screen.getAllByText("Read again by many")).toHaveLength(2);
     expect(screen.queryAllByText("Most time")).toHaveLength(0);
@@ -864,23 +932,23 @@ describe("S-57 reading patterns", () => {
   });
 
   test("the context filter offers only what the server allows and asks for the filtered aggregate", async () => {
-    await signedIn("/patterns/ex1");
+    await signedIn("/patterns/s1");
     expect(await screen.findByRole("tab", { name: "Quiet" })).toBeOnTheScreen();
     expect(screen.queryByRole("tab", { name: "Loud" })).toBeNull();
     await fireEvent.press(screen.getByRole("tab", { name: "Phone still" }));
-    await waitFor(() => expect(patterns.getPatterns).toHaveBeenLastCalledWith("ex1", "still"));
+    await waitFor(() => expect(patterns.getPatterns).toHaveBeenLastCalledWith("s1", "still"));
   });
 
   test("with no filter on offer the filter is hidden", async () => {
     patterns.getPatterns.mockResolvedValue(aggregate({ filters: ["all"] }));
-    await signedIn("/patterns/ex1");
+    await signedIn("/patterns/s1");
     expect(await screen.findByRole("tab", { name: "Lingering" })).toBeOnTheScreen();
     expect(screen.queryByRole("tab", { name: "Quiet" })).toBeNull();
   });
 
   test("below the threshold there is no shading, only a plain note", async () => {
     patterns.getPatterns.mockResolvedValue(aggregate({ belowThreshold: true, readers: 0, segments: [], filters: ["all"], context: { motion: null, noise: null } }));
-    await signedIn("/patterns/ex1");
+    await signedIn("/patterns/s1");
 
     expect(await screen.findByText("Patterns appear once enough readers have chosen to share them.")).toBeOnTheScreen();
     expect(screen.queryByText("Most time")).toBeNull();
@@ -891,7 +959,7 @@ describe("S-57 reading patterns", () => {
 
   test("a failed load offers to try again", async () => {
     patterns.getPatterns.mockRejectedValueOnce({ code: "x" });
-    await signedIn("/patterns/ex1");
+    await signedIn("/patterns/s1");
     await fireEvent.press(await screen.findByRole("button", { name: "Try again" }));
     expect(await screen.findByText(/Based on 34 readers/)).toBeOnTheScreen();
   });
@@ -901,31 +969,31 @@ describe("S-57 reading patterns", () => {
       { id: "pub1", name: "Editura Malul de Argint" },
       { id: "pub2", name: "Revista Vatra" },
     ]);
-    await signedIn("/patterns/ex1");
+    await signedIn("/patterns/s1");
 
     await fireEvent.press(await screen.findByRole("button", { name: "Stop sharing the patterns with Editura Malul de Argint" }));
-    await waitFor(() => expect(patterns.sharePatterns).toHaveBeenCalledWith("ex1", "pub1", false));
+    await waitFor(() => expect(patterns.sharePatterns).toHaveBeenCalledWith("s1", "pub1", false));
 
     await fireEvent.press(screen.getByRole("button", { name: "Share with a publisher" }));
     await fireEvent.press(await screen.findByRole("button", { name: "Revista Vatra" }));
-    await waitFor(() => expect(patterns.sharePatterns).toHaveBeenCalledWith("ex1", "pub2", true));
+    await waitFor(() => expect(patterns.sharePatterns).toHaveBeenCalledWith("s1", "pub2", true));
   });
 
   test("replay plays and pauses", async () => {
     jest.useFakeTimers();
-    await signedIn("/patterns/ex1");
+    await signedIn("/patterns/s1");
     await fireEvent.press(await screen.findByRole("button", { name: "Replay" }));
     expect(screen.getByRole("button", { name: "Pause" })).toBeOnTheScreen();
     await fireEvent.press(screen.getByRole("button", { name: "Pause" }));
     expect(screen.getByRole("button", { name: "Replay" })).toBeOnTheScreen();
     expect(
-      screen.getByText("A replay of how readers moved through the excerpt, put together from everyone who shared. Not a real reader."),
+      screen.getByText("A replay of how readers moved through these pages, put together from everyone who shared. Not a real reader."),
     ).toBeOnTheScreen();
   });
 
   test("no replay below the threshold", async () => {
     patterns.getPatterns.mockResolvedValue(aggregate({ belowThreshold: true, readers: 0, segments: [], filters: ["all"], context: { motion: null, noise: null } }));
-    await signedIn("/patterns/ex1");
+    await signedIn("/patterns/s1");
     expect(await screen.findByText("Patterns appear once enough readers have chosen to share them.")).toBeOnTheScreen();
     expect(screen.queryByRole("button", { name: "Replay" })).toBeNull();
     expect(screen.queryByTestId("replay-bookmark")).toBeNull();
@@ -934,7 +1002,7 @@ describe("S-57 reading patterns", () => {
   test("no replay with reduced motion", async () => {
     // Reanimated's Jest mock (tests/helpers/reanimated-mock.js) answers "no reduced motion" by default.
     jest.spyOn(jest.requireMock<typeof import("react-native-reanimated")>("react-native-reanimated"), "useReducedMotion").mockReturnValue(true);
-    await signedIn("/patterns/ex1");
+    await signedIn("/patterns/s1");
     expect(await screen.findByText("Based on 34 readers who chose to share reading patterns")).toBeOnTheScreen();
     expect(screen.queryByRole("button", { name: "Replay" })).toBeNull();
     expect(screen.queryByTestId("replay-bookmark")).toBeNull();
@@ -943,7 +1011,7 @@ describe("S-57 reading patterns", () => {
 
   test("tapping a paragraph moves the bookmark there", async () => {
     jest.useFakeTimers();
-    await signedIn("/patterns/ex1");
+    await signedIn("/patterns/s1");
     await fireEvent.press(await screen.findByTestId("segment-2"));
     expect(screen.getByTestId("replay-bookmark")).toHaveProp("accessibilityValue", expect.objectContaining({ now: 2 }));
     // Step labels stay beside the paragraphs during the replay.
@@ -952,19 +1020,19 @@ describe("S-57 reading patterns", () => {
 
   test("changing the filter restarts", async () => {
     jest.useFakeTimers();
-    await signedIn("/patterns/ex1");
+    await signedIn("/patterns/s1");
     await fireEvent.press(await screen.findByRole("button", { name: "Replay" }));
     expect(screen.getByRole("button", { name: "Pause" })).toBeOnTheScreen();
     await fireEvent.press(screen.getByRole("tab", { name: "Quiet" }));
-    await waitFor(() => expect(patterns.getPatterns).toHaveBeenLastCalledWith("ex1", "quiet"));
+    await waitFor(() => expect(patterns.getPatterns).toHaveBeenLastCalledWith("s1", "quiet"));
     expect(await screen.findByRole("button", { name: "Replay" })).toBeOnTheScreen();
     expect(screen.queryByRole("button", { name: "Pause" })).toBeNull();
   });
 
   test("a publication without a share sees that the patterns are unavailable", async () => {
     patterns.getPatterns.mockRejectedValue({ code: "42501" });
-    await signedIn("/patterns/ex1");
-    expect(await screen.findByText("This excerpt's reading patterns aren't available to you.")).toBeOnTheScreen();
+    await signedIn("/patterns/s1");
+    expect(await screen.findByText("The reading patterns of these pages aren't available to you.")).toBeOnTheScreen();
   });
 });
 
@@ -1019,7 +1087,31 @@ describe("S-53 the excerpt on the post page", () => {
 
     await fireEvent.press(screen.getByRole("button", { name: "Read the excerpt" }));
     await waitFor(() => expect(app.getPathname()).toBe("/read/ex1"));
-    expect(await screen.findByText("Share your reading patterns with authors?")).toBeOnTheScreen();
+    expect(screen.queryByText("Share your reading patterns with authors?")).toBeNull();
+  });
+
+  // Decided 2026-12-17: excerpts are read plainly; reading patterns are for beta pages only.
+  test("an excerpt is read with no question, no thread and no recording, even on Android", async () => {
+    patterns.getReadingContext.mockResolvedValue(context({ consent: null }));
+    jest.useFakeTimers();
+    try {
+      const app = await signedIn("/read/ex1");
+      expect(await screen.findByText(/First paragraph/)).toBeOnTheScreen();
+      await act(async () => {
+        jest.advanceTimersByTime(6000);
+      });
+      expect(screen.queryByText("Share your reading patterns with authors?")).toBeNull();
+      expect(screen.queryAllByTestId("reader-thread", { includeHiddenElements: true })).toHaveLength(0);
+      expect(screen.queryByRole("link", { name: "Reading patterns" })).toBeNull();
+      await act(async () => {
+        app.unmount();
+      });
+      expect(patterns.getReadingContext).not.toHaveBeenCalled();
+      expect(patterns.recordSession).not.toHaveBeenCalled();
+      expect(motionSource.startMotionSamples).not.toHaveBeenCalled();
+    } finally {
+      jest.useRealTimers();
+    }
   });
 
   test("the post shows the excerpt's frame like the feed, and the frame opens the reader too", async () => {
