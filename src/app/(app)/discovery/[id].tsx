@@ -1,5 +1,5 @@
 import { Image } from "expo-image";
-import * as Location from "expo-location";
+import { Location } from "@/features/map/location";
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
