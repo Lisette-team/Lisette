@@ -1,4 +1,4 @@
-import * as Location from "expo-location";
+import { Location, type LocationSubscription } from "@/features/map/location";
 import { Image } from "expo-image";
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { type ReactNode, useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
@@ -168,7 +168,7 @@ export default function MapScreen() {
 
   // The first GPS answer is often a cached or network guess, so keep listening until the fix is within
   // GOOD_FIX metres, or for FIX_WAIT_MS at most, and only then centre the map for good.
-  const watch = useRef<{ sub: Location.LocationSubscription | null; timer: ReturnType<typeof setTimeout> | null }>({ sub: null, timer: null });
+  const watch = useRef<{ sub: LocationSubscription | null; timer: ReturnType<typeof setTimeout> | null }>({ sub: null, timer: null });
   const stopWatching = useCallback(() => {
     watch.current.sub?.remove();
     if (watch.current.timer) clearTimeout(watch.current.timer);

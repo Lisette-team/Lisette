@@ -1,10 +1,8 @@
-import { useFocusEffect } from "expo-router";
-import { useCallback, useEffect, useState } from "react";
+import { router, useFocusEffect } from "expo-router";
+import { useCallback, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { ActivityIndicator, AppState, Modal, StyleSheet, Text, View } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
 
-import { BookReader } from "@/features/manuscripts/book-reader";
 import { WorkCover } from "@/ui/work-cover";
 import { Banner } from "@/ui/banner";
 import { Button } from "@/ui/button";
@@ -15,15 +13,13 @@ import { colors, fonts, space } from "@/ui/theme";
 import { betaInvitations, respondBetaInvite, type BetaInvitation as Invitation } from "./api";
 import { formatPageRanges } from "./pages";
 
-// S-59: who shared which pages, accept or decline, then read them read-only in the page reader.
-// The reader only receives the PDF with the granted pages; it has no download control.
+// S-59: who shared which pages, accept or decline, then read them on their own screen: as text (where
+// reading patterns are recorded with consent) or as the PDF. There is no download control.
 export function BetaInvitation({ shareId }: { shareId: string }) {
   const { t } = useTranslation();
-  const insets = useSafeAreaInsets();
   const [invitation, setInvitation] = useState<Invitation | null>(null);
   const [missing, setMissing] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [reading, setReading] = useState(false);
 
   const load = useCallback(async () => {
     try {
@@ -37,14 +33,6 @@ export function BetaInvitation({ shareId }: { shareId: string }) {
   }, [shareId, t]);
   useFocusEffect(useCallback(() => void load(), [load]));
 
-  // Leaving the app closes the reader, as for manuscripts.
-  useEffect(() => {
-    const subscription = AppState.addEventListener("change", (state) => {
-      if (state === "background") setReading(false);
-    });
-    return () => subscription.remove();
-  }, []);
-
   async function respond(accept: boolean) {
     try {
       await respondBetaInvite(shareId, accept);
@@ -53,11 +41,6 @@ export function BetaInvitation({ shareId }: { shareId: string }) {
       setError(t("errors.generic"));
     }
   }
-
-  const onReaderError = useCallback(() => {
-    setReading(false);
-    void load();
-  }, [load]);
 
   return (
     <Screen title={t("beta.invitationsTitle")} backLabel={t("beta.backToInvitations")}>
@@ -85,18 +68,13 @@ export function BetaInvitation({ shareId }: { shareId: string }) {
             </PageSection>
           ) : invitation.status === "accepted" ? (
             <PageSection title={t("beta.sectionReading")}>
-              <Button label={t("beta.read")} onPress={() => setReading(true)} />
+              <Button label={t("beta.read")} onPress={() => router.push(`/beta-read/${shareId}/read`)} />
             </PageSection>
           ) : (
             <PageSection title={t(invitation.status === "declined" ? "beta.sectionAnswer" : "beta.sectionAccess")}>
               <Text accessibilityRole="alert" style={styles.body}>{t(invitation.status === "declined" ? "beta.declinedNote" : "beta.revokedNote")}</Text>
             </PageSection>
           )}
-          <Modal visible={reading} statusBarTranslucent onRequestClose={() => setReading(false)}>
-            <View style={[styles.reader, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
-              {reading ? <BookReader title={invitation.title} betaShareId={shareId} defaultMode="pages" onClose={() => setReading(false)} onError={onReaderError} /> : null}
-            </View>
-          </Modal>
         </>
       )}
     </Screen>
@@ -109,5 +87,4 @@ const styles = StyleSheet.create({
   title: { fontFamily: fonts.heading, fontSize: 22, color: colors.ink },
   body: { fontFamily: fonts.ui, fontSize: 15, lineHeight: 22, color: colors.inkMuted },
   pages: { fontFamily: fonts.uiSemiBold, fontSize: 15, color: colors.ink },
-  reader: { flex: 1, backgroundColor: colors.paper },
 });

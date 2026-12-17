@@ -37,6 +37,7 @@ import { twoPagePdf } from "../helpers/pdf";
     await admin.from("sharing_decisions").delete().in("request_id", (requests ?? []).map((r) => r.id));
     await admin.from("sharing_requests").delete().in("beta_share_id", ids);
     await admin.from("domain_events").delete().in("subject_id", ids);
+    await admin.from("beta_share_texts").delete().in("share_id", ids);
     await admin.from("beta_shares").delete().in("id", ids);
     if (publisher) await deletePublisher(publisher.id);
     if (users[0]) await deleteAuthor(users[0]);
@@ -66,6 +67,36 @@ import { twoPagePdf } from "../helpers/pdf";
 
     expect((await author.rpc("revoke_beta_share", { share_id: shareId, reader_id: users[1] })).error).toBeNull();
     expect((await post(readerToken, { purpose: "beta_read", betaShareId: shareId })).status).toBe(403);
+  });
+
+  // Reading patterns moved to beta pages (2026-12-17): the pages are also read as text, extracted once.
+  test("the share's pages become text when it is made; only its readers get it", async () => {
+    const created = await post(authorToken, { purpose: "create_beta_share", workId, versionId, pageRanges: [[2, 2]], readerIds: [users[1]] });
+    expect(created.status).toBe(201);
+    const shareId = (await created.json()).id as string;
+    const { data: saved } = await adminClient().from("beta_share_texts").select("body").eq("share_id", shareId).single();
+    expect(saved?.body).toBe("<p>The second page is a different secret.</p>");
+
+    expect((await post(readerToken, { purpose: "beta_text", betaShareId: shareId })).status).toBe(403);
+    expect((await reader.rpc("respond_beta_invite", { share_id: shareId, accept: true })).error).toBeNull();
+    const text = await post(readerToken, { purpose: "beta_text", betaShareId: shareId });
+    expect(text.status).toBe(200);
+    expect(await text.json()).toEqual({ hasText: true });
+    const { data: context } = await reader.rpc("beta_reading_context", { share_id: shareId });
+    expect(context.body).toBe("<p>The second page is a different secret.</p>");
+    expect(context.body).not.toContain("first page");
+    expect((await post(outsiderToken, { purpose: "beta_text", betaShareId: shareId })).status).toBe(403);
+  });
+
+  test("a share made before text extraction gets its text on first request", async () => {
+    const created = await post(authorToken, { purpose: "create_beta_share", workId, versionId, pageRanges: [[1, 2]], readerIds: [users[1]] });
+    const shareId = (await created.json()).id as string;
+    await adminClient().from("beta_share_texts").delete().eq("share_id", shareId);
+    expect((await reader.rpc("respond_beta_invite", { share_id: shareId, accept: true })).error).toBeNull();
+    expect(await (await post(readerToken, { purpose: "beta_text", betaShareId: shareId })).json()).toEqual({ hasText: true });
+    const { data: context } = await reader.rpc("beta_reading_context", { share_id: shareId });
+    expect(context.body).toContain("The first page contains a clear and quiet little story.");
+    expect(context.body).toContain("The second page is a different secret.");
   });
 
   test("a pending approval blocks the reader until the publication approves", async () => {

@@ -1,5 +1,4 @@
-import * as Location from "expo-location";
-
+import { Location } from "./location";
 import { getItem, setItem } from "@/lib/storage";
 
 // Settings > "Use my location on the map". A device choice, off until the reader turns it on; the map
@@ -12,7 +11,14 @@ export async function locationAccess(): Promise<boolean> {
 
 // Resolves with what is now in force: false when turned off, or when the phone refused permission.
 export async function setLocationAccess(on: boolean): Promise<boolean> {
-  const granted = on && (await Location.requestForegroundPermissionsAsync()).status === "granted";
+  let granted = false;
+  if (on) {
+    try {
+      granted = (await Location.requestForegroundPermissionsAsync()).status === "granted";
+    } catch {
+      granted = false;
+    }
+  }
   await setItem(KEY, granted ? "on" : "off");
   return granted;
 }

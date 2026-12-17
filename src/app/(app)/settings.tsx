@@ -1,3 +1,4 @@
+import { router } from "expo-router";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { StyleSheet, Text, View } from "react-native";
@@ -7,6 +8,7 @@ import { locationAccess, setLocationAccess } from "@/features/map/location-acces
 import { hiddenFromSearch, setHiddenFromSearch } from "@/features/search/api";
 import { LOCALES } from "@/i18n";
 import { Button } from "@/ui/button";
+import { ListRow } from "@/ui/list-row";
 import { ErrorText, Screen } from "@/ui/screen";
 import { colors, fonts, space } from "@/ui/theme";
 import { Toggle } from "@/ui/toggle";
@@ -74,6 +76,10 @@ export default function Settings() {
           />
         ))}
       </View>
+      {/* 03.5: reading-pattern consent, on its own screen. Publications have no reading patterns. */}
+      {state.status === "signedIn" && state.session.kind === "person" ? (
+        <ListRow title={t("settings.readingPatterns")} onPress={() => router.push("/reading-patterns")} />
+      ) : null}
       {mapLocation !== null ? (
         <View style={styles.setting}>
           <View style={styles.settingText}>

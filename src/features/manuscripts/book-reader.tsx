@@ -25,6 +25,10 @@ type Props = {
   // "pages" always opens on the original pages (a publication reading a submission, a preview of
   // what is sent); "text" opens on the reader's last choice, Text the first time.
   defaultMode: BookMode;
+  // No top bar: the screen around it already has one (the beta pages' Text | PDF screen).
+  bare?: boolean;
+  // Only the original pages, without the page's own Pages | Text switch.
+  pagesOnly?: boolean;
   onClose(): void;
   // When set, the parent handles a failed load; otherwise the reader says so in place.
   onError?(status: number): void;
@@ -33,7 +37,7 @@ type Props = {
 
 // The page-turning reader with its top bar: back arrow on the left, the work's title in the middle.
 // The page itself (book-html) has the mode switch, text size and progress bar.
-export function BookReader({ title, versionId = "", submissionId, materialId, shareVersionId, entryFileId, betaShareId, defaultMode, onClose, onError, failedText }: Props) {
+export function BookReader({ title, versionId = "", submissionId, materialId, shareVersionId, entryFileId, betaShareId, defaultMode, bare, pagesOnly, onClose, onError, failedText }: Props) {
   const { t } = useTranslation();
   const [book, setBook] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
@@ -48,7 +52,8 @@ export function BookReader({ title, versionId = "", submissionId, materialId, sh
     ]).then(([mode, size, reduceMotion]) => {
       if (!active) return;
       const options: BookOptions = {
-        mode: defaultMode === "pages" ? "pages" : mode === "pages" ? "pages" : "text",
+        mode: defaultMode === "pages" || pagesOnly ? "pages" : mode === "pages" ? "pages" : "text",
+        pagesOnly,
         fontSize: Number(size) || 18,
         reduceMotion,
         labels: {
@@ -69,7 +74,7 @@ export function BookReader({ title, versionId = "", submissionId, materialId, sh
     return () => {
       active = false;
     };
-  }, [defaultMode, t]);
+  }, [defaultMode, pagesOnly, t]);
 
   const onMessage = useCallback(
     (message: ReaderMessage) => {
@@ -89,7 +94,7 @@ export function BookReader({ title, versionId = "", submissionId, materialId, sh
 
   return (
     <View style={styles.root}>
-      <TopBar>
+      {bare ? null : <TopBar>
         <Pressable accessibilityRole="button" accessibilityLabel={t("common.back")} hitSlop={12} onPress={onClose}>
           <Icon name="arrowLeft" color={colors.ink} size={28} />
         </Pressable>
@@ -98,7 +103,7 @@ export function BookReader({ title, versionId = "", submissionId, materialId, sh
           {title ?? ""}
         </Text>
         <View style={styles.side} />
-      </TopBar>
+      </TopBar>}
       {failed ? (
         <View style={styles.failed}>
           <ErrorText>{failedText ?? t("reader.failed")}</ErrorText>

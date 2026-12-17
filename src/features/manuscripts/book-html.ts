@@ -14,6 +14,8 @@ export type BookOptions = {
   mode: BookMode;
   fontSize: number;
   reduceMotion: boolean;
+  // Only the original pages, with no Pages | Text switch (the beta pages, whose text has its own tab).
+  pagesOnly?: boolean;
   // {page}, {total} and {percent} are filled in by the page.
   labels: { pages: string; text: string; smaller: string; bigger: string; progress: string; pageOf: string; textProgress: string; preparing: string; noText: string; textFailed: string };
 };
@@ -67,7 +69,7 @@ export function bookHtml(request: { url: string; token: string; apikey: string; 
 <div id="notice" role="status"></div>
 <div id="bar">
   <div class="row">
-    <div class="seg" role="radiogroup"><button id="mode-pages" role="radio"></button><button id="mode-text" role="radio"></button></div>
+    <div class="seg" role="radiogroup"${options.pagesOnly ? ' style="display:none"' : ""}><button id="mode-pages" role="radio"></button><button id="mode-text" role="radio"></button></div>
     <div class="size" id="size"><button id="smaller">A−</button><button id="bigger">A+</button></div>
   </div>
   <div class="row"><input id="range" type="range" min="1" max="1" value="1"><span id="label"></span></div>

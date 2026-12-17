@@ -26,7 +26,7 @@ import { Bookcase, PrivacyBanner, ShelfChips, ShelfDrawing, authorLine } from "@
 import { Button } from "@/ui/button";
 import { Dialog } from "@/ui/dialog";
 import { Icon } from "@/ui/icon";
-import { useWide } from "@/ui/layout";
+import { useColumn, useWide } from "@/ui/layout";
 import { ErrorText, TopBar, titleStyle } from "@/ui/screen";
 import { colors, contentMaxWidth, fonts, gutter, radius, space } from "@/ui/theme";
 
@@ -65,6 +65,7 @@ export default function Library() {
   const [sheetError, setSheetError] = useState<string | null>(null);
   const { height } = useWindowDimensions();
   const wide = useWide();
+  const column = useColumn();
 
   // Reloaded on every visit, so a book added from the scanner shows up when coming back.
   useFocusEffect(
@@ -331,7 +332,7 @@ export default function Library() {
           </View>
         ) : (
           // The shelves first, then the scan card; the note that the library is private closes the page.
-          <View style={styles.column}>
+          <View style={[styles.column, column]}>
             <ShelfChips value={shelf} onChange={setShelf} />
             {addActions}
             {notices}

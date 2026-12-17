@@ -14,6 +14,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 
 import { blurEditorsOutside } from "./editor-focus";
 import { Icon } from "./icon";
+import { useColumn } from "./layout";
 import { colors, contentMaxWidth, fonts, gutter, space } from "./theme";
 
 type Props = {
@@ -39,27 +40,28 @@ export const InTabsContext = createContext(false);
 
 export function Screen({ title, hideTitle, backLabel, action, children, footer, scrollRef, pinFooter = false, behind }: Props) {
   const inTabs = useContext(InTabsContext);
+  const column = useColumn();
   return (
     <SafeAreaView style={styles.safeArea} edges={inTabs ? ["top", "left", "right"] : undefined}>
       {/* Android draws edge to edge, so the window no longer shrinks for the keyboard: make room here. */}
       <KeyboardAvoidingView style={styles.fill} behavior={Platform.OS === "web" ? undefined : "padding"}>
         {behind}
         {title ? (
-          <TopBar>
+          <TopBar column={column}>
             {backLabel ? <BackArrow label={backLabel} /> : null}
             {hideTitle ? null : <Text accessibilityRole="header" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={titleStyle}>{title}</Text>}
             {action}
           </TopBar>
         ) : null}
         <ScrollView ref={scrollRef} contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled" onTouchStart={(event) => blurEditorsOutside(event.nativeEvent.pageX, event.nativeEvent.pageY)}>
-          <View style={styles.column}>
+          <View style={[styles.column, column]}>
             <View style={styles.body}>{children}</View>
             {footer && !pinFooter ? <View testID="screen-footer" style={styles.footer}>{footer}</View> : null}
           </View>
         </ScrollView>
         {footer && pinFooter ? (
           <View testID="screen-footer" style={styles.pinned}>
-            <View style={styles.pinnedColumn}>{footer}</View>
+            <View style={[styles.pinnedColumn, column]}>{footer}</View>
           </View>
         ) : null}
       </KeyboardAvoidingView>
@@ -79,10 +81,11 @@ function BackArrow({ label }: { label: string }) {
   );
 }
 
-export function TopBar({ children }: { children: ReactNode }) {
+export function TopBar({ children, column }: { children: ReactNode; column?: { maxWidth: number; paddingHorizontal: number } }) {
+  const own = useColumn();
   return (
     <View testID="screen-header" style={styles.topBar}>
-      <View style={styles.topBarColumn}>{children}</View>
+      <View style={[styles.topBarColumn, column ?? own]}>{children}</View>
     </View>
   );
 }

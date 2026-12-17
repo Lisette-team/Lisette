@@ -32,10 +32,19 @@ export async function createBetaShare(who: { user: User; db: SupabaseClient }, i
     const pages = [...new Set(ranges.flatMap(([start, end]) => Array.from({ length: end - start + 1 }, (_, i) => start - 1 + i)))].sort((a, b) => a - b);
     const subset = await PDFDocument.create();
     (await subset.copyPages(original, pages)).forEach((page) => subset.addPage(page));
-    const upload = await admin.storage.from("manuscripts").upload(path, await subset.save({ useObjectStreams: false }), { contentType: "application/pdf" });
+    const saved = await subset.save({ useObjectStreams: false });
+    const upload = await admin.storage.from("manuscripts").upload(path, saved, { contentType: "application/pdf" });
     if (upload.error) throw upload.error;
     const attached = await admin.rpc("attach_beta_pages", { share_id: shareId, derived_path: path });
     if (attached.error) throw attached.error;
+    // The pages as text, for the reader's text tab and reading patterns. A failure here is retried when
+    // the text is first asked for, so the share stays usable as a PDF.
+    try {
+      const { ensureBetaText } = await import("./beta-text.ts");
+      await ensureBetaText(shareId, saved);
+    } catch {
+      // Left for the first beta_text request.
+    }
   } catch {
     // Without its pages the share cannot be read; remove it so it never appears as an invitation.
     await admin.storage.from("manuscripts").remove([path]);
@@ -48,6 +57,21 @@ export async function createBetaShare(who: { user: User; db: SupabaseClient }, i
     return json(422, { error: "invalid_pdf" });
   }
   return json(201, { id: shareId });
+}
+
+// purpose beta_text: makes sure the share's pages exist as text (extracting them once if they were made
+// before text extraction) for someone can_read_beta_share allows. The text itself comes from
+// public.beta_reading_context; this only answers whether there is any.
+export async function readBetaText(who: { user: User; db: SupabaseClient }, betaShareId: unknown) {
+  if (typeof betaShareId !== "string" || !UUID.test(betaShareId)) return json(400, { error: "bad_request" });
+  const { data: permitted, error } = await who.db.rpc("can_read_beta_share", { share_id: betaShareId });
+  if (error || !permitted) return json(403, { error: "forbidden" });
+  try {
+    const { ensureBetaText } = await import("./beta-text.ts");
+    return json(200, { hasText: await ensureBetaText(betaShareId) });
+  } catch {
+    return json(422, { error: "invalid_pdf" });
+  }
 }
 
 // purpose beta_read: only the derived PDF, only to someone can_read_beta_share allows, never as a download.

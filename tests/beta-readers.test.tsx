@@ -2,6 +2,7 @@ import { fireEvent, render, screen } from "@testing-library/react-native";
 
 import { BetaApprovals } from "@/features/beta/approvals";
 import { BetaInvitation } from "@/features/beta/invitation";
+import { BetaReading } from "@/features/beta/beta-reading";
 import { BetaReaders } from "@/features/beta/author";
 import i18n from "@/i18n";
 
@@ -10,9 +11,12 @@ import { SafeArea } from "./helpers/safe-area";
 const mockRpc = jest.fn();
 const mockInvoke = jest.fn();
 const mockReader = jest.fn();
-jest.mock("expo-router", () => ({ useCanGoBack: () => false, router: { back: jest.fn(), canGoBack: () => false, push: jest.fn() }, useFocusEffect: (fn: () => void) => require("react").useEffect(fn, [fn]) }));
+const mockTextReader = jest.fn();
+const mockPush = jest.fn();
+jest.mock("expo-router", () => ({ useCanGoBack: () => false, router: { back: jest.fn(), canGoBack: () => false, push: (...args: unknown[]) => mockPush(...args) }, useFocusEffect: (fn: () => void) => require("react").useEffect(fn, [fn]) }));
 jest.mock("@/lib/supabase", () => ({ supabase: { rpc: (...args: unknown[]) => mockRpc(...args), functions: { invoke: (...args: unknown[]) => mockInvoke(...args) } } }));
 jest.mock("@/features/manuscripts/book-reader", () => ({ BookReader: (props: unknown) => { mockReader(props); return null; } }));
+jest.mock("@/features/patterns/excerpt-reader", () => ({ BetaTextReader: (props: unknown) => { mockTextReader(props); return null; } }));
 
 const workspace = {
   versions: [{ id: "v2", label: "Final", pages: 120, uploadedAt: "2026-11-02" }, { id: "v1", label: null, pages: 100, uploadedAt: "2026-10-01" }],
@@ -26,12 +30,23 @@ const workspace = {
 jest.setTimeout(20_000);
 beforeAll(() => i18n.changeLanguage("en"));
 beforeEach(() => {
-  mockRpc.mockReset(); mockInvoke.mockReset(); mockReader.mockReset();
+  mockRpc.mockReset(); mockInvoke.mockReset(); mockReader.mockReset(); mockTextReader.mockReset(); mockPush.mockReset();
   mockRpc.mockImplementation(async (name: string) => ({ data: name === "beta_workspace" ? workspace : null, error: null }));
   mockInvoke.mockResolvedValue({ data: { id: "new" }, error: null });
 });
 
 describe("S-58 beta-readers (author)", () => {
+  test("a share its readers have read links to its reading patterns; the others do not", async () => {
+    const two = { ...workspace, shares: [workspace.shares[0], { ...workspace.shares[0], id: "s2", pageRanges: [[60, 70]] }] };
+    mockRpc.mockImplementation(async (name: string) => ({ data: name === "beta_workspace" ? two : name === "beta_shares_with_readings" ? ["s2"] : null, error: null }));
+    await render(<BetaReaders workId="w" />, { wrapper: SafeArea });
+    const link = await screen.findByRole("button", { name: "Reading patterns: pages 60–70" });
+    expect(screen.getAllByRole("button", { name: /^Reading patterns/ })).toHaveLength(1);
+    expect(mockRpc).toHaveBeenCalledWith("beta_shares_with_readings", { work_id: "w" });
+    await fireEvent.press(link);
+    expect(mockPush).toHaveBeenCalledWith("/patterns/s2");
+  });
+
   test("shows the approvals that apply and each share's state", async () => {
     await render(<BetaReaders workId="w" />, { wrapper: SafeArea });
     expect(await screen.findByText("Hearth Press")).toBeOnTheScreen();
@@ -112,7 +127,7 @@ describe("S-59 beta-read (reader)", () => {
     await fireEvent.press(screen.getByRole("button", { name: "Accept and read" }));
     expect(mockRpc).toHaveBeenCalledWith("respond_beta_invite", { share_id: "s1", accept: true });
     await fireEvent.press(await screen.findByRole("button", { name: "Read the pages" }));
-    expect(mockReader).toHaveBeenCalledWith(expect.objectContaining({ betaShareId: "s1" }));
+    expect(mockPush).toHaveBeenCalledWith("/beta-read/s1/read");
     expect(screen.queryByRole("button", { name: /download/i })).toBeNull();
   });
 
@@ -121,6 +136,28 @@ describe("S-59 beta-read (reader)", () => {
     await render(<BetaInvitation shareId="s1" />, { wrapper: SafeArea });
     expect(await screen.findByText("The writer removed your access to these pages.")).toBeOnTheScreen();
     expect(screen.queryByRole("button", { name: "Read the pages" })).toBeNull();
+  });
+});
+
+describe("S-59 reading the pages", () => {
+  const invitation = { shareId: "s1", title: "The Quiet House", authorId: "a", author: "Ana", pageRanges: [[1, 20]], status: "accepted", invitedAt: "2026-11-21" };
+  beforeEach(() => mockRpc.mockImplementation(async (name: string) => ({ data: name === "beta_invitations" ? [invitation] : null, error: null })));
+
+  test("the pages open on the text, where reading is recorded, and the PDF is the second tab", async () => {
+    await render(<BetaReading shareId="s1" onClose={jest.fn()} />, { wrapper: SafeArea });
+    expect(await screen.findByText("The Quiet House")).toBeOnTheScreen();
+    expect(screen.getByRole("tab", { name: "Text" })).toBeSelected();
+    expect(mockTextReader).toHaveBeenCalledWith(expect.objectContaining({ shareId: "s1" }));
+    expect(mockReader).not.toHaveBeenCalled();
+    await fireEvent.press(screen.getByRole("tab", { name: "PDF" }));
+    expect(mockReader).toHaveBeenLastCalledWith(expect.objectContaining({ betaShareId: "s1", defaultMode: "pages", bare: true, pagesOnly: true }));
+  });
+
+  test("pages with no text open on the PDF", async () => {
+    mockTextReader.mockImplementation((props: { onNoText?: () => void }) => require("react").useEffect(() => props.onNoText?.(), []));
+    await render(<BetaReading shareId="s1" onClose={jest.fn()} />, { wrapper: SafeArea });
+    expect(await screen.findByRole("tab", { name: "PDF" })).toBeSelected();
+    expect(mockReader).toHaveBeenCalledWith(expect.objectContaining({ betaShareId: "s1" }));
   });
 });
 
