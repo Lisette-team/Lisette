@@ -100,4 +100,62 @@ describe("Text mode keeps the page's shape", () => {
     ];
     expect(buildParagraphs([{ page: 1, items }])[0].text).toBe("Nume:    Ana Pop");
   });
+
+  // Reported 2026-12-17 on a PDF whose bullets are drawn, not written: every line of a list sits at the
+  // same indent, and items are set slightly further apart than the lines inside one item.
+  describe("a list whose bullets are drawn", () => {
+    const line = (str: string, x: number, y: number, end = 380) => ({ str, x, y, h: 10, w: end - x });
+    const list = {
+      page: 1,
+      width: 400,
+      items: [
+        line("Text obișnuit care ajunge până la marginea", 20, 700),
+        line("paginii.", 20, 686, 60),
+        line("Primul punct, care continuă pe al doilea", 37, 669),
+        line("rând al aceluiași punct.", 37, 655, 200),
+        line("Al doilea punct, lung, care ajunge la margine", 37, 638),
+        line("și se termină tot la margine, pe rândul doi", 37, 624),
+        line("Al treilea punct.", 37, 607, 150),
+      ],
+    };
+
+    test("the wrapped lines of one item flow together, and each item is its own block", () => {
+      expect(texts(buildParagraphs([list]))).toEqual([
+        "Text obișnuit care ajunge până la marginea paginii.",
+        "Primul punct, care continuă pe al doilea rând al aceluiași punct.",
+        "Al doilea punct, lung, care ajunge la margine și se termină tot la margine, pe rândul doi",
+        "Al treilea punct.",
+      ]);
+    });
+
+    test("the items keep their indent", () => {
+      expect(buildParagraphs([list]).map((block) => block.indent)).toEqual([0, 1.5, 1.5, 1.5]);
+    });
+  });
+
+  test("a running header and a 'Page N of M' footer repeated on every page are dropped", () => {
+    const furniture = (n: number) => [
+      { str: "Lisette – conceptul aplicației", x: 15, y: 770, h: 6, w: 80 },
+      { str: `Page ${n} of 2`, x: 350, y: 16, h: 6, w: 30 },
+    ];
+    const result = buildParagraphs([
+      { ...page(1, ["Ea a deschis ușa și"]), items: [...page(1, ["Ea a deschis ușa și"]).items, ...furniture(1)] },
+      { ...page(2, [{ text: "a ieșit în ploaie.", short: true }]), items: [...furniture(2), ...page(2, [{ text: "a ieșit în ploaie.", short: true }]).items] },
+    ]);
+    expect(texts(result)).toEqual(["Ea a deschis ușa și a ieșit în ploaie."]);
+  });
+
+  // Reported 2026-12-17: a Word title set at 14 pt over 12 pt text, centred on two lines.
+  test("a title a little larger than the text, on two lines, is one heading", () => {
+    const items = [
+      { str: "Capriciile patologice ale societății zen sau de ce", x: 45, y: 758, h: 14, w: 330 },
+      { str: "ochii unii altora", x: 150, y: 742, h: 14, w: 100 },
+      { str: "de Alexandra Țunea", x: 250, y: 708, h: 12, w: 110 },
+      { str: "Primul rând al textului care ajunge până la margine", x: 20, y: 682, h: 12, w: 360 },
+      { str: "și se termină aici.", x: 20, y: 668, h: 12, w: 100 },
+    ];
+    const result = buildParagraphs([{ page: 1, width: 400, items }]);
+    expect(result[0]).toEqual(expect.objectContaining({ text: "Capriciile patologice ale societății zen sau de ce ochii unii altora", heading: true }));
+    expect(texts(result).slice(1)).toEqual(["de Alexandra Țunea", "Primul rând al textului care ajunge până la margine și se termină aici."]);
+  });
 });
