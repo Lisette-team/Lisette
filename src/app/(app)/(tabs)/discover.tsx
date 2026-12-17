@@ -63,7 +63,7 @@ export default function Discover() {
     );
 
   return (
-    <Screen title={t("nav.discover")} action={<View style={styles.actions}><MapButton /><ProfileButton /></View>}>
+    <Screen title={t("nav.discover")} width="page" action={<View style={styles.actions}><MapButton /><ProfileButton /></View>}>
       <SearchField value={query} onChangeText={setQuery} placeholder={t("search.placeholder")} />
       <ChoiceChips<Pill>
         value={pill}

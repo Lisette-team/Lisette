@@ -60,14 +60,14 @@ export function BetaInvitation({ shareId }: { shareId: string }) {
   }, [load]);
 
   return (
-    <Screen title={t("beta.invitationsTitle")} backLabel={t("beta.backToInvitations")}>
+    <Screen width="form" title={t("beta.invitationsTitle")} backLabel={t("beta.backToInvitations")}>
       {error ? <ErrorText>{error}</ErrorText> : null}
       {missing ? <Text style={styles.body}>{t("manuscripts.notAvailable")}</Text> : null}
       {!invitation ? (
         error ? <Button label={t("common.retry")} variant="secondary" onPress={() => void load()} /> : missing ? null : <ActivityIndicator accessibilityLabel={t("common.loading")} color={colors.burgundy} />
       ) : (
         <>
-          <PageSection title={t("beta.sectionShared")}>
+          <PageSection side title={t("beta.sectionShared")}>
             <View style={styles.head}>
               <WorkCover title={invitation.title} size={88} />
               <View style={styles.headText}>
@@ -79,16 +79,16 @@ export function BetaInvitation({ shareId }: { shareId: string }) {
             <Banner text={t("beta.readOnly")} />
           </PageSection>
           {invitation.status === "invited" ? (
-            <PageSection title={t("beta.sectionAnswer")} hint={t("beta.acceptNote")}>
+            <PageSection side title={t("beta.sectionAnswer")} hint={t("beta.acceptNote")}>
               <Button label={t("beta.accept")} onPress={() => void respond(true)} />
               <Button label={t("beta.decline")} variant="secondary" onPress={() => void respond(false)} />
             </PageSection>
           ) : invitation.status === "accepted" ? (
-            <PageSection title={t("beta.sectionReading")}>
+            <PageSection side title={t("beta.sectionReading")}>
               <Button label={t("beta.read")} onPress={() => setReading(true)} />
             </PageSection>
           ) : (
-            <PageSection title={t(invitation.status === "declined" ? "beta.sectionAnswer" : "beta.sectionAccess")}>
+            <PageSection side title={t(invitation.status === "declined" ? "beta.sectionAnswer" : "beta.sectionAccess")}>
               <Text accessibilityRole="alert" style={styles.body}>{t(invitation.status === "declined" ? "beta.declinedNote" : "beta.revokedNote")}</Text>
             </PageSection>
           )}
@@ -104,7 +104,7 @@ export function BetaInvitation({ shareId }: { shareId: string }) {
 }
 
 const styles = StyleSheet.create({
-  head: { flexDirection: "row", gap: space.md, alignItems: "center" },
+  head: { alignSelf: "stretch", flexDirection: "row", gap: space.md, alignItems: "center" },
   headText: { flex: 1, gap: space.xs },
   title: { fontFamily: fonts.heading, fontSize: 22, color: colors.ink },
   body: { fontFamily: fonts.ui, fontSize: 15, lineHeight: 22, color: colors.inkMuted },

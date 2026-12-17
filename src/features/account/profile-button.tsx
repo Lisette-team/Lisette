@@ -7,6 +7,7 @@ import { useSession } from "@/features/account/session";
 import { imageUrl } from "@/features/community/api";
 import { accountAvatarPath } from "@/features/profiles/api";
 import { Avatar } from "@/ui/avatar";
+import { useWide } from "@/ui/layout";
 import { radius } from "@/ui/theme";
 
 // Signed-in users can reach Profile from the main screen headers, on their own photo.
@@ -25,7 +26,10 @@ export function ProfileButton() {
     }, [userId, kind]),
   );
 
-  if (!session) return null;
+  // Laptops reach the profile from the sidebar, so headers do not repeat it.
+  const wide = useWide();
+  if (!session || wide) return null;
+
 
   return (
     <Pressable

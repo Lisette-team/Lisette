@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { Modal, Pressable, StyleSheet, Text, View } from "react-native";
 
 import { Button } from "@/ui/button";
+import { useWide } from "@/ui/layout";
 import { ErrorText } from "@/ui/screen";
 import { colors, fonts, radius, space } from "@/ui/theme";
 import { Toggle } from "@/ui/toggle";
@@ -28,13 +29,14 @@ type Props = {
 // The entry's controls, or shelf selection before adding a book.
 export function EntrySheet({ entry, author, error, onClose, isNew = false, onAdd, onBookPage, onShelf, onPublic, onInspiration, onRemove }: Props) {
   const { t } = useTranslation();
+  const wide = useWide();
 
   return (
-    <Modal visible={entry !== null} transparent animationType="slide" onRequestClose={onClose}>
-      <View style={styles.backdrop}>
+    <Modal visible={entry !== null} transparent animationType={wide ? "fade" : "slide"} onRequestClose={onClose}>
+      <View style={[styles.backdrop, wide && styles.deskBackdrop]}>
         <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel={t("common.close")} />
         {entry ? (
-          <View style={styles.sheet}>
+          <View style={[styles.sheet, wide && styles.deskSheet]}>
             <View style={styles.book}>
               <WorkCover title={entry.title} size={52} coverPath={entry.coverPath} />
               <View style={styles.bookText}>
@@ -78,7 +80,7 @@ export function EntrySheet({ entry, author, error, onClose, isNew = false, onAdd
 
             {error ? <ErrorText>{error}</ErrorText> : null}
 
-            <View style={styles.actions}>
+            <View style={[styles.actions, wide && styles.deskActions]}>
               {onBookPage ? <Button label={t("library.bookPage")} variant="secondary" onPress={() => onBookPage(entry)} /> : null}
               {isNew && onAdd ? <Button label={t("library.bookSave")} onPress={onAdd} /> : <Button label={t("library.remove")} variant="link" onPress={() => onRemove(entry)} />}
               <Button label={t("common.close")} variant="secondary" onPress={onClose} />
@@ -111,4 +113,7 @@ const styles = StyleSheet.create({
   switchRow: { flexDirection: "row", alignItems: "center", gap: space.md, minHeight: 56 },
   switchText: { flex: 1, gap: 2 },
   actions: { gap: space.sm, marginTop: space.sm },
+  deskBackdrop: { justifyContent: "center", padding: space.lg },
+  deskSheet: { borderRadius: 12, paddingBottom: space.lg },
+  deskActions: { flexDirection: "row", justifyContent: "space-between" },
 });

@@ -2,6 +2,7 @@ import { router } from "expo-router";
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
 
 import { Icon, type IconName } from "@/ui/icon";
+import { useWide } from "@/ui/layout";
 import { Steps } from "@/ui/steps";
 import { colors, fonts, radius, space } from "@/ui/theme";
 
@@ -15,31 +16,35 @@ export function StepHeader(props: {
   total: number;
   stepLabel: string;
 }) {
+  const wide = useWide();
   const back = props.onBack ?? (router.canGoBack() ? () => router.back() : null);
   return (
-    <View style={styles.header}>
+    <View style={[styles.header, wide && styles.deskHeader]}>
       <View style={styles.titleRow}>
         {back ? (
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={props.backLabel}
             onPress={back}
-            style={({ pressed }) => [styles.back, pressed && styles.pressed]}
+            style={({ pressed }) => [styles.back, wide && styles.deskBack, pressed && styles.pressed]}
           >
-            <Text style={styles.arrow}>←</Text>
+            <Text style={[styles.arrow, wide && styles.deskArrow]}>←</Text>
           </Pressable>
         ) : null}
-        <Text accessibilityRole="header" style={styles.title}>
+        <Text accessibilityRole="header" style={[styles.title, wide && styles.deskTitle]}>
           {props.title}
         </Text>
       </View>
-      <Steps current={props.current} total={props.total} label={props.stepLabel} />
+      <View style={wide && styles.deskSteps}>
+        <Steps current={props.current} total={props.total} label={props.stepLabel} />
+      </View>
     </View>
   );
 }
 
 // A material to pick, as a list row: label at the left, the chosen file name (or "Choose") at the right.
 export function PickerRow(props: { label: string; a11yLabel: string; value: string | null; placeholder: string; busy: boolean; onPress: () => void }) {
+  const wide = useWide();
   return (
     <Pressable
       accessibilityRole="button"
@@ -47,9 +52,9 @@ export function PickerRow(props: { label: string; a11yLabel: string; value: stri
       accessibilityState={{ busy: props.busy, disabled: props.busy }}
       disabled={props.busy}
       onPress={props.onPress}
-      style={({ pressed }) => [styles.row, pressed && styles.pressed]}
+      style={({ pressed }) => [styles.row, wide && styles.deskRow, pressed && styles.pressed]}
     >
-      <Text style={styles.rowLabel}>{props.label}</Text>
+      <Text style={[styles.rowLabel, wide && styles.deskLabel]}>{props.label}</Text>
       {props.busy ? (
         <ActivityIndicator color={colors.burgundy} />
       ) : (
@@ -64,15 +69,16 @@ export function PickerRow(props: { label: string; a11yLabel: string; value: stri
 
 // One of several choices (a genre for a call): a compact row with a check when chosen.
 export function ChoiceRow({ label, checked, onPress }: { label: string; checked: boolean; onPress: () => void }) {
+  const wide = useWide();
   return (
     <Pressable
       accessibilityRole="radio"
       accessibilityLabel={label}
       accessibilityState={{ checked }}
       onPress={onPress}
-      style={({ pressed }) => [styles.row, pressed && styles.pressed]}
+      style={({ pressed }) => [styles.row, wide && styles.deskRow, pressed && styles.pressed]}
     >
-      <Text style={[styles.rowLabel, checked && styles.chosen]}>{label}</Text>
+      <Text style={[styles.rowLabel, wide && styles.deskLabel, checked && styles.chosen]}>{label}</Text>
       {checked ? <Icon name="check" color={colors.burgundy} size={20} /> : null}
     </Pressable>
   );
@@ -91,11 +97,12 @@ export function StatusChip({ label, tone }: { label: string; tone: "sent" | "fai
 
 // Review footer while something is missing: the missing item named, over a greyed, inert Send.
 export function BlockedSend({ reason, label }: { reason: string; label: string }) {
+  const wide = useWide();
   return (
-    <View style={styles.blocked}>
+    <View style={[styles.blocked, wide && styles.deskBlocked]}>
       <Text style={styles.blockedReason}>{reason}</Text>
-      <View style={styles.blockedButton} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-        <Text style={styles.blockedLabel}>{label}</Text>
+      <View style={[styles.blockedButton, wide && styles.deskBlockedButton]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+        <Text style={[styles.blockedLabel, wide && styles.deskLabel]}>{label}</Text>
       </View>
     </View>
   );
@@ -135,6 +142,15 @@ const styles = StyleSheet.create({
   chipAttention: { borderColor: colors.burgundy, backgroundColor: "transparent" },
   chipText: { fontFamily: fonts.uiMedium, fontSize: 14, color: colors.ink },
   blocked: { gap: space.sm },
+  deskHeader: { gap: space.sm },
+  deskBack: { width: 32, height: 32 },
+  deskArrow: { fontSize: 18 },
+  deskTitle: { fontSize: 22, lineHeight: 28 },
+  deskSteps: { maxWidth: 360 },
+  deskRow: { minHeight: 40 },
+  deskLabel: { fontSize: 14 },
+  deskBlocked: { flexDirection: "row-reverse", alignItems: "center", gap: space.md },
+  deskBlockedButton: { minHeight: 34, borderRadius: 8, paddingHorizontal: 14 },
   blockedReason: { fontFamily: fonts.ui, fontSize: 14, lineHeight: 20, color: colors.inkMuted, textAlign: "center" },
   blockedButton: {
     minHeight: 56,

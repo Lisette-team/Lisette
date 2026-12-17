@@ -32,7 +32,10 @@ jest.mock("expo-router", () => ({
   useLocalSearchParams: () => mockParams,
   useFocusEffect: (fn: () => void) => require("react").useEffect(fn, [fn]),
 }));
-jest.mock("@/features/account/session", () => ({ useSession: () => mockSession }));
+jest.mock("@/features/account/session", () => ({
+  useSession: () => mockSession,
+  useSessionContext: () => ({ state: { status: "signedIn", session: mockSession }, reload: jest.fn() }),
+}));
 jest.mock("@/features/sharing/share-reader", () => ({ PageShareCover: () => null, ShareReader: () => null }));
 jest.mock("@/features/profiles/api", () => ({
   ...jest.requireActual("@/features/profiles/api"),
@@ -74,6 +77,9 @@ const AccountProfile = () => (
     <Account />
   </ReactionPickerProvider>
 );
+
+let mockWide = false;
+jest.mock("@/ui/layout", () => ({ useWide: () => mockWide, wideBreakpoint: 960 }));
 
 const mockApi = jest.mocked(api);
 const mockCommunity = jest.mocked(community);
@@ -134,6 +140,7 @@ const pagina: PublisherProfile = {
 beforeAll(() => i18n.changeLanguage("en"));
 beforeEach(() => {
   jest.clearAllMocks();
+  mockWide = false;
   mockParams = { id: "ana" };
   mockSession = { userId: "radu", kind: "person", authorEnabled: true };
   mockApi.getProfile.mockResolvedValue(ana);

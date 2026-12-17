@@ -9,6 +9,8 @@ import { PdfReader } from "@/features/manuscripts/pdf-reader";
 import { supabase } from "@/lib/supabase";
 import { Button } from "@/ui/button";
 import { Toggle } from "@/ui/toggle";
+import { Columns, Panel } from "@/ui/columns";
+import { useWide } from "@/ui/layout";
 import { ErrorText, Screen, TopBar } from "@/ui/screen";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Icon, type IconName } from "@/ui/icon";
@@ -27,7 +29,7 @@ type Source = "own_work" | "own_book" | "received_manuscript";
 type Work = { id: string; title: string; source: Source; submissionId: string | null; versions: { id: string; label: string | null; pages: number }[]; restrictions: { publisher: string; policy: string }[] };
 type Kind = "excerpt" | "synopsis" | "beta_pages";
 export function FragmentComposer({ switcher, workId, submissionId }: { switcher: ReactNode; workId?: string; submissionId?: string }) {
- const { t } = useTranslation();
+ const { t } = useTranslation(); const wide = useWide();
  const [works, setWorks] = useState<Work[] | null>(null); const [work, setWork] = useState<Work | null>(null); const [choosingWork, setChoosingWork] = useState(true);
  const [versionId, setVersionId] = useState(""); const [versionsOpen, setVersionsOpen] = useState(false); const [kind, setKind] = useState<Kind>("excerpt");
  const [audience, setAudience] = useState<"public" | "followers">("public"); const [comment, setComment] = useState(""); const [excerpt, setExcerpt] = useState(""); const [synopsis, setSynopsis] = useState("");
@@ -66,34 +68,42 @@ export function FragmentComposer({ switcher, workId, submissionId }: { switcher:
    const result = await supabase.functions.invoke("manuscript-file", { body: { purpose: "create_share", workId: work.id, source: work.source, submissionId: work.submissionId, kind, audience, body: kind === "beta_pages" && !plainText(comment) ? pageRangeBody(first, last) : body.trimEnd(), versionId: kind === "synopsis" || work.source === "own_book" ? null : versionId || null, pageStart: kind !== "synopsis" && validRange ? first : null, pageEnd: kind !== "synopsis" && validRange ? last : null, imagePath } });
    setBusy(false); if (result.error) { setError(true); return; } setComment(""); setExcerpt(""); setSynopsis(""); setStart(""); setEnd(""); setImage(null); if (router.canGoBack()) router.back(); else router.replace("/home");
  }
- return <Screen title={t("community.composerTitle")} backLabel={t("common.back")}>
+ const ready = !!work && !choosingWork;
+ const top = <>
  {switcher}
  <Section label={(work && !choosingWork) || works?.length === 0 ? undefined : t("sharing.sourceLabel")}>
  {work && !choosingWork ? <View style={styles.sourceCard}><View style={styles.sourceTop}><WorkCover title={work.title} size={52} /><View style={styles.sourceText}><Text style={styles.workTitle} numberOfLines={2}>{work.title}</Text><Text style={styles.sourceMeta}>{[t(`sharing.source_${work.source}`), pages ? t("sharing.pageCount", { count: pages }) : null].filter(Boolean).join(" · ")}</Text></View></View><View style={styles.sourceBottom}>{work.source !== "own_book" && versionName ? <View style={styles.versions}><Pressable accessibilityRole="button" accessibilityLabel={t("sharing.chooseVersion")} accessibilityState={{ expanded: versionsOpen }} disabled={work.versions.length < 2} hitSlop={{ top: 6, bottom: 6 }} onPress={() => setVersionsOpen((open) => !open)} style={styles.versionButton}><Text style={styles.versionLabel}>{versionName}</Text>{work.versions.length > 1 ? <View style={versionsOpen && styles.flipped}><Icon name="chevronDown" color={colors.burgundy} size={16} /></View> : null}</Pressable>{versionsOpen ? <View style={styles.dropdown}>{work.versions.map((v, i) => { const current = v.id === versionId; return <Pressable key={v.id} accessibilityRole="button" accessibilityLabel={versionNumber(i)} accessibilityState={{ selected: current }} onPress={() => { if (!current) { setVersionId(v.id); setStart(""); setEnd(""); } setVersionsOpen(false); }} style={[styles.versionOption, current && styles.optionCurrent]}><View style={styles.versionOptionText}><Text style={[styles.optionLabel, current && styles.versionLabel]}>{versionNumber(i)}</Text>{v.label ? <Text style={styles.versionNote} numberOfLines={2}>{v.label}</Text> : null}</View>{current ? <Icon name="check" color={colors.burgundy} size={16} /> : null}</Pressable>; })}</View> : versionNote ? <Text style={styles.versionNote} numberOfLines={2}>{versionNote}</Text> : null}</View> : <View />}<Pressable accessibilityRole="button" accessibilityLabel={t("common.change")} hitSlop={8} onPress={() => setChoosingWork(true)} style={styles.change}><Text style={styles.link}>{t("common.change")}</Text></Pressable></View></View> : !works ? (error ? null : <ActivityIndicator accessibilityLabel={t("common.loading")} color={colors.burgundy} style={styles.loading} />) : !works.length ? <View style={styles.empty}><Image source={require("../../../assets/illustrations/semn-scrie.svg")} style={styles.emptyImage} contentFit="contain" accessibilityIgnoresInvertColors /><Text style={styles.emptyText}>{t("sharing.noWorks")}</Text><Button size="compact" style={styles.emptyButton} label={t("manuscripts.upload")} onPress={() => router.push("/upload")} /></View> : <View style={styles.grid} onLayout={(event) => setGridWidth(event.nativeEvent.layout.width)}>{works.map((item) => { const selected = work?.id === item.id && work.source === item.source && work.submissionId === item.submissionId; return <Pressable key={`${item.source}-${item.id}-${item.submissionId}`} accessibilityRole="button" accessibilityLabel={item.title} accessibilityHint={t(`sharing.source_${item.source}`)} accessibilityState={{ selected }} onPress={() => choose(item)} style={{ width: coverWidth, alignItems: "center" }}><View style={[styles.coverFrame, selected && styles.coverSelected]}><WorkCover title={item.title} size={Math.max(1, coverWidth - 4)} />{selected ? <View style={styles.coverCheck}><Icon name="check" color={colors.onBurgundy} size={16} /></View> : null}</View></Pressable>; })}</View>}
  </Section>
- {work && !choosingWork ? <>
+ </>;
+ const editor = ready ? <>
  <RichEditor key={kind} label={t(kind === "synopsis" ? "sharing.commentSynopsis" : kind === "beta_pages" ? "sharing.commentPages" : "sharing.comment")} value={comment} onChange={setComment} reading={false} />
+ </> : null;
+ const kinds = ready ? <>
  <View style={styles.tiles}>
  {([{ value: "excerpt", icon: "manuscript" }, { value: "synopsis", icon: "edit" }, ...(work.source === "own_work" ? [{ value: "beta_pages", icon: "book" }] : [])] as { value: Kind; icon: IconName }[]).map((option) => <Option key={option.value} label={t(option.value === "excerpt" ? "sharing.excerpt" : option.value === "synopsis" ? "sharing.synopsis" : "sharing.pages")} icon={option.icon} selected={kind === option.value} onPress={() => setKind(option.value)} />)}
  </View>
- <View style={styles.section}>
+ </> : null;
+ const content = ready ? <View style={styles.section}>
  {kind === "beta_pages" ? <><Text style={styles.rangeHint}>{t("sharing.rangeHint")}</Text><View style={styles.range}><TextInput accessibilityLabel={t("sharing.fromPage")} style={styles.pageInput} value={start} onChangeText={(value) => setStart(value.replace(/\D/g, ""))} keyboardType="number-pad" /><Text style={styles.dash}>—</Text><TextInput accessibilityLabel={t("sharing.toPage")} style={styles.pageInput} value={end} onChangeText={(value) => setEnd(value.replace(/\D/g, ""))} keyboardType="number-pad" /></View>{(start || end) && !validRange ? <ErrorText>{first === 1 && last === pages ? t("sharing.wholeRangeError") : t("sharing.rangeError", { pages })}</ErrorText> : null}{versionId ? <View style={styles.pdfRow}><PdfAction label={t("sharing.selectPdf")} icon="manuscript" onPress={() => setReader(true)} /></View> : null}
  {validRange && versionId ? <View style={styles.folio}><Thumbnail versionId={versionId} submissionId={work.submissionId ?? undefined} page={first} />{last - first > 1 ? <Text style={styles.morePages}>{t("sharing.morePages", { count: last - first - 1 })}</Text> : null}{last !== first ? <Thumbnail versionId={versionId} submissionId={work.submissionId ?? undefined} page={last} /> : null}</View> : null}</> : <>
  {kind === "excerpt" ? <ExcerptFrame title={work.title} pages={start ? (start === end ? start : `${start}–${end}`) : null} footer={versionId ? <><PdfAction label={t("sharing.selectPdf")} icon="manuscript" onPress={() => { setAppend(false); setReader(true); }} />{start ? <PdfAction label={t("sharing.nextPage")} icon="plus" onPress={() => { setAppend(true); setReader(true); }} /> : null}</> : undefined}><RichEditor label={t("sharing.text")} value={excerpt} onChange={setExcerpt} toolbar={false} bare /></ExcerptFrame> : <ExcerptFrame title={work.title} synopsis><RichEditor label={t("sharing.text")} value={synopsis} onChange={setSynopsis} toolbar={false} bare /></ExcerptFrame>}
  </>}
+ </View> : null;
+ const images = ready ? <>
  <ImageTiles images={image ? [image] : []} max={1} onAdd={() => void pickImage()} onRemove={() => setImage(null)} />
- </View>
  {names.length ? <Text style={styles.meta}>{t("sharing.mustApprove", { names: names.join(", ") })}</Text> : null}
- </> : null}
- {error ? <ErrorText>{t("errors.generic")}</ErrorText> : null}
- {work && !choosingWork ? <>
+ </> : null;
+ const failed = error ? <ErrorText>{t("errors.generic")}</ErrorText> : null;
+ const publishing = ready ? <>
  <PublishBar left={<View style={styles.toggle}>
  <AudienceOption label={t("sharing.everyone")} icon="globe" selected={audience === "public"} onPress={() => setAudience("public")} />
  <View style={styles.switchBox}><Toggle accessibilityLabel={t("sharing.audienceLabel")} value={audience === "followers"} onValueChange={(value) => setAudience(value ? "followers" : "public")} /></View>
  <AudienceOption label={t("sharing.followers")} icon="users" selected={audience === "followers"} onPress={() => setAudience("followers")} />
  </View>} previewDisabled={!filled} onPreview={() => setPreview(true)} label={needsApproval ? t("sharing.sendApproval") : t("sharing.publish")} busy={busy} disabled={!work || !filled} onPublish={() => void save()} />
  <Text style={styles.caption}>{t(audience === "public" ? "sharing.everyoneCaption" : "sharing.followersCaption")}</Text>
- </> : null}
+ </> : null;
+ return <Screen title={t("community.composerTitle")} backLabel={t("common.back")} width={wide ? "page" : "reading"}>
+ {wide ? <Columns sideWidth={400} side={ready ? <Panel>{kinds}{images}{publishing}</Panel> : null}>{top}{editor}{content}{failed}</Columns> : <>{top}{editor}{kinds}{content}{images}{failed}{publishing}</>}
  <PreviewModal visible={preview} onClose={() => setPreview(false)}><PostPreview userId={userId} body={body} imageUri={image?.uri} shareKind={kind} title={work?.title} pageStart={kind !== "synopsis" && start ? first : null} pageEnd={kind !== "synopsis" && end ? last : null} reading={kind !== "beta_pages"} /></PreviewModal>
  {/* A Modal is its own Android window, where SafeAreaView reads zero insets and the header slid under the status bar; pad with the app's insets instead. */}<Modal visible={reader} statusBarTranslucent onRequestClose={() => setReader(false)}><View style={[styles.reader, { paddingTop: insets.top, paddingBottom: insets.bottom }]}><TopBar><Pressable accessibilityRole="button" accessibilityLabel={t("common.back")} hitSlop={12} onPress={() => setReader(false)}><Icon name="arrowLeft" color={colors.ink} size={28} /></Pressable></TopBar>{reader && versionId ? <PdfReader versionId={versionId} submissionId={work?.submissionId ?? undefined} selection={kind !== "beta_pages"} pageSelection={kind === "beta_pages"} selectionLabel={t(kind === "beta_pages" ? "sharing.usePages" : "sharing.useSelection")} onMessage={(message) => { if (message.type === "pageSelection") { setStart(String(message.start)); setEnd(String(message.end)); setReader(false); } else if (message.type === "selection") { if (append && message.page !== Number(end) + 1) return; setExcerpt((current) => append ? current + toHtml(message.text) : toHtml(message.text)); setStart((current) => append ? current : String(message.page)); setEnd(String(message.page)); setReader(false); } else if (message.type === "error") { setReader(false); setError(true); } }} /> : null}</View></Modal>
  </Screen>;

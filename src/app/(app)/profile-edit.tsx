@@ -28,6 +28,7 @@ import { Avatar } from "@/ui/avatar";
 import { Button } from "@/ui/button";
 import { Dialog } from "@/ui/dialog";
 import { IconButton } from "@/ui/icon-button";
+import { useWide } from "@/ui/layout";
 import { PageSection } from "@/ui/page-section";
 import { ErrorText, Screen } from "@/ui/screen";
 import { TextField } from "@/ui/text-field";
@@ -44,6 +45,7 @@ type Project = { id: string; title: string; visible: boolean };
 export default function ProfileEdit() {
   const { t } = useTranslation();
   const session = useSession();
+  const wide = useWide();
   const userId = session?.userId ?? "";
   const [loaded, setLoaded] = useState(false);
   const [displayName, setDisplayName] = useState("");
@@ -134,6 +136,7 @@ export default function ProfileEdit() {
 
   return (
     <Screen
+      width="form"
       title={t("profile.editTitle")}
       backLabel={t("profile.backToProfile")}
       footer={
@@ -147,11 +150,11 @@ export default function ProfileEdit() {
               </View>
             </View>
           ) : null}
-          <Button label={t("common.save")} busy={busy} disabled={!loaded} onPress={save} />
+          <Button label={t("common.save")} size={wide ? "compact" : "default"} busy={busy} disabled={!loaded} onPress={save} />
         </>
       }
     >
-      <PageSection compact title={t("profile.aboutYou")}>
+      <PageSection compact side title={t("profile.aboutYou")}>
         <View style={styles.photo}>
           <Avatar id={userId} uri={avatarPath ? imageUrl(avatarPath) : null} size={96} />
           <PhotoBadges
@@ -167,10 +170,10 @@ export default function ProfileEdit() {
           <TextField label={t("profile.bio")} hint={t("profile.bioHint")} value={bio} onChangeText={setBio} maxLength={MAX_BIO} multiline />
         </View>
       </PageSection>
-      <PageSection compact title={t("profile.backdrop")} hint={t("profile.backdropHint")}>
+      <PageSection compact side title={t("profile.backdrop")} hint={t("profile.backdropHint")}>
         <BackdropPicker value={backdrop} onChange={setBackdrop} />
       </PageSection>
-      <PageSection compact title={t("profile.links")}>
+      <PageSection compact side title={t("profile.links")}>
         <View style={styles.group}>
           {LINK_KINDS.map((kind) => (
             <TextField
@@ -185,7 +188,7 @@ export default function ProfileEdit() {
         </View>
       </PageSection>
       {session?.authorEnabled ? (
-        <PageSection compact title={t("profile.projects")} hint={projects.length === 0 ? t("profile.noProjects") : t("profile.projectsHint")}>
+        <PageSection compact side title={t("profile.projects")} hint={projects.length === 0 ? t("profile.noProjects") : t("profile.projectsHint")}>
           {projects.map((project) => (
             <View key={project.id} style={styles.project}>
               <Text style={styles.projectTitle}>{project.title}</Text>

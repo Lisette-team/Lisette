@@ -10,8 +10,9 @@ import { FilterPill } from "@/ui/filter-pill";
 import { Icon, type IconName } from "@/ui/icon";
 import { ErrorText } from "@/ui/screen";
 import { SearchField } from "@/ui/search-field";
+import { useWide } from "@/ui/layout";
 import { Segmented } from "@/ui/segmented";
-import { colors, fonts, radius, space, tints } from "@/ui/theme";
+import { colors, desk, fonts, radius, space, tints } from "@/ui/theme";
 
 import {
   listOpenCalls,
@@ -80,6 +81,7 @@ function Card({ name, title, subtitle, body, chips, muted, selected, right, onPr
   accessibilityState?: { checked: boolean };
   accessibilityLabel?: string;
 }) {
+  const wide = useWide();
   return (
     <Pressable
       accessibilityRole="button"
@@ -88,6 +90,7 @@ function Card({ name, title, subtitle, body, chips, muted, selected, right, onPr
       onPress={onPress}
       style={({ pressed }) => [
         styles.card,
+        wide && styles.deskCard,
         muted && styles.cardMuted,
         selected && styles.cardSelected,
         pressed && styles.cardPressed,
@@ -124,6 +127,7 @@ function Card({ name, title, subtitle, body, chips, muted, selected, right, onPr
 // S-24: open calls (soonest deadline first) and publications, with the same filters.
 export function Catalogue({ initialTab, selectable, embedded = false }: Props) {
   const { t, i18n } = useTranslation();
+  const wide = useWide();
   const [tab, setTab] = useState<Tab>(initialTab);
   const [filters, setFilters] = useState<CatalogueFilters>(NO_FILTERS);
   const [publisherName, setPublisherName] = useState<string | null>(null);
@@ -190,17 +194,21 @@ export function Catalogue({ initialTab, selectable, embedded = false }: Props) {
   return (
     <View style={styles.wrapper}>
       {embedded ? null : (
-        <>
-          <Segmented<Tab>
-            value={tab}
-            onChange={setTab}
-            options={[
-              { value: "calls", label: t("submit.tabOpenCalls") },
-              { value: "publications", label: t("submit.tabPublications") },
-            ]}
-          />
+        <Segmented<Tab>
+          value={tab}
+          onChange={setTab}
+          options={[
+            { value: "calls", label: t("submit.tabOpenCalls") },
+            { value: "publications", label: t("submit.tabPublications") },
+          ]}
+        />
+      )}
+
+      <View style={wide ? styles.deskToolbar : styles.wrapper}>
+      {embedded ? null : (
+        <View style={wide && styles.deskSearchBox}>
           <SearchField value={filters.query} onChangeText={(query) => set({ query })} />
-        </>
+        </View>
       )}
 
       <View style={styles.pills}>
@@ -229,6 +237,7 @@ export function Catalogue({ initialTab, selectable, embedded = false }: Props) {
           onChange={(kind) => set({ kind })}
         />
       </View>
+      </View>
 
       {error ? <ErrorText>{error}</ErrorText> : null}
       {!error && (tab === "calls" ? calls : publications) === null ? (
@@ -236,9 +245,9 @@ export function Catalogue({ initialTab, selectable, embedded = false }: Props) {
       ) : null}
 
       {tab === "calls" ? (
-        <View style={styles.list}>
+        <View style={[styles.list, wide && styles.grid]}>
           {filters.publisherId ? (
-            <View style={styles.note}>
+            <View style={[styles.note, wide && styles.wholeRow]}>
               <Text style={styles.noteText} numberOfLines={1}>
                 {t("submit.callsFrom", { name: publisherName })}
               </Text>
@@ -285,7 +294,7 @@ export function Catalogue({ initialTab, selectable, embedded = false }: Props) {
           })}
         </View>
       ) : (
-        <View style={styles.list}>
+        <View style={[styles.list, wide && styles.grid]}>
           {publications?.length === 0 ? empty(t("submit.noPublications")) : null}
           {publications?.map((publication) => (
             <Card
@@ -319,6 +328,12 @@ const styles = StyleSheet.create({
   wrapper: { gap: space.md },
   list: { gap: space.md },
   loading: { paddingVertical: space.xl },
+  deskToolbar: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: space.sm },
+  deskSearch: { width: 300, minHeight: 34, borderColor: desk.control, borderRadius: desk.radius },
+  grid: { flexDirection: "row", flexWrap: "wrap", alignItems: "stretch" },
+  // Two or three across, whatever the sheet's width; a lone card does not stretch over the row.
+  deskCard: { flexGrow: 1, flexBasis: 320, maxWidth: 460, borderWidth: 1, borderColor: desk.edge, borderRadius: desk.sheetRadius },
+  wholeRow: { width: "100%" },
   card: {
     gap: space.sm,
     padding: space.md,
@@ -352,6 +367,7 @@ const styles = StyleSheet.create({
   chipBurgundy: { backgroundColor: colors.primarySoft },
   chipText: { fontFamily: fonts.uiMedium, fontSize: 12, color: colors.ink },
   chipTextBurgundy: { color: colors.burgundy },
+  deskSearchBox: { width: 320 },
   pills: { flexDirection: "row", flexWrap: "wrap", alignItems: "flex-start", gap: space.sm, paddingVertical: space.xs },
   note: {
     flexDirection: "row",

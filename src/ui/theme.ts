@@ -44,3 +44,21 @@ export const gutter = 20;
 
 // Content column width on tablets and web, so actions never stretch or clip.
 export const contentMaxWidth = 480;
+// Wide screens (v6 web): text is read in a centred column; lists, tables and two panes use the page.
+export const readingMaxWidth = 680;
+export const pageMaxWidth = 1400;
+export const formMaxWidth = 920;
+// The laptop layout (960 px up): a tinted frame holds the sidebar and the work sits on a paler sheet.
+// Controls are sized for a pointer, not a thumb. Working tones, not approved palette entries.
+export const desk = {
+  frame: "#EBE1CF",
+  active: "#DDD0BA",
+  rule: "#EDE4D5",
+  edge: "#DFD3C0",
+  control: "#CBBBA6",
+  radius: 8,
+  sheetRadius: 14,
+  height: 34,
+  header: 60,
+  pad: 28,
+} as const;

@@ -15,6 +15,8 @@ import {
 } from "@/features/profiles/api";
 import { Button } from "@/ui/button";
 import { Dialog } from "@/ui/dialog";
+import { FieldRow } from "@/ui/columns";
+import { useWide } from "@/ui/layout";
 import { ErrorText, Screen } from "@/ui/screen";
 import { Segmented } from "@/ui/segmented";
 import { TextField } from "@/ui/text-field";
@@ -33,6 +35,7 @@ export default function PortfolioEditor() {
   const [loaded, setLoaded] = useState(isNew);
   const [busy, setBusy] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const wide = useWide();
 
   useEffect(() => {
     if (isNew || !userId) return;
@@ -89,9 +92,10 @@ export default function PortfolioEditor() {
 
   return (
     <Screen
+      width="form"
       title={isNew ? t("profile.newEntry") : t("profile.editEntry")}
       backLabel={t("profile.backToProfile")}
-      footer={<Button label={t("common.save")} busy={busy} disabled={!loaded} onPress={save} />}
+      footer={<Button label={t("common.save")} size={wide ? "compact" : "default"} busy={busy} disabled={!loaded} onPress={save} />}
     >
       <View style={styles.field}>
         <Text style={styles.label}>{t("profile.entryKind")}</Text>
@@ -103,20 +107,26 @@ export default function PortfolioEditor() {
         />
       </View>
       <TextField label={t("profile.entryTitle")} value={draft.title} onChangeText={(title) => change({ title })} maxLength={200} />
-      <TextField
-        label={t("profile.entryOutlet")}
-        hint={t("profile.entryOutletHint")}
-        value={draft.outlet}
-        onChangeText={(outlet) => change({ outlet })}
-        maxLength={200}
-      />
-      <TextField
-        label={t("profile.entryYear")}
-        value={draft.year}
-        onChangeText={(year) => change({ year: year.replace(/[^0-9]/g, "") })}
-        keyboardType="number-pad"
-        maxLength={4}
-      />
+      <FieldRow>
+        {[
+          <TextField
+            key="outlet"
+            label={t("profile.entryOutlet")}
+            hint={t("profile.entryOutletHint")}
+            value={draft.outlet}
+            onChangeText={(outlet) => change({ outlet })}
+            maxLength={200}
+          />,
+          <TextField
+            key="year"
+            label={t("profile.entryYear")}
+            value={draft.year}
+            onChangeText={(year) => change({ year: year.replace(/[^0-9]/g, "") })}
+            keyboardType="number-pad"
+            maxLength={4}
+          />,
+        ]}
+      </FieldRow>
       <TextField
         label={t("profile.entryUrl")}
         hint={t("profile.entryUrlHint")}
